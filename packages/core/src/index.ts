@@ -8,6 +8,7 @@ export * from "./fiscal";
 export * from "./growth";
 export * from "./import";
 export * from "./inventory";
+export * from "./invoicing";
 export * from "./log-format";
 export * from "./modules/entitlements";
 export * from "./modules/registry";

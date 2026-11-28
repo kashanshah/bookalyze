@@ -1,16 +1,18 @@
 import type { OrderInvoice } from "@bookalyze/core";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { Transaction } from "./client";
+import { nextDocumentNumber } from "./invoicing";
 import { orderInvoices } from "./schema/commerce";
 
 /** Customer invoices for marketplace orders. Run inside `withOrg()`. Nothing here posts to the books. */
 
+/**
+ * The next invoice number for an order invoice. Order invoices and Invoicing's invoices share one
+ * series (`document_series`, kind "invoice"), so a company has one line of invoice numbers.
+ */
 export async function nextInvoiceNumber(tx: Transaction, orgId: string): Promise<number> {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`invoice:${orgId}`}))`);
-  const [row] = await tx
-    .select({ n: sql<number>`coalesce(max(${orderInvoices.invoiceNumber}), 0) + 1` })
-    .from(orderInvoices);
-  return Number(row?.n ?? 1);
+  const { number } = await nextDocumentNumber(tx, orgId, "invoice");
+  return number;
 }
 
 export async function getOrderInvoice(tx: Transaction, orderId: string) {

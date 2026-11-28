@@ -8,6 +8,9 @@ import { MODULE_KEYS, type ModuleKey, modules } from "../modules/registry";
  * The independence rule: moving to a package without a module makes only that module read-only;
  * the others keep working. Nothing is ever deleted.
  *
+ * Free invoicing (`invoicing_free`, $0) needs no card. Every other package includes free
+ * invoicing; Invoicing Pro comes on its own, with Books, or in Seller Plus.
+ *
  * Review requests only is the one package that uses a module in part (`partly`): it connects
  * marketplaces and brings in orders through Commerce, and the rest of Commerce stays read-only.
  */
@@ -20,7 +23,10 @@ export type PackageKey =
   | "seller_reviews"
   | "seller_stock"
   | "seller_plus"
-  | "reviews_only";
+  | "reviews_only"
+  | "invoicing_free"
+  | "invoicing_pro"
+  | "books_invoicing_pro";
 /** Add-ons once sold on Seller (now packages); a subscription that still has one keeps it. */
 export type LegacyAddOnKey = "stock" | "reviews";
 export type BillingItemKey = PackageKey | LegacyAddOnKey;
@@ -55,7 +61,7 @@ export const BILLING_PACKAGES: Record<PackageKey, BillingItem> = {
     name: "Books",
     monthly: "9.00",
     yearly: "90.00",
-    modules: ["accounting", "banking", "entity"],
+    modules: ["accounting", "banking", "entity", "invoicing"],
   },
   seller: {
     key: "seller",
@@ -63,7 +69,7 @@ export const BILLING_PACKAGES: Record<PackageKey, BillingItem> = {
     name: "Seller",
     monthly: "19.00",
     yearly: "190.00",
-    modules: ["accounting", "banking", "entity", "commerce"],
+    modules: ["accounting", "banking", "entity", "commerce", "invoicing"],
   },
   seller_reviews: {
     key: "seller_reviews",
@@ -71,7 +77,7 @@ export const BILLING_PACKAGES: Record<PackageKey, BillingItem> = {
     name: "Seller + Reviews",
     monthly: "24.00",
     yearly: "240.00",
-    modules: ["accounting", "banking", "entity", "commerce", "reviews"],
+    modules: ["accounting", "banking", "entity", "commerce", "reviews", "invoicing"],
   },
   seller_stock: {
     key: "seller_stock",
@@ -79,7 +85,7 @@ export const BILLING_PACKAGES: Record<PackageKey, BillingItem> = {
     name: "Seller + Stock",
     monthly: "27.00",
     yearly: "270.00",
-    modules: ["accounting", "banking", "entity", "commerce", "inventory", "analytics"],
+    modules: ["accounting", "banking", "entity", "commerce", "inventory", "analytics", "invoicing"],
   },
   seller_plus: {
     key: "seller_plus",
@@ -87,7 +93,17 @@ export const BILLING_PACKAGES: Record<PackageKey, BillingItem> = {
     name: "Seller Plus",
     monthly: "29.00",
     yearly: "290.00",
-    modules: ["accounting", "banking", "entity", "commerce", "inventory", "reviews", "analytics"],
+    modules: [
+      "accounting",
+      "banking",
+      "entity",
+      "commerce",
+      "inventory",
+      "reviews",
+      "analytics",
+      "invoicing",
+      "invoicing_pro",
+    ],
   },
   reviews_only: {
     key: "reviews_only",
@@ -95,10 +111,39 @@ export const BILLING_PACKAGES: Record<PackageKey, BillingItem> = {
     name: "Review requests only",
     monthly: "9.00",
     yearly: "90.00",
-    modules: ["reviews"],
+    modules: ["reviews", "invoicing"],
     partly: ["commerce"],
   },
+  invoicing_free: {
+    key: "invoicing_free",
+    kind: "package",
+    name: "Invoicing",
+    monthly: "0.00",
+    yearly: "0.00",
+    modules: ["invoicing"],
+  },
+  invoicing_pro: {
+    key: "invoicing_pro",
+    kind: "package",
+    name: "Invoicing Pro",
+    monthly: "9.00",
+    yearly: "90.00",
+    modules: ["invoicing", "invoicing_pro"],
+  },
+  books_invoicing_pro: {
+    key: "books_invoicing_pro",
+    kind: "package",
+    name: "Books + Invoicing Pro",
+    monthly: "15.00",
+    yearly: "150.00",
+    modules: ["accounting", "banking", "entity", "invoicing", "invoicing_pro"],
+  },
 };
+
+/** Packages with no price: chosen without a card. */
+export function isFreePackage(key: PackageKey): boolean {
+  return BILLING_PACKAGES[key].monthly === "0.00";
+}
 
 /**
  * No longer sold (Seller + Reviews and Seller + Stock replaced them): only so a subscription from
@@ -125,6 +170,14 @@ export const LEGACY_ADD_ONS: Record<LegacyAddOnKey, BillingItem> = {
 
 export const PACKAGE_KEYS = Object.keys(BILLING_PACKAGES) as PackageKey[];
 
+/**
+ * Packages offered in the plan picker and Checkout. The invoicing packages join once Invoicing's
+ * screens and the free plan without a card ship (docs/INVOICING.md).
+ */
+export const SOLD_PACKAGE_KEYS: readonly PackageKey[] = PACKAGE_KEYS.filter(
+  (key) => !["invoicing_free", "invoicing_pro", "books_invoicing_pro"].includes(key),
+);
+
 export function billingItem(key: string): BillingItem | null {
   return BILLING_PACKAGES[key as PackageKey] ?? LEGACY_ADD_ONS[key as LegacyAddOnKey] ?? null;
 }
@@ -139,7 +192,7 @@ export function parseLookupKey(
   lookupKey: string | null | undefined,
 ): { key: BillingItemKey; interval: BillingInterval } | null {
   const match =
-    /^(books|seller_plus|seller_reviews|seller_stock|seller|stock|reviews_only|reviews)_(month|year)$/.exec(
+    /^(books_invoicing_pro|books|seller_plus|seller_reviews|seller_stock|seller|stock|reviews_only|reviews|invoicing_free|invoicing_pro)_(month|year)$/.exec(
       lookupKey ?? "",
     );
   if (!match) return null;
@@ -384,7 +437,11 @@ export function suggestedSelection(enabled: readonly ModuleKey[]): PackageKey {
   const commerce = enabled.includes("commerce");
   const stock = enabled.includes("inventory");
   const reviews = enabled.includes("reviews");
-  if (!commerce) return "books";
+  const pro = enabled.includes("invoicing_pro");
+  if (!commerce) {
+    if (!enabled.includes("accounting")) return pro ? "invoicing_pro" : "invoicing_free";
+    return pro ? "books_invoicing_pro" : "books";
+  }
   if (stock && reviews) return "seller_plus";
   if (stock) return "seller_stock";
   if (reviews) return "seller_reviews";

@@ -17,7 +17,9 @@ Cursor, Copilot…).
     security@amazon.com within 24 hours): [`docs/SECURITY.md`](SECURITY.md).
   - The public site, pricing, billing and support tickets (in progress): [`docs/GROWTH-PLAN.md`](GROWTH-PLAN.md).
 
-_Last updated: 2026-11-22, Amazon Ads for many stores: each Amazon channel takes its ads from one
+_Last updated: 2026-11-29, Invoicing foundations (PR 1 of docs/INVOICING.md): the invoicing model
+in core, the documents schema, the `invoicing` and `invoicing_pro` modules and their packages
+(not sold yet), and one invoice number series shared with order invoices. Before that, 2026-11-22, Amazon Ads for many stores: each Amazon channel takes its ads from one
 chosen store, and a company can connect several Amazon logins per Ads region. Before that,
 2026-11-20, transaction notes (a Notes box kept beside each transaction). Before that, 2026-11-19, the public API (`/api/v1`) and MCP server (`/api/mcp`) with per-person
 API keys and "Sign in with Bookalyze" (OAuth), and Settings → AI assistants to connect ChatGPT,
@@ -922,6 +924,64 @@ steps and its column names; adding software is a data change in `IMPORT_SOURCES`
   issued invoice keeps the number in its snapshot when it's corrected later.
 - The invoice can't be created until the order has items and a total, or until Company has a
   registered address. File storage has to be set up (S3, or the local driver in development).
+
+### Invoicing, PR 1: foundations (2026-11-29)
+
+- **Plan:** `docs/INVOICING.md`, approved 2026-11-29.
+  - Free invoicing comes on a $0 plan with no card. Invoicing Pro is $9, or $15 with Books, and is
+    included in Seller Plus.
+  - Pay now through Stripe Connect, with a 1% fee on Free.
+  - MCP tools for agents.
+  - Amazon order invoices fold in later.
+- **Core** (`packages/core/src/invoicing/`):
+  - `kinds.ts`: nine document kinds, each with its posting, payable flag, due or expiry date,
+    conversions and Arabic title.
+  - `status.ts`: stored statuses. Overdue and expired are only shown (`displayStatus`).
+    `allowedActions`, `statusAfterPayment`.
+  - `terms.ts`: `dueDateFor`.
+  - `numbering.ts`: series per kind, reusing `formatInvoiceNumber`.
+  - `totals.ts`: `computeTotals`. Exact; document discount shared by largest remainder; tax per
+    rate on its taxable total; tax-inclusive keeps the typed total; line nets add up to the net.
+  - `plans.ts`: `INVOICING_PRO_FEATURES`, `FREE_PRESET_LIMIT` = 3,
+    `FREE_PLATFORM_FEE_PERCENT` = 1, and the Pro selling points.
+  - Exported names avoid the entity vault's `DOCUMENT_KINDS`: `INVOICE_DOCUMENT_KINDS`,
+    `InvoiceDocumentKind`.
+- **Modules:**
+  - `invoicing` has no requirements, basePath `/invoicing`, and the full nav. Its status stays
+    **coming soon** until PR 3, and it isn't switched on for anyone yet.
+  - `invoicing_pro` requires `invoicing` and has no nav, so the sidebar skips modules without nav.
+    It has no switch on Features: `getOrgContext` adds it whenever the plan includes it and
+    Invoicing is on.
+- **Billing:**
+  - `invoicing` is added to every package.
+  - New packages: `invoicing_free` ($0, `isFreePackage`), `invoicing_pro` ($9/$90) and
+    `books_invoicing_pro` ($15/$150). Seller Plus gets `invoicing_pro`.
+  - `parseLookupKey` reads the new keys, and `suggestedSelection` suggests them.
+  - `SOLD_PACKAGE_KEYS` keeps the three out of the plan picker and Checkout until PR 6.
+  - The `subscription_items` check allows the new keys.
+- **Schema** (migration `0104_invoicing`, `packages/db/src/schema/invoicing.ts`), all under RLS:
+  - Tables: `invoicing_settings`, `document_series`, `invoice_templates`, `invoice_items`,
+    `document_presets`, `recurring_profiles`, `documents`, `document_lines`, `document_payments`,
+    `document_events`.
+  - `documents` checks:
+    - a number and number text once issued;
+    - at most one template, built-in or custom;
+    - a token format (32–64 URL-safe characters);
+    - the due date on or after the issue date.
+  - Journal sources `invoice` and `invoice_payment`.
+  - Security-definer functions `document_by_token(text)` (never returns drafts) and
+    `invoicing_due_orgs()`.
+- **DB** (`packages/db/src/invoicing.ts`): settings, series and `nextDocumentNumber`, items
+  (`findInvoiceItemsByName` for agents), presets, templates, documents (create draft, update
+  draft, delete draft, issue, status, events, list and search, status counts, related), payments
+  (insert, void, paid total), recurring, `documentByToken` and `invoicingDueOrgs`.
+- **One line of invoice numbers:** `nextDocumentNumber(…, "invoice")` and the order invoices'
+  `nextInvoiceNumber` share one advisory lock and series. The series continues after the highest
+  number in either table. Its prefix and suffix start from Brand's invoice numbering, and saving
+  the invoice series updates Brand too.
+- **Tests:** core `invoicing.test.ts` (totals, including a fast-check property, terms, statuses,
+  kinds, numbering, packages); db `invoicing.test.ts` (series, concurrency, drafts, the issue
+  check, tokens, payments, lists, isolation, items, presets, settings).
 
 ### Phase 3, slice 3: Amazon review requests
 
@@ -3688,6 +3748,20 @@ line** (`/commerce/profit/products/pnl`; one SKU at `…/pnl/[sku]`).
 
 Pick from the top. Each item is roughly one PR. Tick items here as they land.
 
+### Invoicing (docs/INVOICING.md §8)
+
+- [x] PR 1: foundations (core model, schema 0104, modules, packages, one invoice series).
+- [ ] PR 2: rendering. Design schema, built-in templates, HTML renderer, sanitizer, Chromium PDF.
+- [ ] PR 3: the Invoicing app (screens, posting, MCP/API tools) and Invoicing on for everyone.
+- [ ] PR 4: email, hosted page, reminders, recurring invoices, statements.
+- [ ] PR 5: Invoicing Pro (designer, HTML templates, custom fields, emails, bulk, portal).
+- [ ] PR 6: billing. The $0 plan without a card, the invoicing packages sold, invoicing-only
+  sign-up.
+- [ ] PR 7: Stripe Connect Pay now.
+- [ ] PR 8: Amazon order invoices and invoice requests in Invoicing.
+- [ ] PR 9: invoicing reports.
+- [ ] PR 10: marketing. Landing page, feature pages, guides, blog, free generator.
+
 ### Phase 1: remaining slices
 1. [x] **Period locks.** Done in slice 2.
 2. [x] **File uploads (S3), attachments and the receipts inbox.** Done in slice 4. Still to
@@ -4249,3 +4323,10 @@ cases. These answers only help pick sensible defaults and test data:
    with the login used for each marketplace's Campaign Manager. If Amazon charges ads to a card,
    count that card's advertising category against the marketplace in Channel profit → Your own
    costs.
+7. **Invoicing** (`docs/INVOICING.md` §9):
+   - Before PR 6: create Stripe prices with the lookup keys `invoicing_free_month` and
+     `invoicing_free_year` ($0), `invoicing_pro_month` and `invoicing_pro_year` ($9 and $90), and
+     `books_invoicing_pro_month` and `books_invoicing_pro_year` ($15 and $150). Test mode first,
+     then live.
+   - Before PR 7: enable Stripe Connect on the platform account, then set
+     `STRIPE_CONNECT_CLIENT_ID` and the Connect webhook secret in Vercel.

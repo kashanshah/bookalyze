@@ -3,8 +3,8 @@
 import {
   BILLING_PACKAGES,
   type BillingInterval,
-  PACKAGE_KEYS,
   type PackageKey,
+  SOLD_PACKAGE_KEYS,
   selectionTotal,
 } from "@bookalyze/core";
 import { track } from "@vercel/analytics";
@@ -25,6 +25,12 @@ const INCLUDES: Record<PackageKey, string> = {
   seller_plus: "Everything in Seller, plus stock, cost of goods and review requests.",
   reviews_only:
     "Amazon review requests on their own: connect your store and its orders come in. No books.",
+  invoicing_free:
+    "Invoices, quotes, receipts and credit notes with the built-in designs, emailed and paid online. Free, no card.",
+  invoicing_pro:
+    "Free invoicing plus your own invoice designs, custom fields, no Bookalyze badge and no platform fee.",
+  books_invoicing_pro:
+    "Everything in Books, plus Invoicing Pro: your own invoice designs and more.",
 };
 
 const money = (amount: string) => `$${amount.replace(/\.00$/, "")}`;
@@ -48,7 +54,9 @@ export function PlanPicker({
   cta?: string;
 }) {
   const [interval, setInterval] = useState<BillingInterval>("month");
-  const [pkg, setPkg] = useState<PackageKey>(suggested);
+  const [pkg, setPkg] = useState<PackageKey>(
+    SOLD_PACKAGE_KEYS.includes(suggested) ? suggested : "books",
+  );
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const total = selectionTotal({ package: pkg, interval });
@@ -102,7 +110,7 @@ export function PlanPicker({
 
       <fieldset className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <legend className="sr-only">Plan</legend>
-        {PACKAGE_KEYS.map((key) => {
+        {SOLD_PACKAGE_KEYS.map((key) => {
           const p = BILLING_PACKAGES[key];
           const on = pkg === key;
           return (

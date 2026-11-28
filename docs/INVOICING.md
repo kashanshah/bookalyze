@@ -1,203 +1,245 @@
-# Invoicing: plan
+# Invoicing
 
-Status: **plan, not built.** Owner asked for it on 2026-10-08. It turns the order-invoice PDF
-(phase 3) into an invoicing product of its own. It covers branding, custom invoices, payment
-links through Stripe, and a free invoice generator that brings in sign-ups.
+Status: **in progress.** The owner approved the plan on 2026-11-29. It supersedes the October 2026
+sketch. Progress is tracked in §8 and in `docs/STATUS.md`.
 
-## 1. What we have today
+Invoicing makes Bookalyze a free invoicing product of its own. It covers every kind of document a
+company sends its customers, sending them, getting paid, and posting to the books. It's also
+usable from AI agents through MCP and the public API.
 
-- **Order invoices.** A customer PDF for one Amazon order, under Commerce → Order (`order_invoices`,
-  `apps/web/src/server/invoice-pdf.ts`).
-  - Numbered `INV-0001` per company.
-  - "Tax invoice" when the company is registered, otherwise "Invoice" with a "Not registered"
-    note.
-  - It's a document, not a ledger entry; the books come from settlements.
-- **Rendering.** pdf-lib with the built-in Helvetica font: Latin text only, one fixed layout and no
-  branding.
-- **Already built that invoicing can reuse:**
-  - Contacts (customers)
-  - Tax rates and registrations (GST/HST, VAT)
-  - Currencies and exchange rates
-  - The ledger
-  - File storage
-  - Email (Resend)
-  - The settlement deposit-matching engine (for payouts)
+## 1. Decisions (owner, 2026-11-29)
 
-## 2. Branding and templates
+1. **Basic invoicing is always free.** A $0 package, `invoicing_free` ("Invoicing"), needs no card
+   at sign-up. Every paid package includes free invoicing too.
+2. **Invoicing Pro** is sold three ways:
+   - on its own, as `invoicing_pro` at $9 a month or $90 a year;
+   - with Books, as `books_invoicing_pro` at $15 a month or $150 a year;
+   - included in Seller Plus.
 
-Your questions: can you upload a letterhead, change the branding, or edit an HTML template?
-Yes, in three levels. Each level builds on the one before it.
+   There are no add-ons, so Stripe's customer portal keeps working (the October 2026 rule).
+3. **Pay now** runs through Stripe Connect, on each company's own Stripe account. Free companies
+   pay a **1% platform fee** per card payment; Pro companies pay none.
+4. **The main difference between free and paid is the template.** Free has the built-in templates.
+   Pro adds custom templates: a visual designer, or your own HTML. Pro's other extras (§3) exist to
+   convert more users.
+5. **AI agents are first-class.** Every invoicing task can be done from MCP and `/api/v1` with
+   dedicated tools, not only `call_app_action`.
+6. **Amazon order invoices and invoice requests move into Invoicing** (§8, PR 8). The invoice
+   numbers are already one series (PR 1).
 
-| Level | What the company does | How it works | When |
-| --- | --- | --- | --- |
-| **1. Brand settings** | Upload a logo, pick an accent colour and a font, and add a footer (bank details, payment terms, a thank-you line). Optional: show the company name in Arabic. | A **Brand** page under Company. The values go into every template. | **Built** (order invoices). Font choice not yet. |
-| **2. Letterhead** | Upload the letterhead as a **PDF** (or a PNG/JPG of the full page). Then set the top and bottom margins the content must stay inside, with a live preview. | The PDF page is drawn as the background of page 1 (and later pages, if chosen). The invoice is written on top, inside the safe area. pdf-lib can embed a PDF page as-is, so the letterhead stays sharp. | **Built** (order invoices). |
-| **3. Templates** | Choose a designed layout: Classic, Modern, Minimal, or **Bilingual EN/AR**. Later, an advanced option: edit the template's HTML/CSS with placeholders such as `{{invoice.number}}` and `{{#lines}}`. | Templates are React components rendered to HTML, then printed to PDF with headless Chromium. The preview on screen and the PDF are then the same page. Custom HTML runs in a sandbox: placeholders only, no scripts, no remote resources except uploaded images. | Designed templates in slice 2. Custom HTML later, only if customers ask for it. |
+**Benchmarks:**
+- **Square:** Free vs Plus at $20 a month. Reusable templates and custom fields are Plus only.
+- **Stripe Invoicing:** Starter vs Plus. Quotes and auto-reconciliation are Plus only.
+- **Wave and Zoho:** free invoicing with recurring invoices, reminders, a portal and estimates.
 
-**Why Chromium for templates.** Moving from pdf-lib to HTML printed by a browser buys four things:
-- Real Arabic and right-to-left layout.
-- Any web font.
-- A preview that matches the PDF exactly.
-- One template for screen, email and PDF.
+What Bookalyze adds:
+- Tax-correct documents for each country.
+- Bilingual English/Arabic documents.
+- Any currency.
+- Real books behind every document.
 
-The cost is a heavier serverless function (`@sparticuz/chromium`, about 60 MB) and a cold start
-of roughly 1–2 s. That's acceptable for documents. Rendering stays on the server, so the PDF is
-the same everywhere.
+## 2. Free (every plan, including $0)
 
-**Arabic now (before templates).** It's a must-have, so it ships first on the current renderer:
-- Embed Noto Sans and Noto Sans Arabic through `@pdf-lib/fontkit`. The fontkit layout joins the
-  Arabic letters.
-- Reorder right-to-left runs with a bidi step, so names, addresses and product titles read
-  correctly.
-- When templates move to Chromium, this step goes away.
+**Documents** (core `invoicing/kinds.ts`). What each one does in the books:
 
-## 3. Invoicing as a feature (a new module, "Invoicing")
+| Document | In the books |
+| --- | --- |
+| Invoice and tax invoice | Posts to accounts receivable |
+| Quote | Nothing. Accepted online, then becomes an invoice. |
+| Proforma invoice | Nothing |
+| Credit note | Reverses the invoice in full or in part |
+| Debit note | Posts to accounts receivable |
+| Sales receipt | Posts as already paid |
+| Delivery note | Nothing. It has no prices. |
+| Commercial (export) invoice | Posts to accounts receivable. Carries HS codes, origin and Incoterms. |
+| Deposit or retainer invoice | Posts to accounts receivable |
 
-**Documents.** These are the things a company issues to its customers:
-- **Invoice:** draft → issued → sent → viewed → partly paid → paid. It can be voided, and it
-  becomes overdue after its due date.
-- **Quote / estimate:** can be accepted online and turns into an invoice in one click.
-- **Credit note:** against an invoice, as a full or partial refund.
-- **Recurring invoice:** monthly, quarterly or yearly, sent automatically.
-- **Receipt:** sent after payment.
+**Recurring invoices** are a schedule, not a document kind. They run on any frequency, can stop
+after a number of invoices or on a date, and can send themselves automatically.
 
-**Building an invoice:**
-- **Customer:** picked from contacts, or added on the spot.
-- **Lines:** products and services, using Inventory products once they exist plus a services list.
-  Each line has quantity, unit price, discount and a tax rate from the company's registrations.
-- **Prices:** entered tax-exclusive or tax-inclusive.
-- **Currency:** any currency. The rate to the main currency is taken on the invoice date.
-- **Numbering:** a per-company prefix and sequence, such as `INV-2026-0001`. It comes from a
-  counter that never goes backwards, so a number is never reused. The order invoices move to it
-  as well.
-- **Dates and notes:** due dates and terms (Due on receipt, Net 15, Net 30), plus notes,
-  attachments and a PO number.
+**Lines:**
+- Line types: item, service, hours × rate, discount, section heading, text, and running subtotal.
+- Several tax rates per line.
+- A discount per line and per document.
+- Shipping.
+- Prices entered with or without tax.
 
-**Country rules.** These are built in; nobody has to remember them:
-- **UAE:**
-  - A "Tax invoice" needs the seller's TRN, the buyer's TRN for B2B, and VAT per line and in
-    total.
-  - A simplified tax invoice applies below the threshold.
-  - Being VAT-registered is the company's setting, as decided on 2026-10-07.
-  - **E-invoicing:** the UAE is moving to mandatory Peppol e-invoicing (PINT AE) from 2026–27,
-    with dates depending on turnover. We'll check the dates for Kazomo and plan an export.
-- **Canada:** GST/HST number, with the required details depending on the invoice amount.
-  Ontario HST.
+**Money:** any currency, with the exchange rate on the issue date. Totals are exact (§5).
 
-**Sending and the customer's side:**
-- **Email:** sent from Bookalyze with the company's name and reply-to, through Resend, with the
-  PDF attached.
-- **Hosted invoice page:** a link to view and download the PDF. The link can't be guessed and can
-  be revoked. It shows when the invoice was viewed and has a **Pay now** button when payments are
-  on.
-- **Reminders:** sent before and after the due date, on a schedule the company picks. They can be
-  switched off per customer.
-- **Customer statement:** what a customer owes, with an aging report (current, 30, 60, 90+ days).
+**Numbering:** a series per document kind, with a prefix and suffix and the tokens {YYYY}, {YY}
+and {MM}. A number is never used twice.
 
-**In the books:**
-- Issuing an invoice posts Dr Accounts receivable, Cr Sales (and Cr VAT/GST payable).
-- A payment posts Dr Bank or Stripe clearing, Cr Accounts receivable.
-- A credit note reverses the invoice in part or in full.
-- Voiding reverses the entry, so posted entries stay immutable, as everywhere else.
-- Paid invoices in another currency post the exchange difference to FX gain or loss. This is the
-  same logic as settlements.
-- Bank deposits are matched to invoice payments with the deposit-matching engine built for
-  settlements.
+**Details on a document:** PO number, reference, payment terms (Net 7 to 90, end of month,
+custom), notes, footer and attachments.
 
-## 4. Payments with Stripe
+**Saved items** (products and services, linked to Inventory products when stock is tracked),
+customers, and **presets**. Free invoicing keeps 3 presets.
 
-**How companies connect: Stripe Connect.** Each company connects **its own Stripe account**
-(Standard accounts, through OAuth). The money goes straight to that company. Bookalyze never
-holds funds, and refunds and disputes stay in the company's Stripe dashboard. An optional
-platform fee can come later as a SaaS revenue line.
+**Built-in templates:** Classic, Modern, Minimal, Bold, Bilingual EN/AR and Amazon order. They use
+the Brand page's logo, accent colour, letterhead and footer.
 
-**Pilot company: Teknoffice.** Every company already has its own Stripe account. All the
-accounts sit under one Stripe login, which Connect allows: each Bookalyze company connects its own
-account.
+**Sending:**
+- Email with the PDF attached.
+- A hosted page for each document: view tracking, PDF download, Pay now, and accept or decline a
+  quote.
+- Reminders on the default schedule: 3 days before the due date, then 1, 7 and 14 days after.
 
-**Not only Stripe.** Payments sit behind one provider interface. Stripe comes first, then the
-providers the launch markets need: Razorpay (India: UPI, netbanking), Tap Payments or
-Checkout.com (Gulf), and Alipay/WeChat Pay for China. See "Launch markets" in PLAN.md.
+**Getting paid:** recorded payments, partial payments, Pay now (1% platform fee), customer
+statements, and matching bank deposits to invoices.
 
-**Two ways to collect.** We'd offer one by default and the other as a switch:
+**In the books:** posted automatically (§6).
 
-| | **A. Our invoice + Stripe Checkout** (recommended default) | **B. Stripe Invoicing** |
-| --- | --- | --- |
-| What happens | The invoice is ours, with our template, Arabic and letterhead. **Pay now** opens a Stripe Checkout session for the amount due. A partial payment leaves the rest open. | We create the invoice in Stripe, and Stripe hosts the page and sends the emails. |
-| Fees | Card processing only. | Card processing **plus** Stripe's per-invoice fee (about 0.4–0.5% of each paid invoice at the time of writing; check current pricing). |
-| Branding | Fully ours. | Stripe's layout with a logo and colours; no Arabic layout, no letterhead. |
-| Payment methods | Cards, Apple Pay and Google Pay, ACH/PAD bank debits, Link. Whatever the company enables in Stripe. | The same. |
-| Best for | Most invoices. | Companies that already run Stripe's invoice emails and want them to stay. |
+**Reports:** AR aging, sales by customer and by item, and a tax summary.
 
-**Payment links without an invoice.** A reusable "Pay" link for a fixed amount or a product (a
-Stripe Payment Link), for deposits or quick sales. Each payment creates a receipt and a sale in the
-books.
+**Other:** API and MCP tools, CSV export, duplicating documents and bulk download.
 
-**Webhooks** (signed and recorded once each):
-- `checkout.session.completed` and `payment_intent.succeeded` mark the invoice paid.
-- `charge.refunded` creates a credit note or refund entry.
-- `charge.dispute.*` flags the invoice.
-- `payout.paid` creates a **Stripe payout** that is matched to the bank deposit. Stripe fees post
-  to a fees account, like Amazon settlements.
+## 3. Invoicing Pro
 
-**Without Stripe.** Payment instructions on the invoice: bank transfer (Wise account details),
-Interac e-Transfer, and UAE bank or IBAN. A payment can also be recorded by hand, or matched from
-the bank feed: "This deposit pays INV-0012?".
+Pro features are on the `invoicing_pro` module (core `invoicing/plans.ts`,
+`INVOICING_PRO_FEATURES`). Each action checks `can(…, feature)`.
 
-## 5. A free invoice generator (lead magnet)
+1. **Custom templates.** Design one block by block, or upload HTML and CSS with `{{placeholders}}`.
+   Save as many as you like, and set a default per document kind and per customer.
+2. **Custom fields** on documents, lines and customers. **Labels** you can rename or translate.
+3. **No "Made with Bookalyze" badge** on PDFs, emails or the hosted page.
+4. **0% platform fee** on Pay now.
+5. **Your own emails** for each document kind and each reminder, your own reminder schedule,
+   **late fees** and early-payment discounts.
+6. **Unlimited presets**, and **bulk invoicing** from a CSV with batch send.
+7. **Customer portal:** every document for a customer on one link.
+8. **Deposits and payment schedules:** milestones on one invoice.
 
-**What the others do:**
-- **Adobe Express and Canva:** a design-tool approach with many templates to restyle. The
-  output is a pretty PDF with no tax logic.
-- **Shopify:** a short form that emails the PDF. It captures the email address and pitches
-  Shopify.
+**Losing Pro** (the independence rule): the company keeps its templates and issued documents. New
+documents fall back to a built-in template, and Pro settings stop applying.
 
-**Ours:**
-- A public page, `bookalyze.com/tools/invoice-generator`. No sign-up.
-- Fill in seller, customer and lines (logo optional), watch a live preview, pick a template and
-  download the PDF.
-- **What makes it different:** tax-correct for the country chosen.
-  - UAE "Tax invoice" with TRN and VAT, and **bilingual English/Arabic**.
-  - Canada GST/HST with the right rate per province.
-  - Multi-currency.
-- **Privacy:** nothing is stored unless the person chooses to. The draft stays in their browser.
-  Download and email are rate-limited, and the file carries a small "Made with Bookalyze" footer
-  on the free tool.
-- **The conversion step.** "Save this invoice, send it, and get paid by card: create a free
-  account." The draft, customer and logo come along into a new company.
-- **SEO pages:** each targets one search and links to the generator with that preset.
-  - Template pages: "UAE tax invoice template", "Canada HST invoice template", "Freelancer
-    invoice template", "Amazon seller invoice".
-  - Small calculators: VAT and HST, both inclusive and exclusive.
-- **Where it lives.** The landing site is static HTML today. The generator needs React, so it
-  becomes a public route in the Next.js app, served under the marketing domain. Both run the same
-  template components.
+## 4. Rendering
 
-## 6. Order of work (each line is roughly one PR)
+**One HTML engine; Chromium for the PDF.**
+- Core's `renderDocumentHtml(document, template, brand)` builds an HTML string.
+- The editor shows it live in a sandboxed `<iframe srcDoc>`, with no server round trip.
+- The PDF is the same HTML printed by headless Chromium: `@sparticuz/chromium` with
+  `puppeteer-core` in production (`server/pdf-render.ts`), and the local Chrome in development
+  (`CHROME_PATH`).
+- Requests are intercepted: only `data:` URIs and our own asset URLs load, and JavaScript is off.
+- Arabic, right-to-left text and any web font work natively, and the preview matches the PDF.
+- The pdf-lib order invoice stays until PR 8.
 
-1. **Done:** Arabic in invoice PDFs (Noto Sans Arabic plus bidi; see STATUS.md). Customer invoices for UAE
-   orders then show Arabic names and titles.
-2. **Brand settings plus letterhead**, applied to order invoices too.
-3. **Invoicing module, core:**
-   - customers, lines, tax, numbering counter, draft and issue
-   - PDF and email
-   - hosted page
-   - AR posting, recording a payment, credit note, void
-4. **Templates on Chromium:** Classic, Modern, Minimal and Bilingual EN/AR, with a live preview.
-5. **Stripe Connect plus Pay now** (Checkout), webhooks, and Stripe payouts matched to bank
-   deposits.
-6. **Getting paid on time:** quotes, recurring invoices, reminders, statements and an AR aging
-   report.
-7. **Free invoice generator** plus SEO template pages.
-8. **Later:** Stripe Invoicing as an option, custom HTML templates, UAE e-invoicing (Peppol PINT
-   AE) export, and a customer portal (all of a customer's invoices).
+**Templates:**
+- Built-in and designer templates are a JSON **design**: page, font, colours, and blocks in order.
+  The blocks are header, parties, meta, lines (choose the columns), totals, notes and terms,
+  payment details, custom text and footer.
+- Uploaded templates are HTML and CSS run through a small logic-less engine: `{{invoice.number}}`,
+  `{{#lines}}…{{/lines}}`, `{{#if}}`.
+  - Values are escaped by default.
+  - A sanitizer drops scripts, event handlers, `iframe`, `object` and external URLs.
+  - Chromium's request interception is the second line of defence.
 
-## 7. Decisions and open questions
+## 5. Totals (core `invoicing/totals.ts`, `computeTotals`)
 
-- **Decided 2026-10-08:**
-  - Invoicing keeps its place in the roadmap, with no rush. Arabic PDFs come first.
-  - Teknoffice pilots Stripe, and each company connects its own Stripe account.
-  - Launch markets are the USA, India, the Middle East and China, so country rules (US sales tax,
-    India GST and e-invoicing, Saudi ZATCA, the Chinese fapiao) come in as data and tax packs.
-- **Open:** whether the free generator and invoicing stay free while Stripe payments carry a small
-  platform fee, or invoicing becomes part of a paid plan.
+All maths is exact: BigInt units, rounded to the currency's minor units, so 3 decimals for KWD and
+none for JPY.
+
+1. **A line's amount** is quantity × price, less its own discount.
+2. **A document discount** is shared across the lines in proportion to their amounts, using the
+   largest remainder so the shares add up exactly. It lowers the tax too.
+3. **Tax** is worked out once per rate, on everything that rate applies to. It isn't rounded line
+   by line.
+4. **Prices that include tax** keep the total exactly as typed; the tax is taken out of it.
+5. **Line nets** are rounded so they add up to the net exactly. Posting needs this.
+
+A property test checks that lines + shipping = net, net + tax = total, and every figure is a whole
+cent.
+
+## 6. In the books
+
+Kinds that post (`postsToBooks`), using `prepareJournalEntry`, `postJournalEntry` and
+`reverseJournalEntry`:
+
+| Event | Posting |
+| --- | --- |
+| Issue an invoice, debit note, commercial or deposit invoice | Dr Accounts receivable (`system_key accounts_receivable`); Cr each line's income account (or the item's, or Settings' default); Cr each tax rate's account |
+| Issue a credit note | The same, reversed |
+| Sales receipt | Dr the bank or cash account; Cr income and tax |
+| Payment | Dr bank (or Stripe clearing), Cr Accounts receivable. An exchange difference goes to `fx_gain` / `fx_loss`. |
+| Void | `reverseJournalEntry` |
+
+- Journal sources `invoice` and `invoice_payment` (migration 0104).
+- Quotes, proformas and delivery notes never post.
+- A free-plan company still posts, so its books are started; Accounting shows read-only until it
+  upgrades.
+
+## 7. AI agents
+
+Dedicated tools are registered with `defineOperation` in `server/api/ops/` and served on MCP and
+REST (`/api/v1/invoicing/*`):
+
+- `list_invoice_documents`, `get_invoice_document` (returns the PDF and hosted links)
+- `create_invoice`, which takes `kind` for every document kind:
+  - customer by name or email, created when it's new;
+  - lines from saved items by name, or free text;
+  - tax rates, presets and templates by name;
+  - saved as a draft or issued at once.
+- `issue_document`, `send_document`, `record_invoice_payment`, `void_document`, `convert_document`
+- `list_invoice_items`, `save_invoice_item`, `list_invoice_presets`, `list_invoice_templates`,
+  `create_recurring_invoice`, `customer_statement`, `ar_aging`
+
+Rules:
+- Every screen action is also in `call_app_action` (`gen-action-catalog`, area `invoicing`).
+- Writes need the key's write scope and are audited as the person.
+- Free and Pro apply exactly as in the app.
+
+## 8. Order of work (one PR each)
+
+1. **Foundations.**
+   - Core `invoicing/` (kinds, statuses, terms, numbering, totals, Pro features).
+   - Migration `0104_invoicing`: settings, series, templates, items, presets, recurring profiles,
+     documents, lines, payments and events, plus `document_by_token()` and `invoicing_due_orgs()`.
+   - Modules `invoicing` (coming soon until PR 3) and `invoicing_pro`.
+   - The three packages (not sold until PR 6, `SOLD_PACKAGE_KEYS`), with invoicing added to every
+     package.
+   - Order invoices take their numbers from the shared invoice series.
+2. **Rendering.** The design schema, 6 built-in templates, the HTML renderer, the mustache engine
+   and sanitizer, the Chromium PDF and the preview.
+3. **The Invoicing app.**
+   - Overview, lists, and an editor with live preview.
+   - Issue, PDF, duplicate, convert, record a payment, void.
+   - Items, presets and Settings.
+   - Posting to the books, and the MCP and API tools.
+   - Invoicing switched on for every company.
+4. **Sending.** Email with attachments, the hosted page, reminders, recurring invoices, late fees
+   and statements. The job runs on the shared :00/:30 slot.
+5. **Invoicing Pro.** The template designer, HTML upload, custom fields and labels, custom emails,
+   bulk CSV, the portal, payment schedules, and the upgrade prompts.
+6. **Billing.** The $0 plan without a card (Checkout with `payment_method_collection:
+   if_required`), the invoicing packages in the picker, and an invoicing-only sign-up
+   (`?plan=invoicing`).
+7. **Stripe Connect Pay now.** OAuth for Standard accounts, Checkout on the connected account with
+   `application_fee_amount`, Connect webhooks, Stripe clearing, and payout matching.
+8. **Amazon in Invoicing.** Order invoices become documents (`source = marketplace_order`), with a
+   data migration. The order dialog uses templates. Invoice requests move under Invoicing. The old
+   renderer is retired.
+9. **Reports.** AR aging, sales by customer and item, tax summary, documents on the customer page,
+   and CSV.
+10. **Marketing.** Sections on the public site:
+    - an `/invoicing` landing page;
+    - feature pages: invoicing, invoice templates, online payments;
+    - Home, Features and Pricing (a free card and Pro);
+    - a new Invoicing guides category with about 10 guides;
+    - a new blog;
+    - a free invoice generator (`/tools/invoice-generator`) with SEO template pages.
+
+## 9. Owner actions
+
+- **Stripe products and prices** for these lookup keys: `invoicing_free_month` / `_year` ($0),
+  `invoicing_pro_month` / `_year`, and `books_invoicing_pro_month` / `_year`. Test mode first, then
+  live, before PR 6 ships.
+- **Stripe Connect:** enable it on the platform account, then set `STRIPE_CONNECT_CLIENT_ID` and
+  the Connect webhook secret (PR 7).
+- **Vercel:** check the Chromium function's size and cold start on a preview (PR 2).
+
+## 10. Later
+
+- E-invoicing: UAE Peppol (PINT AE), Saudi ZATCA and India IRN.
+- Razorpay and Tap as payment providers.
+- A custom domain for the hosted page.
+- Sending from the company's own email domain.

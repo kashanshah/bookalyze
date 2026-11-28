@@ -1,6 +1,6 @@
 "use server";
 
-import { firstChargeOn, PACKAGE_KEYS, priceLookupKey, signupTrialDays } from "@bookalyze/core";
+import { firstChargeOn, priceLookupKey, SOLD_PACKAGE_KEYS, signupTrialDays } from "@bookalyze/core";
 import { getDb, saveBillingCustomer, withBillingWriter } from "@bookalyze/db";
 import { z } from "zod";
 import { audit } from "@/server/audit";
@@ -25,7 +25,7 @@ export type CheckoutResult =
   | { ok: false; message: string };
 
 const selection = z.object({
-  package: z.enum(PACKAGE_KEYS as [string, ...string[]]),
+  package: z.enum(SOLD_PACKAGE_KEYS as [string, ...string[]]),
   interval: z.enum(["month", "year"]),
 });
 
@@ -43,7 +43,7 @@ export async function startCheckoutAction(slug: string, input: unknown): Promise
   const parsed = selection.safeParse(input);
   if (!parsed.success) return { ok: false, message: "Choose a plan first." };
   const choice = parsed.data as {
-    package: (typeof PACKAGE_KEYS)[number];
+    package: (typeof SOLD_PACKAGE_KEYS)[number];
     interval: "month" | "year";
   };
   const active = ctx.billing.state.subscription;

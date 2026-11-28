@@ -25,6 +25,7 @@ const MODULE_OF = {
   inventory: "inventory",
   reviews: "reviews",
   company: "entity",
+  invoicing: "invoicing",
 };
 
 function walk(dir) {

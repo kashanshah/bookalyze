@@ -95,6 +95,7 @@ describe("entitlements", () => {
       "inventory",
       "analytics",
       "entity",
+      "invoicing",
     ]);
     expect(entitledModules(null, billing)).toMatchObject({ mode: "none", modules: [] });
   });
@@ -134,7 +135,11 @@ describe("review requests on their own", () => {
   const only = entitledModules({ status: "active", items: ["reviews_only"] }, billing);
 
   it("unlocks Review requests, and Commerce only in part", () => {
-    expect(only).toMatchObject({ mode: "subscribed", modules: ["reviews"], partly: ["commerce"] });
+    expect(only).toMatchObject({
+      mode: "subscribed",
+      modules: ["reviews", "invoicing"],
+      partly: ["commerce"],
+    });
     expect(readOnlyModules(enabled, only)).toEqual(["accounting", "banking", "commerce", "entity"]);
   });
 
@@ -268,7 +273,7 @@ describe("a card at sign-up", () => {
   it("then gives the plan, or nothing once cancelled", () => {
     const paid = entitledModules({ status: "active", items: ["books"] }, card);
     expect(paid).toMatchObject({ mode: "subscribed", trialEndsOn: null, billingStartsOn: null });
-    expect(paid.modules).toEqual(["accounting", "banking", "entity"]);
+    expect(paid.modules).toEqual(["accounting", "banking", "entity", "invoicing"]);
     expect(entitledModules({ status: "canceled", items: ["books"] }, card)).toMatchObject({
       mode: "lapsed",
       modules: [],

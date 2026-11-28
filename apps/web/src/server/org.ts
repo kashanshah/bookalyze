@@ -88,6 +88,15 @@ export const getOrgContext = cache(async (slug: string): Promise<OrgContext> => 
   );
 
   const plan = getPlan(profile?.planKey);
+  // Invoicing Pro isn't switched on by hand: it's on whenever the plan includes it and Invoicing
+  // is on.
+  if (
+    billing.entitlement.modules.includes("invoicing_pro") &&
+    enabledModules.includes("invoicing") &&
+    !enabledModules.includes("invoicing_pro")
+  ) {
+    enabledModules.push("invoicing_pro");
+  }
   return {
     session,
     org: { id: row.id, name: row.name, slug: row.slug },

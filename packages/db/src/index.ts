@@ -22,6 +22,7 @@ export * from "./inventory";
 export * from "./inventory-ledger";
 export * from "./invoice-requests";
 export * from "./invoices";
+export * from "./invoicing";
 export * from "./landed-costs";
 export * from "./ledger";
 export * from "./listings";

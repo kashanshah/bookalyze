@@ -9,6 +9,7 @@ export * from "./files";
 export * from "./growth";
 export * from "./imports";
 export * from "./inventory";
+export * from "./invoicing";
 export * from "./organization";
 export * from "./reconciliation";
 export * from "./reference";

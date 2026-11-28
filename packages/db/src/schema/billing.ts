@@ -135,7 +135,7 @@ export const subscriptionItems = pgTable(
     uniqueIndex("subscription_items_key").on(t.organizationId, t.itemKey),
     check(
       "subscription_items_key_valid",
-      sql`${t.itemKey} in ('books', 'seller', 'seller_reviews', 'seller_stock', 'seller_plus', 'reviews_only', 'stock', 'reviews')`,
+      sql`${t.itemKey} in ('books', 'seller', 'seller_reviews', 'seller_stock', 'seller_plus', 'reviews_only', 'invoicing_free', 'invoicing_pro', 'books_invoicing_pro', 'stock', 'reviews')`,
     ),
     ...billingPolicies("subscription_items", t.organizationId),
   ],

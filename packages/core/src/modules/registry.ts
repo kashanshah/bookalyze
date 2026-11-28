@@ -12,6 +12,8 @@ export const MODULE_KEYS = [
   "reviews",
   "analytics",
   "entity",
+  "invoicing",
+  "invoicing_pro",
 ] as const;
 
 export type ModuleKey = (typeof MODULE_KEYS)[number];
@@ -163,11 +165,69 @@ export const modules: Record<ModuleKey, ModuleManifest> = {
     ],
     status: "available",
   },
+  invoicing: {
+    key: "invoicing",
+    label: "Invoicing",
+    description:
+      "Invoices, quotes, credit notes, receipts and every other document you send customers: emailed with a payment link, reminded on time and posted to your books. Free on every plan.",
+    basePath: "/invoicing",
+    phase: "8",
+    requires: [],
+    features: [
+      "invoicing.documents",
+      "invoicing.email",
+      "invoicing.recurring",
+      "invoicing.reminders",
+      "invoicing.payments",
+      "invoicing.reports",
+    ],
+    nav: [
+      { label: "Overview", href: "/invoicing" },
+      { label: "Invoices", href: "/invoicing/invoices" },
+      { label: "Quotes", href: "/invoicing/quotes" },
+      { label: "Other documents", href: "/invoicing/documents" },
+      { label: "Recurring", href: "/invoicing/recurring" },
+      { label: "Customers", href: "/invoicing/customers" },
+      { label: "Items", href: "/invoicing/items" },
+      { label: "Templates", href: "/invoicing/templates" },
+      { label: "Settings", href: "/invoicing/settings" },
+    ],
+    // Until its screens ship (docs/INVOICING.md, PR 3).
+    status: "coming_soon",
+  },
+  invoicing_pro: {
+    key: "invoicing_pro",
+    label: "Invoicing Pro",
+    description:
+      "Your own invoice designs (designed block by block or uploaded as HTML), custom fields and labels, no Bookalyze badge, no platform fee on card payments, your own emails, late fees, unlimited presets, bulk invoicing, a customer portal and payment schedules.",
+    // Pro has no screens of its own: it unlocks more inside Invoicing.
+    basePath: "/invoicing",
+    phase: "8",
+    requires: ["invoicing"],
+    features: [
+      "invoicing.custom_templates",
+      "invoicing.custom_fields",
+      "invoicing.no_badge",
+      "invoicing.no_platform_fee",
+      "invoicing.custom_emails",
+      "invoicing.late_fees",
+      "invoicing.unlimited_presets",
+      "invoicing.bulk",
+      "invoicing.portal",
+      "invoicing.payment_schedules",
+    ],
+    nav: [],
+    status: "available",
+  },
 };
 
 /** The module that owns a URL segment under the organization root (e.g. "company" → entity). */
 export function moduleForSegment(segment: string): ModuleManifest | undefined {
-  return Object.values(modules).find((m) => m.basePath === `/${segment}`);
+  // Invoicing Pro shares Invoicing's path; the URL belongs to Invoicing.
+  return (
+    Object.values(modules).find((m) => m.basePath === `/${segment}` && m.nav.length > 0) ??
+    Object.values(modules).find((m) => m.basePath === `/${segment}`)
+  );
 }
 
 export function isModuleKey(value: string): value is ModuleKey {
@@ -176,6 +236,9 @@ export function isModuleKey(value: string): value is ModuleKey {
 
 /** Modules enabled for a newly created organization. */
 export const DEFAULT_ENABLED_MODULES: readonly ModuleKey[] = ["accounting", "banking", "entity"];
+
+/** Modules enabled for a company that signs up for invoicing only (the free plan). */
+export const INVOICING_ONLY_MODULES: readonly ModuleKey[] = ["invoicing"];
 
 export type ToggleResult =
   | { ok: true; enabled: ModuleKey[] }

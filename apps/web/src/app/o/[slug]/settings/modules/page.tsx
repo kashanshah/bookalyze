@@ -13,7 +13,8 @@ export default async function ModulesSettingsPage({
 }) {
   const { slug } = await params;
   const ctx = await getOrgContext(slug);
-  const items = MODULE_KEYS.map((key) => {
+  // Invoicing Pro comes with the plan; it has no switch of its own.
+  const items = MODULE_KEYS.filter((key) => key !== "invoicing_pro").map((key) => {
     const m = modules[key];
     return {
       key,
