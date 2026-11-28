@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 /** Where privacy questions and deletion requests go (our privacy officer reads it). */
 const CONTACT = "info@bookalyze.com";
-const UPDATED = "November 19, 2026";
+const UPDATED = "November 29, 2026";
 const COMPANY = "Teknoffice Technologies Inc.";
 
 const mail = <a href={`mailto:${CONTACT}`}>{CONTACT}</a>;
@@ -178,6 +178,11 @@ const sections: LegalSection[] = [
             the app it sees your account's ID, never your name, email, company or anything you
             enter, and it records no screens. It sets no cookies.
           </li>
+          <li>
+            Google Analytics: how many people visit bookalyze.com and how they found it. It sets its
+            own cookies only under the rule in Cookies below; otherwise it counts visits without
+            them. It's never used for advertising.
+          </li>
           <li>Neon: the database.</li>
           <li>Amazon Web Services: storing receipts and documents.</li>
           <li>Resend: sending email, and receiving the emails forwarded to Bookalyze.</li>
@@ -238,9 +243,11 @@ const sections: LegalSection[] = [
         <p>
           Where we may set <code>bkz_src</code>, bookalyze.com also keeps a random visitor ID in
           your browser's local storage, so that the pages of one visit count as one visit. Where we
-          ask first, it's kept only if you agree.
+          ask first, it's kept only if you agree. Under the same rule, Google Analytics may set its{" "}
+          <code>_ga</code> cookies on bookalyze.com, for up to two years, to tell one visit from the
+          next.
         </p>
-        <p>There are no advertising cookies, and no one else's tracking cookies.</p>
+        <p>There are no advertising cookies.</p>
       </>
     ),
   },
