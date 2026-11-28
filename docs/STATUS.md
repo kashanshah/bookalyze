@@ -1447,6 +1447,16 @@ steps and its column names; adding software is a data change in `IMPORT_SOURCES`
     local storage only where `maySetSource` allows (otherwise memory, each page on its own),
     never a cookie; session recordings with inputs masked; `start_free_clicked` with the page and
     where on it.
+- **Google Analytics 4** on the site only (`apps/marketing/src/lib/ga.ts`, started from
+  `growth.tsx`): property "bookalyze.com" (measurement ID `G-VJR5Q5V9QW`, override with
+  `NEXT_PUBLIC_GA_ID`) under bookalyze.com@gmail.com, kashan0094@gmail.com also Administrator.
+  Consent mode: `analytics_storage` granted only where `maySetSource` allows, ads storage always
+  denied; `start_free_clicked` sent there too. Search Console is the Domain property
+  `sc-domain:bookalyze.com` (same two owners).
+- **Spam left by the domain's previous owner:** Google knew ~125K URLs of a Japanese spam shop
+  on bookalyze.com (`/?v=68713237329`, `/events.php?…`, `/stores.php?…`). The `.php` ones get
+  Vercel's own 403; `/?<letter>=<8+ digits>` is rewritten to `/api/gone` (410, noindex) in
+  `next.config.ts`, so Google drops them instead of indexing copies of the home page.
 - **Vercel Analytics events** (custom events need Vercel Pro; otherwise they're ignored):
   `Start free` on the site (any link to `/sign-up`, with the page and header/footer/page),
   `Sign up` (email form), `Plan chosen` (plan, interval) and `Card given` (back from Checkout).

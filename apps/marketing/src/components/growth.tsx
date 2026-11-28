@@ -16,6 +16,7 @@ import {
 } from "@bookalyze/core";
 import { track } from "@vercel/analytics";
 import { useEffect, useState } from "react";
+import { googleEvent, startGoogleAnalytics } from "@/lib/ga";
 import { siteEvent, startSiteAnalytics } from "@/lib/posthog";
 import { buttonClass } from "./button";
 
@@ -57,6 +58,7 @@ function rememberSource() {
  *   EEA, the UK and Switzerland are asked first, and nothing is set unless they agree;
  * - counts clicks on any "Start free" link (to the app's /sign-up) in Vercel Analytics (no
  *   cookies) and PostHog, by page and by where on the page;
+ * - starts Google Analytics (lib/ga.ts) under the same rule, through consent mode;
  * - starts PostHog (lib/posthog.ts), which keeps a visitor ID in local storage only under the
  *   same rule as the cookie, and never sets a cookie.
  */
@@ -71,6 +73,7 @@ export function Growth() {
       const choice = readConsent(document.cookie);
       const remember = maySetSource(needed, choice);
       startSiteAnalytics(remember);
+      startGoogleAnalytics(remember);
       if (needed && (reopen || !choice)) setAsking(true);
       else if (remember) rememberSource();
     };
@@ -91,6 +94,7 @@ export function Growth() {
       const where = link.closest("header") ? "header" : link.closest("footer") ? "footer" : "page";
       track("Start free", { page: window.location.pathname, where });
       siteEvent("start_free_clicked", { page: window.location.pathname, where });
+      googleEvent("start_free_clicked", { page: window.location.pathname, where });
     };
     document.addEventListener("click", onClick);
     return () => {
@@ -103,6 +107,7 @@ export function Growth() {
   const answer = (choice: ConsentChoice) => {
     setCookie(CONSENT_COOKIE, choice, CONSENT_COOKIE_DAYS);
     startSiteAnalytics(choice === "yes");
+    startGoogleAnalytics(choice === "yes");
     if (choice === "yes") rememberSource();
     // A "no" also forgets a source remembered before.
     else setCookie(SOURCE_COOKIE, "", 0);
