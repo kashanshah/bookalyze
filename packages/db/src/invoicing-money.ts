@@ -799,6 +799,8 @@ export async function matchDepositToDocument(
     total: deposit.amount,
     payoutBase: receivableBase,
     description: `Payment for ${label}`,
+    // The deposit is now the customer's payment: name them on it, if it named nobody.
+    contactId: doc.contactId,
   });
   const [entry] = await tx
     .select({ fxRate: journalEntries.fxRate, currency: journalEntries.currency })
@@ -828,13 +830,6 @@ export async function matchDepositToDocument(
     })
     .returning();
   if (!payment) throw new InvoicingError("The payment wasn't saved.");
-  // The deposit is now the customer's payment: name them on it, if it named nobody.
-  if (doc.contactId) {
-    await tx
-      .update(journalEntries)
-      .set({ contactId: doc.contactId })
-      .where(and(eq(journalEntries.id, posted.id), isNull(journalEntries.contactId)));
-  }
   const { status, paid } = await refreshDocumentPaid(tx, input, doc.id);
   await addDocumentEvent(tx, {
     orgId: input.orgId,

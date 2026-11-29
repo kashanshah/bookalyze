@@ -95,16 +95,23 @@ async function draft(over: Partial<DocumentWrite> = {}, lineOver: { unitPrice?: 
   });
 }
 
+/** Issues a draft keeping its data (with its early-payment terms), as the server does. */
 async function issue(id: string, fxRate = "1") {
-  return scoped((tx) =>
-    issueDocument(tx, { ...ctx(), documentId: id, data: {}, fxRate, shareToken: token() }),
-  );
+  return scoped(async (tx) => {
+    const row = await getDocumentRow(tx, id);
+    const data = (row?.data ?? {}) as Record<string, unknown>;
+    return issueDocument(tx, { ...ctx(), documentId: id, data, fxRate, shareToken: token() });
+  });
 }
 
 /** Signed base amounts per account code for one entry. */
 async function entryLines(entryId: string) {
   const lines = await scoped((tx) => tx.select().from(schema.journalLines).where(eqEntry(entryId)));
-  const byId = Object.fromEntries(Object.entries(code).map(([k, v]) => [v, k]));
+  // By account code; accounts made on demand (sales discounts) are read again here.
+  const byId: Record<string, string> = {};
+  for (const a of await scoped((tx) => tx.select().from(schema.accounts))) {
+    byId[a.id] = a.code ?? a.systemKey ?? a.id;
+  }
   return lines.map((l) => ({
     account: byId[l.accountId] ?? l.accountId,
     currency: l.currency,
@@ -153,7 +160,6 @@ beforeAll(async () => {
   });
   await scoped((tx) => createDefaultChart(tx, { orgId, baseCurrency: "CAD" }));
   for (const a of await scoped((tx) => tx.select().from(schema.accounts))) {
-    // System key first, so entryLines() reports the account code when both exist.
     if (a.systemKey) code[a.systemKey] = a.id;
     if (a.code) code[a.code] = a.id;
   }
@@ -263,8 +269,8 @@ describe("early-payment discounts", () => {
     expect(discount?.amount).toBe("4.2000");
     expect(await entryLines(discount?.journalEntryId ?? "")).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ account: "sales_discounts", base: "4.2000" }),
-        expect.objectContaining({ account: "accounts_receivable", base: "-4.2000" }),
+        expect.objectContaining({ account: "4050", base: "4.2000" }),
+        expect.objectContaining({ account: "1100", base: "-4.2000" }),
       ]),
     );
     expect(await balance("accounts_receivable")).toBe("0.00");
@@ -338,7 +344,7 @@ describe("refunds outside Stripe", () => {
     expect(refund.refund.amount).toBe("-50.0000");
     expect(await entryLines(refund.journalEntryId)).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ account: "accounts_receivable", base: "50.0000" }),
+        expect.objectContaining({ account: "1100", base: "50.0000" }),
         expect.objectContaining({ account: "1000", base: "-50.0000" }),
       ]),
     );
@@ -416,7 +422,7 @@ describe("bank deposits matched to invoices", () => {
     expect(await entryLines(matched.journalEntryId)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ account: "1000", base: "210.0000" }),
-        expect.objectContaining({ account: "accounts_receivable", base: "-210.0000" }),
+        expect.objectContaining({ account: "1100", base: "-210.0000" }),
       ]),
     );
     expect(await balance("uncategorized_income")).toBe("0.00");

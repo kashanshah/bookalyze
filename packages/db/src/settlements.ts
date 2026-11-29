@@ -933,6 +933,8 @@ export async function moveDepositToClearing(
     total: string;
     payoutBase: string;
     description: string;
+    /** Who to name on the new entry when the deposit names nobody (posted entries can't change). */
+    contactId?: string | null;
   },
 ) {
   const { clearing } = input;
@@ -1006,7 +1008,7 @@ export async function moveDepositToClearing(
       date: entry.date,
       reference: entry.reference,
       memo: `${input.description}: deposit JE-${String(entry.entryNumber).padStart(4, "0")} (reconciled) moved to the clearing account`,
-      contactId: entry.contactId,
+      contactId: entry.contactId ?? input.contactId ?? null,
       entry: {
         currency: entry.currency,
         fxRate: entry.fxRate,
@@ -1028,7 +1030,7 @@ export async function moveDepositToClearing(
     date: entry.date,
     reference: entry.reference,
     memo: entry.memo,
-    contactId: entry.contactId,
+    contactId: entry.contactId ?? input.contactId ?? null,
     entry: prepared,
   });
 }
