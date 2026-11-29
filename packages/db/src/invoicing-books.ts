@@ -34,6 +34,12 @@ import {
   markDocumentIssued,
   nextDocumentNumber,
 } from "./invoicing";
+import {
+  earlyDiscountOnPayment,
+  postEarlyDiscount,
+  removeEarlyDiscounts,
+  undoPaymentEntry,
+} from "./invoicing-adjustments";
 import { booksLockedThrough, postJournalEntry, reverseJournalEntry } from "./ledger";
 import { accounts, contacts, journalEntries, journalLines } from "./schema/accounting";
 import {
@@ -683,7 +689,11 @@ export async function recordDocumentPayment(tx: Transaction, input: PaymentInput
   const decimals = minorUnits(doc.currency);
   const amountUnits = parseDecimal(input.amount);
   if (amountUnits <= 0n) throw new InvoicingError("Enter an amount above zero.", "amount");
-  const owed = parseDecimal(doc.total) - parseDecimal(doc.amountPaid);
+  // Settling what's left within an early-payment window: the discount covers the rest.
+  const early = parseDecimal(
+    await earlyDiscountOnPayment(tx, doc, { amount: input.amount, paidOn: input.paidOn }),
+  );
+  const owed = parseDecimal(doc.total) - parseDecimal(doc.amountPaid) - early;
   if (amountUnits > owed) {
     throw new InvoicingError(
       `That's more than the ${formatDecimal(owed).replace(/\.?0+$/, "")} ${doc.currency} still owed.`,
@@ -704,6 +714,13 @@ export async function recordDocumentPayment(tx: Transaction, input: PaymentInput
   }
 
   const money = await moneyAccount(tx, input.accountId);
+  if (early > 0n) {
+    await postEarlyDiscount(tx, input, doc, {
+      amount: formatDecimal(early),
+      paidOn: input.paidOn,
+      reference: input.reference ?? null,
+    });
+  }
   const receivable = await ensureSystemAccount(tx, input.orgId, "accounts_receivable");
   const sameCurrency = doc.currency === input.baseCurrency;
   const fxRate = sameCurrency ? "1" : input.fxRate?.trim() || doc.fxRate || "";
@@ -771,9 +788,11 @@ export async function recordDocumentPayment(tx: Transaction, input: PaymentInput
       method: input.method,
       paidOn: input.paidOn,
       exchangeDifference: posting.difference,
+      ...(early > 0n ? { earlyDiscount: formatDecimal(early) } : {}),
     },
   });
   return {
+    earlyDiscount: early > 0n ? formatDecimal(early) : null,
     payment,
     status,
     paid,
@@ -793,17 +812,36 @@ export async function removeDocumentPayment(tx: Transaction, input: Ctx & { paym
   if (payment.creditDocumentId) {
     throw new InvoicingError("This is a credit note. Void the credit note to take it off.");
   }
-  if (payment.stripePaymentIntentId || payment.refundOfPaymentId) {
+  if (payment.method === "discount") {
+    throw new InvoicingError(
+      "This is an early-payment discount. Remove the payment it came with and it goes too.",
+    );
+  }
+  const [refund] = await tx
+    .select({ id: documentPayments.id })
+    .from(documentPayments)
+    .where(
+      and(eq(documentPayments.refundOfPaymentId, payment.id), isNull(documentPayments.voidedAt)),
+    )
+    .limit(1);
+  if (refund) throw new InvoicingError("This payment has a refund. Remove the refund first.");
+  if (payment.stripePaymentIntentId || (payment.refundOfPaymentId && payment.method === "stripe")) {
     throw new InvoicingError(
       "This came through Stripe. Refund it in your Stripe dashboard and the refund shows here by itself.",
     );
   }
-  if (payment.journalEntryId) await reverse(tx, input.orgId, input.userId, payment.journalEntryId);
+  await undoPaymentEntry(tx, input, payment);
   await tx
     .update(documentPayments)
     .set({ voidedAt: new Date() })
     .where(eq(documentPayments.id, payment.id));
-  const result = await refreshDocumentPaid(tx, input, payment.documentId);
+  // Money in removed: the document is no longer settled early, so its discount goes too.
+  if (parseDecimal(payment.amount) > 0n) await removeEarlyDiscounts(tx, input, payment.documentId);
+  // Credit paid back from a credit note leaves the credit note's own figures alone.
+  const result =
+    payment.isRefund && !payment.refundOfPaymentId
+      ? { status: (await lockDocument(tx, payment.documentId)).status as DocumentStatus, paid: "0" }
+      : await refreshDocumentPaid(tx, input, payment.documentId);
   await addDocumentEvent(tx, {
     orgId: input.orgId,
     documentId: payment.documentId,
@@ -835,9 +873,7 @@ export async function voidDocument(
     .select()
     .from(documentPayments)
     .where(and(eq(documentPayments.documentId, doc.id), isNull(documentPayments.voidedAt)));
-  for (const p of payments) {
-    if (p.journalEntryId) await reverse(tx, input.orgId, input.userId, p.journalEntryId);
-  }
+  for (const p of payments) await undoPaymentEntry(tx, input, p);
   if (payments.length) {
     await tx
       .update(documentPayments)

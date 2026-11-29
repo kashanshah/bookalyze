@@ -12,6 +12,7 @@ export const INVOICING_PRO_FEATURES = {
   noPlatformFee: "invoicing.no_platform_fee",
   customEmails: "invoicing.custom_emails",
   lateFees: "invoicing.late_fees",
+  earlyDiscounts: "invoicing.early_discounts",
   unlimitedPresets: "invoicing.unlimited_presets",
   bulk: "invoicing.bulk",
   portal: "invoicing.portal",

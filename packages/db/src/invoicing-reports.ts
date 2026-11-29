@@ -1,9 +1,11 @@
 import {
   type AgingDocumentInput,
   computeTotals,
+  formatDecimal,
   type InvoiceDocumentKind,
   type LineType,
   MARKETPLACE_DOCUMENT_SOURCE,
+  parseDecimal,
   RECEIVABLE_DOCUMENT_KINDS,
   SALES_DOCUMENT_KINDS,
   type SalesDocumentInput,
@@ -135,7 +137,11 @@ export async function agingDocuments(
     issueDate: r.issueDate,
     dueDate: r.dueDate,
     total: r.total,
-    settled: (r.kind === "credit_note" ? r.used : r.paid) ?? "0",
+    // A credit note's credit is used up by invoices it paid and by refunds (stored negative).
+    settled:
+      r.kind === "credit_note"
+        ? formatDecimal(parseDecimal(r.used ?? "0") - parseDecimal(r.paid ?? "0"))
+        : (r.paid ?? "0"),
   }));
 }
 

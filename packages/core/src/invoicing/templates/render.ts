@@ -217,6 +217,9 @@ table.lines tr.discount td { color: var(--muted); }
 .totals.boxed .row.total { color: var(--accent); border-top: 1px solid var(--line); }
 .totals .row.balance { font-weight: 650; font-size: 1.05em; border-top: 0.75pt solid var(--line); margin-top: 2pt; padding-top: 6pt; }
 .totals .row.balance .label { color: var(--text); }
+.early-discount { margin-top: 8pt; text-align: end; font-weight: 500; color: var(--accent); }
+.early-discount p { margin: 0; }
+.early-discount .ar { display: block; color: var(--muted); font-weight: 400; }
 .schedule { margin-top: 10pt; break-inside: avoid; }
 .schedule table { width: 100%; border-collapse: collapse; }
 .schedule th { text-align: start; font-weight: 500; color: var(--muted); font-size: 0.9em; padding: 3pt 6pt; border-bottom: 0.75pt solid var(--line); }
@@ -563,7 +566,18 @@ function totalsHtml(model: RenderModel, block: TotalsBlock, bilingual: boolean):
       rows.push(row(bi(labelPair(model, "balanceDue"), bilingual), t.balance, "balance"));
     }
   }
-  return `<section class="block totals-wrap"><div class="totals ${block.style}">${rows.join("")}</div></section>${scheduleHtml(model, bilingual)}`;
+  return `<section class="block totals-wrap"><div class="totals ${block.style}">${rows.join("")}</div></section>${earlyDiscountHtml(model, bilingual)}${scheduleHtml(model, bilingual)}`;
+}
+
+/** "Pay by 12 Dec 2026 and save AED 20.00 (2%)", under the totals. */
+function earlyDiscountHtml(model: RenderModel, bilingual: boolean): string {
+  const offer = model.earlyDiscount;
+  if (!offer) return "";
+  const en = `${model.labels.payBy} ${offer.deadline} ${model.labels.andSave} ${offer.amount} (${offer.percent})`;
+  const ar = bilingual
+    ? `<span class="ar" dir="rtl" lang="ar">${escapeHtml(`${model.labelsArabic.payBy} ${offer.deadline} ${model.labelsArabic.andSave} ${offer.amount}`)}</span>`
+    : "";
+  return `<section class="block early-discount avoid"><p>${escapeHtml(en)}</p>${ar}</section>`;
 }
 
 const MILESTONE_STATE: Record<RenderModel["schedule"][number]["state"], LabelKey> = {
