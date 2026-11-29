@@ -17,7 +17,10 @@ Cursor, Copilot…).
     security@amazon.com within 24 hours): [`docs/SECURITY.md`](SECURITY.md).
   - The public site, pricing, billing and support tickets (in progress): [`docs/GROWTH-PLAN.md`](GROWTH-PLAN.md).
 
-_Last updated: 2026-11-29, Invoicing rendering (PR 2 of docs/INVOICING.md): the template design
+_Last updated: 2026-11-29, the Invoicing app (PR 3 of docs/INVOICING.md): screens, the editor
+with live preview, posting to the books, payments, void and convert, items, templates and
+settings, eleven API and MCP operations, and Invoicing switched on for every company. Before that,
+the same day, Invoicing rendering (PR 2): the template design
 schema, six built-in templates, the HTML renderer with its mustache-style engine and sanitizer,
 Chromium PDFs and the draft preview. Before that, the same day, Invoicing foundations (PR 1): the
 invoicing model in core, the documents schema, the `invoicing` and `invoicing_pro` modules and
@@ -1034,6 +1037,61 @@ steps and its column names; adding software is a data change in `IMPORT_SOURCES`
     `scripts/render-sample-pdfs.ts` prints them all to a folder.
 - **Checked:** every built-in printed with the local Chrome in about 0.1 to 0.25 s per PDF,
   Arabic included; classic, minimal, bold and amazon_order fit the sample on one page.
+
+### Invoicing, PR 3: the Invoicing app (2026-11-29)
+
+- **Switched on.** Migration `0105_invoicing_app` adds the seller's billing email, phone and
+  website to `invoicing_settings` and turns the `invoicing` module on for every company; the
+  module is `available` and on by default for new ones.
+- **In the books** (core `invoicing/posting.ts`, db `invoicing-books.ts`):
+  - Issuing an invoice, debit note, commercial or deposit invoice: Dr Accounts receivable, Cr each
+    line's income account (item → line → Settings → the first income account), Cr each tax rate's
+    account. A credit note is the reverse and is applied to the invoice it relates to (up to
+    what's owed). A sales receipt debits the bank or cash account it was paid into. Quotes,
+    proformas and delivery notes don't post.
+  - A payment: Dr the bank, Cr receivable at the issue rate; the difference from the day's rate
+    goes to exchange gains or losses. Removing a payment or voiding reverses entries on the
+    original day if it's still open, else on the first open day.
+  - Closed books refuse with the field (`issueDate`, `paidOn`): "The books are closed for that
+    date…". Every write is audited as the person (or their API key).
+  - Issuing freezes the template and snapshots the seller, customer and brand into `data`, so a
+    printed document never changes. Numbers come from the kind's series; the series only moves
+    forward (`setSeriesNextNumber`).
+- **Server** (`server/invoicing.ts`, actions in `app/o/[slug]/invoicing/actions.ts`): drafts with
+  server-worked totals, issue, record/remove payment, void with a reason, mark sent,
+  accept/decline a quote, duplicate, convert (quote → invoice, invoice → credit note…), items,
+  presets (3 free, Pro unlimited), settings, series and default templates (admins only), and
+  `createDocumentForAgent` (names instead of IDs). Pro refusals carry `upgradeUrl`.
+- **Screens** under `/o/[slug]/invoicing`: Overview (owed, overdue, paid this month, quotes
+  waiting, what to chase, recent activity, a three-step start when empty); Invoices, Quotes and
+  Other documents (status tabs with counts, search, kind chips); Recurring (a placeholder pointing
+  at Duplicate and presets until PR 4); Customers (who owes, a page per customer with balance and
+  documents); Items (archive, linked Inventory product when Inventory is on); Templates (the six
+  built-ins drawn with the company's own name, logo and colour, a default per kind, the Pro
+  designer teaser); Settings (contact details printed on documents, defaults, numbering per kind
+  with a live "next one").
+- **Editor** (`/invoicing/new`, `/documents/[id]/edit`): customer picker with add-on-the-spot,
+  kind, dates and terms, currency and rate, lines (items, hours, discounts, headings, notes,
+  subtotals, per-line details), document discount and shipping, presets, and a live preview
+  (client-side `renderDocumentHtml` in a sandboxed iframe). On phones it's Details/Preview tabs
+  with the total and Issue fixed at the bottom. Lines switch between cards and a table by their
+  own width (a container query), so the side-by-side preview never crushes them.
+- **Document page:** status, figures, the printed preview, payments, related documents, history,
+  the journal entry, and actions (issue, record a payment, PDF, edit, duplicate, convert, mark
+  sent, accept/decline, void, delete a draft).
+- **PDF:** `GET /api/o/[slug]/invoicing/documents/[id]/pdf` stores an issued document's PDF on
+  its first download (`invoiceKey`), unless the document changed while printing. Payments and
+  voids clear the stored copy so the stamp is current. The route also accepts an API key.
+- **API and MCP** (`server/api/ops/invoicing.ts`): `list_invoice_documents`,
+  `get_invoice_document` (with `pdfUrl`), `create_invoice`, `issue_document`,
+  `record_invoice_payment`, `void_document`, `convert_document`, `list_invoice_items`,
+  `save_invoice_item`, `list_invoice_presets`, `list_invoice_templates`. `unwrap` passes a
+  refusal's `upgradeUrl` in `details`. `docs/API.md` lists the routes.
+- **Tests:** core posting (`invoicing-posting.test.ts`), db issuing, payments, credits and void
+  (`invoicing-books.test.ts`), and an e2e flow (create → issue → paid in full).
+- **Dev:** `/dev/invoice-editor` shows the editor with made-up data and no database
+  (`?kind=quote`, `?empty=1`). Checked there at 375px and 1100/1440px, light and dark.
+- **Not yet:** email and the hosted page (PR 4), the Pro designer (PR 5), Pay now (PR 7).
 
 ### Phase 3, slice 3: Amazon review requests
 
@@ -3804,7 +3862,7 @@ Pick from the top. Each item is roughly one PR. Tick items here as they land.
 
 - [x] PR 1: foundations (core model, schema 0104, modules, packages, one invoice series).
 - [x] PR 2: rendering. Design schema, built-in templates, HTML renderer, sanitizer, Chromium PDF.
-- [ ] PR 3: the Invoicing app (screens, posting, MCP/API tools) and Invoicing on for everyone.
+- [x] PR 3: the Invoicing app (screens, posting, MCP/API tools) and Invoicing on for everyone.
 - [ ] PR 4: email, hosted page, reminders, recurring invoices, statements.
 - [ ] PR 5: Invoicing Pro (designer, HTML templates, custom fields, emails, bulk, portal).
 - [ ] PR 6: billing. The $0 plan without a card, the invoicing packages sold, invoicing-only

@@ -194,7 +194,7 @@ Rules:
    - Core `invoicing/` (kinds, statuses, terms, numbering, totals, Pro features).
    - Migration `0104_invoicing`: settings, series, templates, items, presets, recurring profiles,
      documents, lines, payments and events, plus `document_by_token()` and `invoicing_due_orgs()`.
-   - Modules `invoicing` (coming soon until PR 3) and `invoicing_pro`.
+   - Modules `invoicing` (on for everyone since PR 3) and `invoicing_pro`.
    - The three packages (not sold until PR 6, `SOLD_PACKAGE_KEYS`), with invoicing added to every
      package.
    - Order invoices take their numbers from the shared invoice series.
@@ -206,6 +206,7 @@ Rules:
    - Items, presets and Settings.
    - Posting to the books, and the MCP and API tools.
    - Invoicing switched on for every company.
+   - **Done (PR 3).** Recurring is a placeholder until PR 4; the designer waits for PR 5.
 4. **Sending.** Email with attachments, the hosted page, reminders, recurring invoices, late fees
    and statements. The job runs on the shared :00/:30 slot.
 5. **Invoicing Pro.** The template designer, HTML upload, custom fields and labels, custom emails,
