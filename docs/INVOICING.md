@@ -277,7 +277,8 @@ The integration branch reordered the journal so they do.
     - an Invoicing guides category with 12 guides;
     - a blog with six posts;
     - a free invoice generator (`/tools/invoice-generator`) with SEO template pages. It draws with
-      its own `InvoicePaper`; moving it to core `renderDocumentHtml` is a follow-up.
+      the app's renderer (core `buildRenderModel` + `renderDocumentHtml`, built-in designs) in a
+      sandboxed iframe, as does the `/invoicing` hero's live invoice.
 
 ## 9. Owner actions
 

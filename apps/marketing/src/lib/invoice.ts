@@ -1,11 +1,11 @@
 import { computeTotals, type DocumentTotals, isDecimal, minorUnits } from "@bookalyze/core";
-import type { InvoiceSample } from "../content/invoicing";
+import type { InvoiceSample, TemplateId } from "../content/invoicing";
 
 /**
  * A document as the site draws it: the landing page's samples and the free generator. Totals come
  * from core's `computeTotals`, the same exact maths the app uses, so the numbers always add up.
- * When the app's renderer (core `renderDocumentHtml`, Invoicing PR 2) lands, the generator should
- * draw with it instead of `components/invoice-paper.tsx`.
+ * The generator and the /invoicing hero draw it with the app's renderer (`invoice-render.ts`);
+ * the template gallery's thumbnails still use `components/invoice-paper.tsx`.
  */
 export type PaperLine = { description: string; quantity: string; unitPrice: string };
 
@@ -90,5 +90,93 @@ export function sampleDocument(sample: InvoiceSample, status?: string): PaperDoc
     lines: sample.lines,
     notes: sample.notes,
     status,
+  };
+}
+
+/** The generator's accent colours, as hex: the renderer takes the company's accent that way. */
+export const GENERATOR_ACCENTS = [
+  { name: "Indigo", value: "#4F46E5" },
+  { name: "Teal", value: "#0E6670" },
+  { name: "Green", value: "#19694C" },
+  { name: "Coral", value: "#C8432F" },
+  { name: "Charcoal", value: "#2B2A35" },
+] as const;
+
+/** The free generator's form, as kept in the browser. */
+export type GeneratorDraft = {
+  template: TemplateId;
+  accent: string;
+  title: string;
+  number: string;
+  issueDate: string;
+  dueDate: string;
+  currency: string;
+  fromName: string;
+  fromAddress: string;
+  fromTaxId: string;
+  toName: string;
+  toAddress: string;
+  toTaxId: string;
+  taxName: string;
+  taxRate: string;
+  lines: PaperLine[];
+  notes: string;
+};
+
+/** The generator's form filled in from a sample, undated (the browser dates it). */
+export function draftFrom(sample: InvoiceSample, template: TemplateId): GeneratorDraft {
+  return {
+    template,
+    accent: GENERATOR_ACCENTS[0].value,
+    title: sample.title,
+    number: "INV-0001",
+    issueDate: "",
+    dueDate: "",
+    currency: sample.currency,
+    fromName: sample.from.name,
+    fromAddress: sample.from.lines.join("\n"),
+    fromTaxId: sample.from.taxId ?? "",
+    toName: sample.to.name,
+    toAddress: sample.to.lines.join("\n"),
+    toTaxId: sample.to.taxId ?? "",
+    taxName: sample.tax.name,
+    taxRate: sample.tax.rate,
+    lines: sample.lines.map((l) => ({ ...l })),
+    notes: sample.notes ?? "",
+  };
+}
+
+/**
+ * A draft saved by an earlier version, made safe: accents were oklch() colours before the
+ * generator drew with the app's renderer, which only takes hex.
+ */
+export function upgradeDraft(draft: GeneratorDraft): GeneratorDraft {
+  return GENERATOR_ACCENTS.some((a) => a.value === draft.accent)
+    ? draft
+    : { ...draft, accent: GENERATOR_ACCENTS[0].value };
+}
+
+/** The generator's form as a document. */
+export function draftDocument(draft: GeneratorDraft): PaperDocument {
+  return {
+    title: draft.title || "Invoice",
+    arabicTitle: /tax/i.test(draft.title) ? "فاتورة ضريبية" : "فاتورة",
+    number: draft.number,
+    issueDate: draft.issueDate,
+    dueDate: draft.dueDate || undefined,
+    currency: draft.currency,
+    from: {
+      name: draft.fromName,
+      lines: draft.fromAddress.split("\n"),
+      taxId: draft.fromTaxId || undefined,
+    },
+    to: {
+      name: draft.toName,
+      lines: draft.toAddress.split("\n"),
+      taxId: draft.toTaxId || undefined,
+    },
+    tax: draft.taxRate.trim() ? { name: draft.taxName || "Tax", rate: draft.taxRate } : null,
+    lines: draft.lines,
+    notes: draft.notes,
   };
 }

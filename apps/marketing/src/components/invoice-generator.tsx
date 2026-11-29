@@ -1,18 +1,27 @@
 "use client";
 
 import { ArrowRight, Download, Plus, RotateCcw, Trash2 } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
-import { type InvoiceSample, SAMPLES, TEMPLATES, type TemplateId } from "@/content/invoicing";
-import type { PaperDocument, PaperLine } from "@/lib/invoice";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { SAMPLES, TEMPLATES, type TemplateId } from "@/content/invoicing";
+import {
+  GENERATOR_ACCENTS as ACCENTS,
+  type GeneratorDraft as Draft,
+  draftDocument,
+  draftFrom,
+  type PaperLine,
+  upgradeDraft,
+} from "@/lib/invoice";
+import { renderPaperHtml } from "@/lib/invoice-render";
 import { cn, INVOICING_SIGN_UP_URL } from "@/lib/site";
 import { buttonClass } from "./button";
+import { InvoiceFrame, type InvoiceFrameHandle } from "./invoice-frame";
 import { Chip } from "./invoice-live";
-import { InvoicePaper } from "./invoice-paper";
 
 /**
  * The free invoice generator (/tools/invoice-generator): fill in the form and the invoice redraws
- * as you type, with core's exact totals. "Download PDF" prints just the invoice (the browser's
- * Save as PDF). Nothing is sent anywhere: a draft is kept in this browser only.
+ * as you type, drawn by the app's own renderer (core `renderDocumentHtml`) with core's exact
+ * totals, "Made with Bookalyze" always on. "Download PDF" prints just the invoice's frame (the
+ * browser's Save as PDF). Nothing is sent anywhere: a draft is kept in this browser only.
  */
 
 const CURRENCIES = [
@@ -33,56 +42,6 @@ const CURRENCIES = [
 
 /** The built-in templates the generator offers: the Amazon order one needs an order. */
 const GENERATOR_TEMPLATES = TEMPLATES.filter((t) => t.id !== "amazon");
-
-const ACCENTS = [
-  { name: "Indigo", value: "oklch(0.51 0.18 275)" },
-  { name: "Teal", value: "oklch(0.45 0.09 200)" },
-  { name: "Green", value: "oklch(0.45 0.1 160)" },
-  { name: "Coral", value: "oklch(0.55 0.17 30)" },
-  { name: "Charcoal", value: "oklch(0.3 0.02 280)" },
-] as const;
-
-type Draft = {
-  template: TemplateId;
-  accent: string;
-  title: string;
-  number: string;
-  issueDate: string;
-  dueDate: string;
-  currency: string;
-  fromName: string;
-  fromAddress: string;
-  fromTaxId: string;
-  toName: string;
-  toAddress: string;
-  toTaxId: string;
-  taxName: string;
-  taxRate: string;
-  lines: PaperLine[];
-  notes: string;
-};
-
-function draftFrom(sample: InvoiceSample, template: TemplateId): Draft {
-  return {
-    template,
-    accent: ACCENTS[0].value,
-    title: sample.title,
-    number: "INV-0001",
-    issueDate: "",
-    dueDate: "",
-    currency: sample.currency,
-    fromName: sample.from.name,
-    fromAddress: sample.from.lines.join("\n"),
-    fromTaxId: sample.from.taxId ?? "",
-    toName: sample.to.name,
-    toAddress: sample.to.lines.join("\n"),
-    toTaxId: sample.to.taxId ?? "",
-    taxName: sample.tax.name,
-    taxRate: sample.tax.rate,
-    lines: sample.lines.map((l) => ({ ...l })),
-    notes: sample.notes ?? "",
-  };
-}
 
 const today = () => new Date().toISOString().slice(0, 10);
 const plusDays = (iso: string, days: number) => {
@@ -131,7 +90,7 @@ export function InvoiceGenerator({
   useEffect(() => {
     const saved = load(storageKey);
     setDraft((d) => {
-      if (saved) return { ...d, ...saved };
+      if (saved) return upgradeDraft({ ...d, ...saved });
       const issue = today();
       return { ...d, issueDate: issue, dueDate: plusDays(issue, 30) };
     });
@@ -147,27 +106,11 @@ export function InvoiceGenerator({
   const setLine = (i: number, patch: Partial<PaperLine>) =>
     setDraft((d) => ({ ...d, lines: d.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)) }));
 
-  const doc: PaperDocument = {
-    title: draft.title || "Invoice",
-    arabicTitle: /tax/i.test(draft.title) ? "فاتورة ضريبية" : "فاتورة",
-    number: draft.number,
-    issueDate: draft.issueDate,
-    dueDate: draft.dueDate || undefined,
-    currency: draft.currency,
-    from: {
-      name: draft.fromName,
-      lines: draft.fromAddress.split("\n"),
-      taxId: draft.fromTaxId || undefined,
-    },
-    to: {
-      name: draft.toName,
-      lines: draft.toAddress.split("\n"),
-      taxId: draft.toTaxId || undefined,
-    },
-    tax: draft.taxRate.trim() ? { name: draft.taxName || "Tax", rate: draft.taxRate } : null,
-    lines: draft.lines,
-    notes: draft.notes,
-  };
+  const html = useMemo(
+    () => renderPaperHtml(draftDocument(draft), { template: draft.template, accent: draft.accent }),
+    [draft],
+  );
+  const paper = useRef<InvoiceFrameHandle>(null);
 
   const field = (name: string) => `${id}-${name}`;
 
@@ -425,19 +368,18 @@ export function InvoiceGenerator({
       </form>
 
       <div className="grid gap-5 lg:sticky lg:top-24">
-        <div className="print-area overflow-hidden rounded-2xl bg-muted p-3 sm:p-5">
-          <InvoicePaper
-            doc={doc}
-            template={draft.template}
-            accent={draft.accent}
+        <div className="overflow-hidden rounded-2xl bg-muted p-3 sm:p-5">
+          <InvoiceFrame
+            ref={paper}
+            html={html}
+            title="Your invoice"
             className="rounded-md shadow-sm"
-            style={{ fontSize: "clamp(8px, 2.3vw, 12px)" }}
           />
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <button
             type="button"
-            onClick={() => window.print()}
+            onClick={() => paper.current?.print()}
             className={buttonClass({ size: "lg", className: "w-full" })}
           >
             <Download />

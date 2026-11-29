@@ -1400,8 +1400,11 @@ PRs 2–9, so deploy the public site only after the app is live.
 - **Free generator** (`/tools/invoice-generator`, plus `uae-tax-invoice`, `canada-hst-invoice`,
   `freelancer-invoice`, `us-invoice`): client-side form and live preview, draft kept in the
   browser, "Download PDF" through the browser's print (A4, only the invoice prints), "Made with
-  Bookalyze" footer. It still draws with its own `InvoicePaper` (as do the landing page's live
-  invoice); moving it to core `renderDocumentHtml` is a follow-up.
+  Bookalyze" footer. It draws with the app's renderer (core `buildRenderModel` +
+  `renderDocumentHtml`, built-in designs, `forceBadge`) in a sandboxed iframe, as does the
+  `/invoicing` hero's live invoice; "Download PDF" prints the iframe, and the template fonts are
+  served from the site's own `public/invoice-fonts` (a copy of the app's). `InvoicePaper` remains
+  only for the template gallery and feature-page pictures.
 - **Tests:** blog content, `lib/invoice` (money formatting, exact sample totals), features plans
   vs module, pricing vs `BILLING_PACKAGES`, sitemap and llms entries.
 
@@ -4188,7 +4191,7 @@ item 7) and deploying, app first.
 - [x] PR 9: invoicing reports (AR aging, sales by customer and item, tax summary, CSV, API).
 - [x] PR 10: marketing. Landing page, feature pages, guides, blog, free generator.
 - [ ] Merge to `main`, run migrations 0104–0109 in order, deploy the app, then the public site.
-- [ ] Move the free generator and the landing page's live invoice to core `renderDocumentHtml`.
+- [x] Move the free generator and the landing page's live invoice to core `renderDocumentHtml`.
 - [ ] Drop `order_invoices` in a later release, once PR 8 has run in production.
 
 ### Phase 1: remaining slices
