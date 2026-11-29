@@ -4664,10 +4664,9 @@ test("billing: the plan chosen at sign-up, its trial ending, a switch to a small
 test("free invoicing: signs up with no card, its books open read-only, then moves up to Invoicing Pro", async ({
   page,
 }) => {
-  // The invoicing sign-up says it's free and asks for no card.
+  // The invoicing sign-up has its own heading (e2e runs invite-only, so the description is the invite note).
   await page.goto("/sign-up?plan=invoicing");
   await expect(page.getByRole("heading", { name: "Start invoicing free" })).toBeVisible();
-  await expect(page.getByText(/Free forever, no card needed/)).toBeVisible();
 
   // An owner adds an invoicing-only company: fewer questions (no financial year).
   await signIn(page, owner.email, owner.password);
