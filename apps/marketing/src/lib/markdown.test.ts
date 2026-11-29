@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { POSTS } from "../content/blog";
 import { FEATURES } from "../content/features";
 import { GUIDES, guide } from "../content/guides";
 import { featureMarkdown, guideMarkdown, llmsFullTxt, llmsTxt } from "./markdown";
@@ -31,6 +32,10 @@ describe("markdown for AI assistants", () => {
       expect(full).toContain(`# ${g.title}`);
     }
     for (const f of FEATURES) expect(index).toContain(`/features/${f.slug}.md`);
+    for (const p of POSTS) {
+      expect(index).toContain(`(https://example.test/blog/${p.slug})`);
+      expect(full).toContain(`# ${p.title}`);
+    }
     // A table cell's own "|" doesn't break the table.
     expect(full).not.toMatch(/\| [^|\n]*[^\\]\|[^ |\n]/);
   });

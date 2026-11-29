@@ -4,6 +4,7 @@ import {
   Boxes,
   Building2,
   ChartNoAxesCombined,
+  FileText,
   Landmark,
   type LucideIcon,
   Sparkles,
@@ -13,6 +14,7 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ClosingCta } from "@/components/cta";
+import { InvoiceLivePreview } from "@/components/invoicing-previews";
 import {
   AssistantChatPreview,
   BankMatchPreview,
@@ -31,7 +33,7 @@ import { cn } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Features",
   description:
-    "Use your books from ChatGPT, Claude and Gemini. Amazon, Walmart, Noon and eBay connections, double-entry bookkeeping, Wise sync and bank reconciliation, buyer invoices, stock and cost of goods sold, reorder planning, automatic review requests and multi-company accounting.",
+    "Free invoicing with every document kind, templates and Pay now. Use your books from ChatGPT, Claude and Gemini. Amazon, Walmart, Noon and eBay connections, double-entry bookkeeping, Wise sync and bank reconciliation, buyer invoices, stock and cost of goods sold, reorder planning, automatic review requests and multi-company accounting.",
   alternates: { canonical: "/features" },
 };
 
@@ -60,6 +62,22 @@ const GROUPS: Group[] = [
       "Ask in plain words: profit, payouts, what's uncategorised, any report",
       "Let it categorise, reconcile, upload statements and post entries",
       "Read-only or read and write, for the companies you choose, every change audited",
+    ],
+  },
+  {
+    id: "invoicing",
+    pages: ["invoicing", "invoice-templates", "online-payments"],
+    picture: InvoiceLivePreview,
+    icon: FileText,
+    title: "Invoicing",
+    lead: "Invoices, quotes and every other document, free for good, with the books done for you.",
+    points: [
+      "Invoices and tax invoices, quotes accepted online, proformas, credit and debit notes",
+      "Sales receipts, delivery notes, export and deposit invoices, and recurring invoices",
+      "Six templates with your brand; your own designs with Invoicing Pro",
+      "Email with the PDF, a page per document with view tracking, and reminders",
+      "Pay now by card through your own Stripe account",
+      "Any currency, exact totals and the right tax for your country, posted to your books",
     ],
   },
   {

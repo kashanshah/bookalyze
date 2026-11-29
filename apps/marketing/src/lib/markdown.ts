@@ -1,3 +1,4 @@
+import { POSTS, type Post } from "../content/blog";
 import type { Feature } from "../content/features";
 import { FEATURES } from "../content/features";
 import { type Block, CATEGORIES, GUIDES, type Guide, guide } from "../content/guides";
@@ -38,6 +39,7 @@ function block(b: Block): string {
 }
 
 export const guideUrl = (slug: string, base = SITE_URL) => `${base}/guides/${slug}`;
+export const postUrl = (slug: string, base = SITE_URL) => `${base}/blog/${slug}`;
 export const featureUrl = (slug: string, base = SITE_URL) => `${base}/features/${slug}`;
 
 export function guideMarkdown(g: Guide, base = SITE_URL): string {
@@ -97,10 +99,26 @@ export function featureMarkdown(f: Feature, base = SITE_URL): string {
   ].join("\n");
 }
 
+export function postMarkdown(p: Post, base = SITE_URL): string {
+  return [
+    `# ${p.title}`,
+    "",
+    `> ${p.summary}`,
+    "",
+    `Blog · ${p.topic} · ${p.date} · Web page: ${postUrl(p.slug, base)}`,
+    "",
+    ...p.sections.flatMap((s) => [
+      `## ${s.heading}`,
+      "",
+      ...s.blocks.flatMap((b) => [block(b), ""]),
+    ]),
+  ].join("\n");
+}
+
 const ABOUT = [
   "# Bookalyze",
   "",
-  "> Accounting and back office for marketplace sellers: Amazon, Walmart, Noon and eBay settlements in the books, payouts matched to bank deposits, stock and landed cost, cost of goods sold, channel profit and each product's profit after ads, review requests and buyer invoices, for several companies in several countries.",
+  "> Free invoicing for any business, and accounting and back office for marketplace sellers: Amazon, Walmart, Noon and eBay settlements in the books, payouts matched to bank deposits, stock and landed cost, cost of goods sold, channel profit and each product's profit after ads, review requests and buyer invoices, for several companies in several countries.",
   "",
   'These are Bookalyze\'s own guides and feature pages, in Markdown. They describe the app as it is: screens are named the way the app names them ("Commerce → Channel profit → By product"). Anything not built yet is said so. Numbers in examples are made up.',
   "",
@@ -126,8 +144,14 @@ export function llmsTxt(base = SITE_URL): string {
     "",
     ...FEATURES.map((f) => `- [${f.name}](${featureUrl(f.slug, base)}.md): ${f.tagline}`),
     "",
+    "## Blog",
+    "",
+    ...POSTS.map((p) => `- [${p.title}](${postUrl(p.slug, base)}): ${p.summary}`),
+    "",
     "## Optional",
     "",
+    `- [Invoicing](${base}/invoicing): free invoicing, every document kind, templates, Pay now, and Invoicing Pro`,
+    `- [Free invoice generator](${base}/tools/invoice-generator): make a PDF invoice online, no sign-up`,
     `- [Pricing](${base}/pricing): plans and what each includes`,
     `- [Help](${base}/help): contact and support`,
     "",
@@ -140,5 +164,6 @@ export function llmsFullTxt(base = SITE_URL): string {
     ...ABOUT,
     ...GUIDES.flatMap((g) => [guideMarkdown(g, base), "---", ""]),
     ...FEATURES.flatMap((f) => [featureMarkdown(f, base), "---", ""]),
+    ...POSTS.flatMap((p) => [postMarkdown(p, base), "---", ""]),
   ].join("\n");
 }

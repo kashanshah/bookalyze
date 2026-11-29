@@ -257,6 +257,9 @@ Rules:
     - a new blog;
     - a free invoice generator (`/tools/invoice-generator`) with SEO template pages.
 
+**Progress:** PR 1 done. PR 10 (marketing) done in code; its copy describes PRs 2–7, so it
+launches with them. The generator switches to core `renderDocumentHtml` after PR 2.
+
 ## 9. Owner actions
 
 - **Stripe products and prices** for these lookup keys: `invoicing_free_month` / `_year` ($0),

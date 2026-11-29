@@ -7,9 +7,13 @@ import { ButtonLink } from "./button";
 export function ClosingCta({
   title = "Connect your first marketplace today",
   lead = "Try everything free for 30 days. Set up a company, connect a marketplace, and see your payouts in your books.",
+  href = SIGN_UP_URL,
+  action = "Start free",
 }: {
   title?: string;
   lead?: string;
+  href?: string;
+  action?: string;
 }) {
   return (
     <section className="px-4 pb-20 sm:px-6 sm:pb-28">
@@ -23,8 +27,8 @@ export function ClosingCta({
           {title}
         </h2>
         <p className="relative max-w-lg text-pretty text-primary-foreground/80">{lead}</p>
-        <ButtonLink href={SIGN_UP_URL} variant="inverse" size="lg" className="relative mt-2">
-          Start free
+        <ButtonLink href={href} variant="inverse" size="lg" className="relative mt-2">
+          {action}
           <ArrowRight className="rtl:rotate-180" />
         </ButtonLink>
       </div>
