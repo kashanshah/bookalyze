@@ -79,7 +79,8 @@ const numberingOf = (brand: {
   suffix: brand.invoiceSuffix,
 });
 
-async function sellerOf(
+/** The company as the seller on its documents: names, address and tax registration. */
+export async function sellerOf(
   tx: Transaction,
   profile: CommerceContext["profile"],
 ): Promise<{ seller: InvoiceSeller; missingAddress: boolean }> {

@@ -1,4 +1,5 @@
 import {
+  BUILTIN_TEMPLATE_NAMES,
   DOCUMENT_STATUSES,
   INVOICE_DOCUMENT_KINDS,
   LINE_TYPES,
@@ -41,14 +42,8 @@ import { tenantIsolationPolicy } from "./tenancy";
 const inList = (values: readonly string[]) =>
   sql.raw(values.map((v) => `'${v.replace(/'/g, "''")}'`).join(", "));
 
-export const BUILTIN_TEMPLATES = [
-  "classic",
-  "modern",
-  "minimal",
-  "bold",
-  "bilingual",
-  "amazon_order",
-] as const;
+/** The built-in templates (core `invoicing/templates`), by name. */
+export const BUILTIN_TEMPLATES = BUILTIN_TEMPLATE_NAMES;
 export type BuiltinTemplate = (typeof BUILTIN_TEMPLATES)[number];
 
 export const PAYMENT_METHODS = [

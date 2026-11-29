@@ -199,7 +199,7 @@ Rules:
      package.
    - Order invoices take their numbers from the shared invoice series.
 2. **Rendering.** The design schema, 6 built-in templates, the HTML renderer, the mustache engine
-   and sanitizer, the Chromium PDF and the preview.
+   and sanitizer, the Chromium PDF and the preview. **Done (PR 2).**
 3. **The Invoicing app.**
    - Overview, lists, and an editor with live preview.
    - Issue, PDF, duplicate, convert, record a payment, void.
@@ -235,7 +235,9 @@ Rules:
   live, before PR 6 ships.
 - **Stripe Connect:** enable it on the platform account, then set `STRIPE_CONNECT_CLIENT_ID` and
   the Connect webhook secret (PR 7).
-- **Vercel:** check the Chromium function's size and cold start on a preview (PR 2).
+- **Vercel:** check the Chromium function's size and cold start on a preview (PR 2 is in). The
+  PDF and preview routes set `maxDuration = 60`; raise their memory in Vercel if printing is
+  slow.
 
 ## 10. Later
 

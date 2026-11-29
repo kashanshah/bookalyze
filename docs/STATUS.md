@@ -17,9 +17,11 @@ Cursor, Copilot…).
     security@amazon.com within 24 hours): [`docs/SECURITY.md`](SECURITY.md).
   - The public site, pricing, billing and support tickets (in progress): [`docs/GROWTH-PLAN.md`](GROWTH-PLAN.md).
 
-_Last updated: 2026-11-29, Invoicing foundations (PR 1 of docs/INVOICING.md): the invoicing model
-in core, the documents schema, the `invoicing` and `invoicing_pro` modules and their packages
-(not sold yet), and one invoice number series shared with order invoices. Before that, 2026-11-22, Amazon Ads for many stores: each Amazon channel takes its ads from one
+_Last updated: 2026-11-29, Invoicing rendering (PR 2 of docs/INVOICING.md): the template design
+schema, six built-in templates, the HTML renderer with its mustache-style engine and sanitizer,
+Chromium PDFs and the draft preview. Before that, the same day, Invoicing foundations (PR 1): the
+invoicing model in core, the documents schema, the `invoicing` and `invoicing_pro` modules and
+their packages (not sold yet), and one invoice number series shared with order invoices. Before that, 2026-11-22, Amazon Ads for many stores: each Amazon channel takes its ads from one
 chosen store, and a company can connect several Amazon logins per Ads region. Before that,
 2026-11-20, transaction notes (a Notes box kept beside each transaction). Before that, 2026-11-19, the public API (`/api/v1`) and MCP server (`/api/mcp`) with per-person
 API keys and "Sign in with Bookalyze" (OAuth), and Settings → AI assistants to connect ChatGPT,
@@ -982,6 +984,56 @@ steps and its column names; adding software is a data change in `IMPORT_SOURCES`
 - **Tests:** core `invoicing.test.ts` (totals, including a fast-check property, terms, statuses,
   kinds, numbering, packages); db `invoicing.test.ts` (series, concurrency, drafts, the issue
   check, tokens, payments, lists, isolation, items, presets, settings).
+
+### Invoicing, PR 2: rendering (2026-11-29)
+
+- **Core** (`packages/core/src/invoicing/templates/`, pure TS, safe to import in the browser):
+  - `design.ts`: the template **design** (version 1): page (A4 or Letter, margins in mm), font
+    (`geist`, `serif`, `arabic`, `mono`; every stack ends in Noto Sans Arabic), colours, and
+    ordered blocks (header, parties, meta, lines with chosen columns incl. HS code, origin and
+    weight, totals, notes, payment, custom text, footer) with per-block options, plus the badge
+    flag. `parseDesign` fills defaults, drops unknown values and says what it changed.
+    `BUILTIN_TEMPLATE_NAMES` is the source for the db's `BUILTIN_TEMPLATES`.
+  - `builtins.ts`: classic, modern, minimal, bold, bilingual (English and Arabic) and
+    amazon_order (the order invoice's look).
+  - `model.ts`: `buildRenderModel` turns a document, its lines, customer, seller, brand and
+    settings into display strings. Totals come from `computeTotals`; amounts are rounded to the
+    currency's minor units (KWD 3, JPY 0) and printed with the ISO code; tax names come from
+    `salesTaxName`; delivery notes hide prices; drafts print "Draft" with a stamp; paid and void
+    are stamped too.
+  - `render.ts`: `renderDocumentHtml(model, template, { fontBaseUrl })` returns one standalone
+    HTML page: inline CSS, `@page` size and margins, page numbers and the badge in the page
+    margin, no JavaScript. Design templates and uploaded HTML templates both go through it.
+  - `engine.ts`: a logic-less mustache-style engine. Every value is escaped (`{{{x}}}` too),
+    sections, `{{#if}}…{{else}}…{{/if}}`, `{{^x}}`, limits on depth and size.
+    `placeholders.ts` documents every placeholder (`TEMPLATE_PLACEHOLDERS`) and has a starter
+    template. A broken template prints what's wrong instead of failing.
+  - `sanitize.ts`: an allow-list HTML and CSS sanitizer. Uploaded templates are sanitized before
+    and after they're filled in. Only `data:` images and our own asset URLs load; scripts, event
+    handlers, frames, forms, `@import`, outside `url()` and `expression()` are removed.
+  - Fonts (OFL) ship in `apps/web/public/invoice-fonts`: Geist, Geist Mono, Source Serif 4 and
+    Noto Sans Arabic.
+- **Web:**
+  - `server/pdf-render.ts`: `renderPdf(html)` / `withPdfRenderer`. `puppeteer-core` with
+    `@sparticuz/chromium` on Vercel, the local Chrome in development (`CHROME_PATH` or the usual
+    paths). JavaScript off; the page is served from `https://document.bookalyze.invalid`; every
+    request is intercepted and only `data:` URLs and our fonts (read from disk) load. The
+    letterhead is drawn under the pages with pdf-lib, as before.
+  - `server/invoicing-render.ts`: `renderDocument(ctx, id)` and `renderDraftPreview(ctx, draft)`
+    load the company, customer, tax rates, brand, settings and template. Custom templates need
+    Pro for new documents; issued documents keep theirs. Labels need Pro; the badge prints
+    unless Pro removes it.
+  - `GET /api/o/[slug]/invoicing/documents/[id]/pdf`: the stored PDF if there is one, otherwise
+    printed now. `POST /api/o/[slug]/invoicing/preview`: HTML (sandboxed by CSP) or a draft PDF
+    for an unsaved document (`lib/validation/invoicing-preview.ts`). Both need the Invoicing
+    module (`getInvoicingContext`).
+  - `next.config.ts`: Chromium and puppeteer are `serverExternalPackages`; the invoicing API
+    routes trace the fonts and the Chromium binary; `/invoice-fonts/*` sends CORS so sandboxed
+    previews can load them.
+  - `/dev/invoice-templates`: every built-in with sample data, any kind, `?format=pdf` to print.
+    `scripts/render-sample-pdfs.ts` prints them all to a folder.
+- **Checked:** every built-in printed with the local Chrome in about 0.1 to 0.25 s per PDF,
+  Arabic included; classic, minimal, bold and amazon_order fit the sample on one page.
 
 ### Phase 3, slice 3: Amazon review requests
 
@@ -3751,7 +3803,7 @@ Pick from the top. Each item is roughly one PR. Tick items here as they land.
 ### Invoicing (docs/INVOICING.md §8)
 
 - [x] PR 1: foundations (core model, schema 0104, modules, packages, one invoice series).
-- [ ] PR 2: rendering. Design schema, built-in templates, HTML renderer, sanitizer, Chromium PDF.
+- [x] PR 2: rendering. Design schema, built-in templates, HTML renderer, sanitizer, Chromium PDF.
 - [ ] PR 3: the Invoicing app (screens, posting, MCP/API tools) and Invoicing on for everyone.
 - [ ] PR 4: email, hosted page, reminders, recurring invoices, statements.
 - [ ] PR 5: Invoicing Pro (designer, HTML templates, custom fields, emails, bulk, portal).
@@ -4330,3 +4382,6 @@ cases. These answers only help pick sensible defaults and test data:
      then live.
    - Before PR 7: enable Stripe Connect on the platform account, then set
      `STRIPE_CONNECT_CLIENT_ID` and the Connect webhook secret in Vercel.
+   - After PR 2 deploys to a preview: open an invoicing PDF route and check the function's size
+     (the Chromium binary is about 60 MB compressed, under Vercel's 250 MB limit) and its cold
+     start. If it's slow, raise the routes' memory in Vercel (Settings → Functions).
