@@ -1,5 +1,6 @@
 import {
   BUILTIN_TEMPLATE_NAMES,
+  type CustomFieldDef,
   type InvoiceDocumentKind,
   type LineType,
   type RenderBrand,
@@ -26,6 +27,16 @@ export type EditorLine = {
   hsCode: string;
   origin: string;
   weight: string;
+  /** Line custom field values by key (Invoicing Pro). */
+  customFields: Record<string, string>;
+};
+
+/** One payment of a deposit or milestone schedule, as typed. */
+export type EditorMilestone = {
+  label: string;
+  kind: "percent" | "amount";
+  value: string;
+  dueDate: string;
 };
 
 export type EditorValues = {
@@ -56,6 +67,10 @@ export type EditorValues = {
   } | null;
   /** A built-in template's name, a custom template's id, or "" for the kind's default. */
   template: string;
+  /** Document custom field values by key (Invoicing Pro). */
+  customFields: Record<string, string>;
+  /** Deposits and milestones (Invoicing Pro); empty for none. */
+  schedule: EditorMilestone[];
   lines: EditorLine[];
   /** Sales receipts: the bank or cash account it was paid into, and how. */
   paidIntoAccountId: string;
@@ -106,6 +121,12 @@ export type EditorData = {
   templates: { value: string; label: string; description: string; custom: boolean }[];
   defaultTemplate: string;
   customTemplatesAllowed: boolean;
+  /** Custom field definitions; empty without Invoicing Pro. */
+  customFieldDefs: CustomFieldDef[];
+  /** Whether a payment schedule can be added (Invoicing Pro). */
+  schedulesAllowed: boolean;
+  /** Where uploaded template images load from, for the preview. */
+  assetPrefixes: string[];
   preview: {
     seller: RenderSeller;
     brand: RenderBrand;
@@ -139,6 +160,8 @@ export function toDocumentInput(v: EditorValues): DocumentInput {
     exportDetails: v.exportDetails,
     builtinTemplate: builtin ? (v.template as DocumentInput["builtinTemplate"]) : null,
     templateId: v.template && !builtin ? v.template : null,
+    customFields: v.customFields,
+    schedule: v.schedule.length ? v.schedule : [],
     lines: v.lines.map((l) => ({
       type: l.type,
       itemId: l.itemId || null,
@@ -149,6 +172,7 @@ export function toDocumentInput(v: EditorValues): DocumentInput {
       discount: l.discount?.value ? l.discount : null,
       taxRateIds: l.taxRateIds,
       accountId: l.accountId || null,
+      customFields: l.customFields,
       data: { sku: l.sku, hsCode: l.hsCode, origin: l.origin, weight: l.weight },
     })),
   };

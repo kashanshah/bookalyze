@@ -12,6 +12,9 @@ import {
   type InvoiceDocumentKind,
   isPaymentTerms,
   type LineType,
+  parseCustomFieldDefs,
+  readCustomFieldValues,
+  readSchedule,
 } from "@bookalyze/core";
 import {
   countPresets,
@@ -65,6 +68,13 @@ export function valuesOfDocument(doc: DocumentDetail): EditorValues {
         }
       : null,
     template: doc.templateId ?? doc.builtinTemplate ?? "",
+    customFields: readCustomFieldValues(data.customFieldValues),
+    schedule: readSchedule(data.schedule).map(({ label, kind, value, dueDate }) => ({
+      label,
+      kind,
+      value: trimZeros(value),
+      dueDate,
+    })),
     paidIntoAccountId: "",
     paidMethod: "card",
     lines: doc.lines.map((l) => {
@@ -84,6 +94,9 @@ export function valuesOfDocument(doc: DocumentDetail): EditorValues {
         hsCode: d.hsCode ?? "",
         origin: d.origin ?? "",
         weight: d.weight ?? "",
+        customFields: readCustomFieldValues(
+          (l.data as Record<string, unknown> | null)?.customFieldValues,
+        ),
       };
     }),
   };
@@ -149,6 +162,8 @@ export async function loadEditorData(
         shipTo: null,
         exportDetails: null,
         template: "",
+        customFields: {},
+        schedule: [],
         lines: [],
         paidIntoAccountId: "",
         paidMethod: "card",
@@ -207,6 +222,11 @@ export async function loadEditorData(
     ],
     defaultTemplate: preferred,
     customTemplatesAllowed: customTemplates,
+    customFieldDefs: hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customFields)
+      ? parseCustomFieldDefs(settings?.customFields)
+      : [],
+    schedulesAllowed: hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.schedules),
+    assetPrefixes: preview.assetPrefixes,
     preview: {
       seller: preview.seller,
       brand: preview.brand,

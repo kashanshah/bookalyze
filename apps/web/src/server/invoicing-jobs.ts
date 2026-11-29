@@ -8,6 +8,8 @@ import {
   lateFeeDue,
   parseDecimal,
   parseLateFeeRule,
+  readSchedule,
+  reminderDueDate,
   reminderScheduleFor,
 } from "@bookalyze/core";
 import {
@@ -157,8 +159,9 @@ export async function runOrgInvoicing(
   for (const c of candidates) {
     if (Date.now() >= deadline) return out;
     if (!c.contactEmail || !c.shareToken) continue;
+    // With a payment schedule (Invoicing Pro), reminders count from the next unpaid milestone.
     const step = invoiceReminderDue({
-      dueDate: c.dueDate,
+      dueDate: reminderDueDate(c.dueDate, readSchedule(c.schedule), String(c.amountPaid)),
       today,
       days,
       lastRemindedOn: c.lastRemindedAt

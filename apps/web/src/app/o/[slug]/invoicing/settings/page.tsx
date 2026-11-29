@@ -1,8 +1,14 @@
 import {
+  CUSTOM_FIELD_LIMITS,
   DEFAULT_REMINDER_DAYS,
+  documentKindInfo,
   INVOICE_DOCUMENT_KINDS,
   INVOICING_PRO_FEATURES,
+  LABEL_MAX_LENGTH,
+  parseCustomFieldDefs,
+  parseLabelOverrides,
   parseLateFeeRule,
+  printedLabelTexts,
 } from "@bookalyze/core";
 import { getInvoicingSettings, getSeries, invoicingAccountOptions } from "@bookalyze/db";
 import type { Metadata } from "next";
@@ -12,6 +18,8 @@ import { nowIn } from "@/lib/dates";
 import { inOrg } from "@/server/accounting";
 import { getInvoicingContext, hasInvoicingPro } from "@/server/invoicing";
 import { isOrgAdmin } from "@/server/org";
+import { CustomFieldsEditor, LabelsEditor } from "../_components/pro-settings";
+import { ProUpgrade } from "../_components/pro-upgrade";
 import { SendingSettingsForm, type SendingValues } from "../_components/sending-settings";
 import { SeriesRow, SettingsForm } from "../_components/settings-forms";
 
@@ -28,6 +36,8 @@ export default async function InvoicingSettingsPage({
   const today = nowIn(ctx.profile.timezone).date;
   const emailsPro = hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customEmails);
   const lateFeesPro = hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.lateFees);
+  const fieldsPro = hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customFields);
+  const labelsPro = hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customTemplates);
   const { settings, accounts, series } = await inOrg(ctx, async (tx) => ({
     settings: await getInvoicingSettings(tx),
     accounts: await invoicingAccountOptions(tx),
@@ -79,6 +89,61 @@ export default async function InvoicingSettingsPage({
         />
       </section>
 
+      <section id="custom-fields" className="grid scroll-mt-24 gap-6 border-t pt-10">
+        <div>
+          <h2 className="font-semibold text-lg">Custom fields</h2>
+          <p className="mt-1 max-w-2xl text-muted-foreground text-sm">
+            Extra details for each document, each line or each customer. They show in the editor,
+            print on the PDF if you choose, and can be filled in from a CSV or the API.
+          </p>
+        </div>
+        {fieldsPro ? (
+          <CustomFieldsEditor
+            slug={slug}
+            canManage={canManage}
+            initial={parseCustomFieldDefs(settings?.customFields)}
+            max={CUSTOM_FIELD_LIMITS.fields}
+          />
+        ) : (
+          <ProUpgrade
+            slug={slug}
+            feature={INVOICING_PRO_FEATURES.customFields}
+            preview={<FieldsPreview />}
+          />
+        )}
+      </section>
+
+      <section id="labels" className="grid scroll-mt-24 gap-6 border-t pt-10">
+        <div>
+          <h2 className="font-semibold text-lg">Labels and language</h2>
+          <p className="mt-1 max-w-2xl text-muted-foreground text-sm">
+            Rename or translate what prints, for every document or one kind: “Invoice” → “Facture”,
+            “Bill to” → “Client”. Each customer can have their own too, on their page.
+          </p>
+        </div>
+        {labelsPro ? (
+          <LabelsEditor
+            slug={slug}
+            canManage={canManage}
+            texts={printedLabelTexts()}
+            kinds={INVOICE_DOCUMENT_KINDS.map((k) => ({
+              value: k,
+              label: documentKindInfo(k).label,
+            }))}
+            initial={parseLabelOverrides(settings?.labels)}
+            maxLength={LABEL_MAX_LENGTH}
+          />
+        ) : (
+          <ProUpgrade
+            slug={slug}
+            feature={INVOICING_PRO_FEATURES.customTemplates}
+            title="Your words on every document"
+            body="Rename any printed label or translate the whole document, for every customer or just one."
+            preview={<LabelsPreview />}
+          />
+        )}
+      </section>
+
       <section className="grid gap-4">
         <div>
           <h2 className="font-semibold text-base">Numbering</h2>
@@ -116,6 +181,43 @@ export default async function InvoicingSettingsPage({
         .
       </p>
     </div>
+  );
+}
+
+/** A small picture of custom fields on a document, for the upgrade prompt. */
+function FieldsPreview() {
+  const rows = [
+    ["Project code", "PRJ-118"],
+    ["Site", "Unit 4, Harbour Rd"],
+    ["Vehicle", "KX-204-LM"],
+  ];
+  return (
+    <dl className="grid gap-1.5">
+      {rows.map(([k, v]) => (
+        <div key={k} className="flex justify-between gap-3 border-b pb-1.5 last:border-0">
+          <dt className="text-muted-foreground">{k}</dt>
+          <dd className="font-medium">{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function LabelsPreview() {
+  const rows = [
+    ["Invoice", "Facture"],
+    ["Bill to", "Facturer à"],
+    ["Amount due", "Montant dû"],
+  ];
+  return (
+    <ul className="grid gap-1.5">
+      {rows.map(([from, to]) => (
+        <li key={from} className="flex justify-between gap-3 border-b pb-1.5 last:border-0">
+          <span className="text-muted-foreground line-through">{from}</span>
+          <span className="font-medium">{to}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 

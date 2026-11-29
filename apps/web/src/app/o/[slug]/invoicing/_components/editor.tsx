@@ -51,6 +51,7 @@ import {
 } from "../actions";
 import { CustomerDialog } from "./customer-dialog";
 import { EditorLines, newLine } from "./editor-lines";
+import { DocumentCustomFields, ScheduleEditor } from "./editor-pro";
 import {
   type EditorData,
   type EditorItem,
@@ -59,6 +60,7 @@ import {
 } from "./editor-types";
 import { editorPreviewHtml, editorTotals } from "./live-preview";
 import { PreviewFrame } from "./preview-frame";
+import { PRO_PRICE, proUpgradeHref } from "./pro-upgrade";
 
 const METHODS = [
   { value: "card", label: "Card" },
@@ -588,6 +590,7 @@ export function DocumentEditor({ slug, data }: { slug: string; data: EditorData 
             incomeAccounts={data.incomeAccounts}
             errors={errors}
             locale={data.locale}
+            lineFieldDefs={data.customFieldDefs.filter((d) => d.on === "line")}
           />
 
           {/* Totals */}
@@ -720,6 +723,57 @@ export function DocumentEditor({ slug, data }: { slug: string; data: EditorData 
             ) : null}
           </section>
 
+          {/* Deposits and milestones (Invoicing Pro) */}
+          {info.payable && info.showsPrices ? (
+            <section className="grid gap-3 border-t pt-6" aria-labelledby="schedule-heading">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 id="schedule-heading" className="font-medium text-sm">
+                  Payment schedule
+                </h2>
+                {!data.schedulesAllowed ? (
+                  <span className="text-muted-foreground text-xs">Invoicing Pro</span>
+                ) : null}
+              </div>
+              {data.schedulesAllowed || values.schedule.length ? (
+                <ScheduleEditor
+                  schedule={values.schedule}
+                  onChange={(schedule) =>
+                    data.schedulesAllowed
+                      ? set("schedule", schedule)
+                      : setUpsell({
+                          message:
+                            "Deposits and payment schedules are part of Invoicing Pro. This one is kept as it is.",
+                          url: proUpgradeHref(slug),
+                        })
+                  }
+                  total={totals.total}
+                  currency={values.currency}
+                  locale={data.locale}
+                  issueDate={values.issueDate}
+                  dueDate={values.dueDate}
+                  error={errors.schedule}
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setUpsell({
+                      message:
+                        "Take a deposit and the rest later, or split a big job into milestones, each with its own due date and reminders.",
+                      url: proUpgradeHref(slug),
+                    })
+                  }
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed px-4 py-3 text-start text-sm transition-colors hover:border-foreground/30"
+                >
+                  <span className="text-muted-foreground">
+                    Take a deposit now and the rest later, or split it into milestones.
+                  </span>
+                  <span className="font-medium">Upgrade · {PRO_PRICE}</span>
+                </button>
+              )}
+            </section>
+          ) : null}
+
           {/* The rest of the page */}
           <section className="grid gap-4 border-t pt-6 sm:grid-cols-2">
             <Field label="Reference" htmlFor="reference" hint="Your own: a job or project number.">
@@ -828,6 +882,12 @@ export function DocumentEditor({ slug, data }: { slug: string; data: EditorData 
                 </div>
               ) : null}
             </div>
+            <DocumentCustomFields
+              defs={data.customFieldDefs.filter((d) => d.on === "document")}
+              values={values.customFields}
+              onChange={(customFields) => set("customFields", customFields)}
+              errors={errors}
+            />
             {values.kind === "commercial_invoice" && values.exportDetails ? (
               <fieldset className="grid gap-4 sm:col-span-2 sm:grid-cols-3">
                 <legend className="mb-2 font-medium text-sm">For customs</legend>
@@ -925,7 +985,9 @@ export function DocumentEditor({ slug, data }: { slug: string; data: EditorData 
               Not now
             </Button>
             <Button asChild>
-              <Link href={upsell?.url ?? `/o/${slug}/settings/billing`}>See Invoicing Pro</Link>
+              <Link href={upsell?.url ?? proUpgradeHref(slug)}>
+                Get Invoicing Pro · {PRO_PRICE}
+              </Link>
             </Button>
           </DialogFooter>
         </DialogContent>

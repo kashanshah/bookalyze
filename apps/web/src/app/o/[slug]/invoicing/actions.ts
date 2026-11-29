@@ -16,8 +16,10 @@ import {
   recordPayment,
   removePayment,
   removePreset,
+  saveCustomFieldDefs,
   saveDocumentDraft,
   saveItem,
+  saveLabelOverrides,
   savePresetFor,
   saveSeriesFor,
   saveSettings,
@@ -218,4 +220,16 @@ export async function sendStatementAction(slug: string, input: unknown, send: un
 export async function saveSendingSettingsAction(slug: string, input: unknown) {
   const ctx = await getInvoicingContext(slug);
   return refresh(slug, await saveSendingSettings(ctx, input));
+}
+
+/** Saves the custom fields documents, lines and customers can have (Invoicing Pro). */
+export async function saveCustomFieldsAction(slug: string, input: unknown) {
+  const ctx = await getInvoicingContext(slug);
+  return refresh(slug, await saveCustomFieldDefs(ctx, input));
+}
+
+/** Saves renamed or translated labels, for every kind or one kind (Invoicing Pro). */
+export async function saveLabelsAction(slug: string, input: unknown) {
+  const ctx = await getInvoicingContext(slug);
+  return refresh(slug, await saveLabelOverrides(ctx, input));
 }

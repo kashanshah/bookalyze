@@ -168,7 +168,7 @@ except `/me`, `/companies` and `/actions`.
 | Reconciliation | `GET bank-accounts/{id}/reconciliation`, `POST bank-accounts/{id}/reconciliations` (start), `PATCH reconciliations/{id}` (statement), `POST reconciliations/{id}/cleared`, `…/finish`, `…/cancel`, `…/undo` |
 | Reports | `GET reports/profit-and-loss`, `balance-sheet`, `trial-balance`, `general-ledger`, `sales-tax`, `your-stake`, `transactions` |
 | Purchasing | `GET purchase-orders`, `GET purchase-orders/{id}`, `POST purchase-orders/{id}/payments` |
-| Invoicing | `GET/POST invoicing/documents` (create from names; `issue: true` to issue at once), `GET invoicing/documents/{id}` (with `pdfUrl`), `POST invoicing/documents/{id}/issue`, `…/payments`, `…/void`, `…/convert`, `POST …/send` (email with the PDF), `POST invoicing/recurring` (repeat an invoice on a schedule), `GET invoicing/customers/{id}/statement`, `POST …/statement/send`, `GET/POST invoicing/items`, `GET invoicing/presets`, `GET invoicing/templates` |
+| Invoicing | `GET/POST invoicing/documents` (create from names; `issue: true` to issue at once), `GET invoicing/documents/{id}` (with `pdfUrl`), `POST invoicing/documents/{id}/issue`, `…/payments`, `…/void`, `…/convert`, `POST …/send` (email with the PDF), `POST invoicing/recurring` (repeat an invoice on a schedule), `GET invoicing/customers/{id}/statement`, `POST …/statement/send`, `GET/POST invoicing/items`, `GET invoicing/presets`, `GET/POST invoicing/templates` (save your own, Invoicing Pro), `POST invoicing/documents/bulk` (up to 50 at once, Invoicing Pro) |
 | Everything else | `GET /actions`, `POST /companies/{company}/actions/{action}` (see below) |
 
 **Owner money.** A contribution is a deposit categorised to 3000 Owner contributions. A drawing is a
@@ -192,6 +192,18 @@ week/month/quarter/year from `startsOn`, until `endAfter` invoices or `endsOn`; 
 issues, books and (unless `autoSend: false`) emails a new invoice in the company's morning.
 `customer_statement` returns the opening balance, the period's documents and payments with a running
 balance, the closing balance and aging, plus a `pdfUrl`; `send_customer_statement` emails it.
+
+**Invoicing Pro.** `list_invoice_templates` lists the built-in templates and the company's own
+(not archived), with each one's `engine`. `save_invoice_template` creates or changes one: an HTML
+template (`html`, `css`, with `{{placeholders}}` such as `{{invoice.number}}`, `{{#lines}}…{{/lines}}`
+and `{{invoice.fields.<key>}}`; scripts, forms and outside links are removed when printing) or a
+designer `design`; it answers with `problems`, notes on what was tidied. `create_invoice` takes
+`customFields` by key or name (`{ "Project code": "PRJ-118" }`); an unknown name is refused with the
+names that exist. `bulk_create_invoices` makes up to 50 invoices per call from `invoices` (each
+shaped like `create_invoice`) or a `csv` whose columns are matched by header; each invoice stands
+alone, `issue`/`send` issue or email them, and for a CSV `skipped` lists problems by file line and
+`remaining` the ready invoices to make in the next call (`keys`). Without Invoicing Pro each is
+refused with `details.upgradeUrl`.
 
 ### App actions (everything the browser does)
 

@@ -1,6 +1,11 @@
 "use client";
 
-import { type DocumentTotals, isPricedLine, type LineType } from "@bookalyze/core";
+import {
+  type CustomFieldDef,
+  type DocumentTotals,
+  isPricedLine,
+  type LineType,
+} from "@bookalyze/core";
 import {
   ArrowDown,
   ArrowUp,
@@ -30,6 +35,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { saveInvoiceItemAction } from "../actions";
+import { CustomFieldInput } from "./editor-pro";
 import type { EditorItem, EditorLine, EditorValues } from "./editor-types";
 
 export function newLine(type: LineType = "item"): EditorLine {
@@ -51,6 +57,7 @@ export function newLine(type: LineType = "item"): EditorLine {
     hsCode: "",
     origin: "",
     weight: "",
+    customFields: {},
   };
 }
 
@@ -76,6 +83,7 @@ export function EditorLines({
   incomeAccounts,
   errors,
   locale,
+  lineFieldDefs = [],
 }: {
   slug: string;
   values: EditorValues;
@@ -87,6 +95,8 @@ export function EditorLines({
   incomeAccounts: { id: string; name: string; code: string | null }[];
   errors: Record<string, string>;
   locale: string;
+  /** Custom fields asked on each line (Invoicing Pro). */
+  lineFieldDefs?: CustomFieldDef[];
 }) {
   const update = (key: string, patch: Partial<EditorLine>) =>
     setValues((v) => ({
@@ -145,6 +155,7 @@ export function EditorLines({
               errors={errors}
               showPrices={showPrices}
               exportFields={exportFields}
+              lineFieldDefs={lineFieldDefs}
               onChange={(patch) => update(line.key, patch)}
               onMove={(by) => move(index, by)}
               onRemove={() => remove(line.key)}
@@ -210,6 +221,7 @@ function LineRow({
   errors,
   showPrices,
   exportFields,
+  lineFieldDefs,
   onChange,
   onMove,
   onRemove,
@@ -228,12 +240,20 @@ function LineRow({
   errors: Record<string, string>;
   showPrices: boolean;
   exportFields: boolean;
+  lineFieldDefs: CustomFieldDef[];
   onChange: (patch: Partial<EditorLine>) => void;
   onMove: (by: -1 | 1) => void;
   onRemove: () => void;
 }) {
   const [more, setMore] = useState(
-    Boolean(line.discount || line.unit || line.accountId || line.hsCode || line.origin),
+    Boolean(
+      line.discount ||
+        line.unit ||
+        line.accountId ||
+        line.hsCode ||
+        line.origin ||
+        Object.values(line.customFields).some(Boolean),
+    ),
   );
   const [saving, startSaving] = useTransition();
   const err = (field: string) => errors[`lines.${index}.${field}`];
@@ -536,6 +556,23 @@ function LineRow({
               </div>
             </>
           ) : null}
+          {lineFieldDefs.map((d) => (
+            <div key={d.key} className="grid grid-cols-[minmax(0,1fr)] gap-1">
+              <label htmlFor={`${line.key}-cf-${d.key}`} className="text-muted-foreground text-xs">
+                {d.label}
+              </label>
+              <CustomFieldInput
+                def={d}
+                id={`${line.key}-cf-${d.key}`}
+                value={line.customFields[d.key] ?? ""}
+                invalid={Boolean(err(`customFields.${d.key}`))}
+                onChange={(v) => onChange({ customFields: { ...line.customFields, [d.key]: v } })}
+              />
+              {err(`customFields.${d.key}`) ? (
+                <p className="text-destructive text-xs">{err(`customFields.${d.key}`)}</p>
+              ) : null}
+            </div>
+          ))}
         </div>
       ) : null}
     </li>

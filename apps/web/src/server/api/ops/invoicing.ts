@@ -2,9 +2,13 @@ import "server-only";
 import {
   BUILTIN_TEMPLATE_INFO,
   BUILTIN_TEMPLATE_NAMES,
+  customFieldsFor,
   DOCUMENT_STATUSES,
+  guessBulkMapping,
   INVOICE_DOCUMENT_KINDS,
   INVOICING_PRO_FEATURES,
+  parseCustomFieldDefs,
+  readCsvTable,
 } from "@bookalyze/core";
 import {
   getDocument,
@@ -25,9 +29,16 @@ import {
   saveInvoiceItemAction,
   voidDocumentAction,
 } from "@/app/o/[slug]/invoicing/actions";
+import { createBulkDocuments } from "@/app/o/[slug]/invoicing/bulk/actions";
+import { saveInvoiceTemplateAction } from "@/app/o/[slug]/invoicing/templates/actions";
 import { nowIn } from "@/lib/dates";
 import { inOrg } from "@/server/accounting";
-import { getInvoicingContext, hasInvoicingPro, invoicingUpgradeUrl } from "@/server/invoicing";
+import {
+  getInvoicingContext,
+  hasInvoicingPro,
+  invoicingUpgradeUrl,
+  needsPro,
+} from "@/server/invoicing";
 import {
   createRecurringForAgent,
   customerStatement,
@@ -124,6 +135,7 @@ export const invoicingOperations = [
       "Creates a document from names, the way you'd describe it: the customer by `name` or `email` (found, or added as a new customer), lines from saved items by `item` name (price, tax and account fill in) or as free text with `description`, `quantity` and `unitPrice`, tax rates by name in `taxes` (see list_tax_rates), and optionally a `preset` or `template` by name (list_invoice_presets, list_invoice_templates).",
       "Dates default to today and the company's payment terms; the currency to the customer's or the main currency.",
       "Saved as a draft unless `issue: true`, which numbers it and posts it to the books (give `fxRate` for a foreign currency if you know it; otherwise the day's published rate is used). A sales receipt issued at once also needs `paidIntoAccountId`.",
+      '`customFields` fills in the company\'s custom fields (Invoicing Pro) by key or name, e.g. `{ "Project code": "PRJ-118" }`.',
       "Returns the document's id, status and number.",
     ].join(" "),
     access: "write",
@@ -174,6 +186,10 @@ export const invoicingOperations = [
       issue: z.boolean().default(false),
       fxRate: rate.optional(),
       paidIntoAccountId: z.uuid().optional(),
+      customFields: z
+        .record(z.string().max(80), z.string().max(500))
+        .optional()
+        .describe("Custom field values by key or name (Invoicing Pro)."),
     }),
     run: async ({ input: { company: slug, ...value }, origin }) => {
       const created = unwrap(await createInvoiceAction(slug, value));
@@ -348,11 +364,109 @@ export const invoicingOperations = [
           label: BUILTIN_TEMPLATE_INFO[name].label,
           description: BUILTIN_TEMPLATE_INFO[name].description,
         })),
-        custom: custom.map((t) => ({ id: t.id, name: t.name, usable: pro })),
+        custom: custom
+          .filter((t) => !t.isArchived)
+          .map((t) => ({
+            id: t.id,
+            name: t.name,
+            engine: t.engine,
+            basedOn: t.basedOn,
+            usable: pro,
+          })),
         defaults: settings?.defaultTemplates ?? {},
         customTemplatesIncluded: pro,
         upgradeUrl: pro ? null : invoicingUpgradeUrl(input.company),
       };
+    },
+  }),
+
+  defineOperation({
+    name: "save_invoice_template",
+    title: "Create or change a document template",
+    description: [
+      'Saves one of the company\'s own templates (Invoicing Pro). `engine: "html"` takes `html` (and optional `css`) with {{placeholders}} such as {{invoice.number}}, {{customer.name}}, {{#lines}}…{{/lines}}, {{totals.total}} and {{invoice.fields.<key>}}; scripts, forms and outside links are removed when printing.',
+      '`engine: "design"` takes a `design` object from the template designer (start from a built-in with `basedOn`).',
+      "Give `templateId` to change an existing one. Returns its id and `problems`: notes on what was tidied or will be removed. Use its name as `template` in create_invoice.",
+    ].join(" "),
+    access: "write",
+    module: "invoicing",
+    http: "POST /companies/{company}/invoicing/templates",
+    input: z.object({
+      company,
+      templateId: z.uuid().optional(),
+      name: z.string().min(1).max(120),
+      engine: z.enum(["design", "html"]),
+      html: z.string().max(200_000).optional(),
+      css: z.string().max(100_000).optional(),
+      design: z.record(z.string(), z.unknown()).optional(),
+      basedOn: z.enum(BUILTIN_TEMPLATE_NAMES).optional(),
+    }),
+    run: async ({ input: { company: slug, templateId, ...value } }) =>
+      unwrap(await saveInvoiceTemplateAction(slug, { ...value, id: templateId ?? null })),
+  }),
+
+  defineOperation({
+    name: "bulk_create_invoices",
+    title: "Create many invoices at once",
+    description: [
+      "Makes up to 50 invoices in one call (Invoicing Pro), either from `invoices` (each shaped like create_invoice, without `company`) or from a `csv` with a header row: Invoice (rows with the same value become one invoice), Customer, Email, Address, Currency, Date, Due date, Terms, Reference, PO number, Notes, Item, Description, Quantity, Unit price, Taxes, Discount %, and one column per custom field. Columns are matched by name.",
+      "`issue: true` numbers and posts each one; `send: true` also emails it with the saved message. Each invoice stands alone: one failing doesn't stop the others.",
+      "Returns a result per invoice; for a CSV, `skipped` lists invoices with problems by file line and `remaining` the ready ones not made in this call (call again with them as `keys`).",
+    ].join(" "),
+    access: "write",
+    module: "invoicing",
+    http: "POST /companies/{company}/invoicing/documents/bulk",
+    input: z.object({
+      company,
+      invoices: z.array(z.record(z.string(), z.unknown())).max(50).optional(),
+      csv: z.string().max(2_000_000).optional(),
+      keys: z.array(z.string().max(200)).max(50).optional(),
+      issue: z.boolean().default(false),
+      send: z.boolean().default(false),
+    }),
+    run: async ({ input: { company: slug, invoices, csv, keys, issue, send }, origin }) => {
+      const ctx = await getInvoicingContext(slug);
+      if (!hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.bulk)) {
+        unwrap(needsPro(ctx, "Bulk invoicing", "invoices"));
+      }
+      if (csv) {
+        const settings = await inOrg(ctx, (tx) => getInvoicingSettings(tx));
+        const table = readCsvTable(csv);
+        const mapping = guessBulkMapping(
+          table.headers,
+          customFieldsFor(parseCustomFieldDefs(settings?.customFields), "document"),
+        );
+        return unwrap(await createBulkDocuments(slug, { csv, mapping, keys, issue, send }));
+      }
+      if (!invoices?.length) {
+        throw new ApiError(422, "invalid_request", "Give `invoices` or a `csv`.");
+      }
+      const results = [];
+      for (const [index, invoice] of invoices.entries()) {
+        const made = await createInvoiceAction(slug, { ...invoice, issue: issue || send });
+        if (!made.ok) {
+          results.push({ index, ok: false, message: made.message, errors: made.errors ?? {} });
+          continue;
+        }
+        let sent = false;
+        let warning: string | undefined;
+        if (send && made.status !== "draft") {
+          const r = await sendDocumentForAgent(ctx, made.id, {});
+          if (r.ok) sent = true;
+          else warning = `Issued but not sent: ${r.message}`;
+        }
+        results.push({
+          index,
+          ok: true,
+          id: made.id,
+          status: made.status,
+          numberText: made.numberText,
+          sent,
+          pdfUrl: pdfUrl(origin, slug, made.id),
+          ...(warning ? { warning } : {}),
+        });
+      }
+      return { results };
     },
   }),
 

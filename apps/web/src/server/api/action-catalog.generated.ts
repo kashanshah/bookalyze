@@ -1848,6 +1848,22 @@ export const ACTION_CATALOG: CatalogAction[] = [
     fn: m26.saveSendingSettingsAction as unknown as ActionFn,
   },
   {
+    name: "saveCustomFieldsAction",
+    area: "invoicing",
+    module: "invoicing",
+    params: ["input: unknown"],
+    doc: "Saves the custom fields documents, lines and customers can have (Invoicing Pro).",
+    fn: m26.saveCustomFieldsAction as unknown as ActionFn,
+  },
+  {
+    name: "saveLabelsAction",
+    area: "invoicing",
+    module: "invoicing",
+    params: ["input: unknown"],
+    doc: "Saves renamed or translated labels, for every kind or one kind (Invoicing Pro).",
+    fn: m26.saveLabelsAction as unknown as ActionFn,
+  },
+  {
     name: "checkBulkCsv",
     area: "invoicing/bulk",
     module: "invoicing",

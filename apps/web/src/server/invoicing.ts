@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import {
   addDaysToDate,
   BUILTIN_TEMPLATE_NAMES,
+  CUSTOM_FIELD_LIMITS,
   type CustomFieldDef,
   can,
   canConvert,
@@ -18,8 +19,10 @@ import {
   type InvoicingProFeature,
   isBuiltinTemplateName,
   isPaymentTerms,
+  LABEL_MAX_LENGTH,
   type LineType,
   parseCustomFieldDefs,
+  parseLabelOverrides,
   printedCustomFields,
   readCustomFieldValues,
   readSchedule,
@@ -350,8 +353,8 @@ function applyProExtras(
   let wanted: ScheduleMilestoneInput[] = values.schedule;
   if (wanted.length && !schedulesPro) return needsPro(ctx, "A payment schedule", "schedule");
   if (!wanted.length && !schedulesPro) wanted = readSchedule(current?.schedule);
-  if (wanted.length && !info.hasDueDate) {
-    return fail("Only documents with a due date can have a payment schedule.", "schedule");
+  if (wanted.length && !info.payable) {
+    return fail("Only documents the customer pays can have a payment schedule.", "schedule");
   }
   if (wanted.length) {
     const resolved = resolveSchedule({
@@ -1173,6 +1176,79 @@ export async function saveSettings(ctx: InvoicingContext, input: unknown) {
       patch: parsed.data,
     });
   });
+}
+
+/**
+ * Saves the company's custom field definitions (Invoicing Pro). Values already typed on documents
+ * and customers stay; a field that's removed simply stops showing and printing on drafts.
+ */
+export async function saveCustomFieldDefs(ctx: InvoicingContext, input: unknown) {
+  if (!hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customFields)) {
+    return needsPro(ctx, "Custom fields", "fields");
+  }
+  const raw = (input as { fields?: unknown } | null)?.fields;
+  if (!Array.isArray(raw)) return fail("Send the list of fields.", "fields");
+  const errors: Record<string, string> = {};
+  raw.forEach((f, i) => {
+    const item = (f ?? {}) as Record<string, unknown>;
+    if (typeof item.label !== "string" || !item.label.trim()) {
+      errors[`fields.${i}.label`] = "Give the field a name.";
+    }
+    if (
+      item.type === "select" &&
+      !(Array.isArray(item.options) && item.options.some((o) => String(o).trim()))
+    ) {
+      errors[`fields.${i}.options`] = "List at least one choice.";
+    }
+  });
+  if (raw.length > CUSTOM_FIELD_LIMITS.fields) {
+    errors.fields = `At most ${CUSTOM_FIELD_LIMITS.fields} fields.`;
+  }
+  const first = Object.values(errors)[0];
+  if (first) return { ok: false as const, message: first, errors };
+  const fields = parseCustomFieldDefs(raw);
+  return settingsWrite(ctx, "invoicing.custom_fields_updated", { fields }, async (tx) => {
+    await saveInvoicingSettings(tx, {
+      orgId: ctx.org.id,
+      userId: ctx.session.user.id,
+      patch: { customFields: fields },
+    });
+  });
+}
+
+/**
+ * Saves the company's renamed or translated labels (Invoicing Pro): keyed by the English text
+ * ("Bill to"), or by kind and text ("quote:Bill to") for one kind only.
+ */
+export async function saveLabelOverrides(ctx: InvoicingContext, input: unknown) {
+  if (!hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customTemplates)) {
+    return needsPro(ctx, "Renamed labels", "labels");
+  }
+  const raw = (input as { labels?: unknown } | null)?.labels;
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    return fail("Send the labels.", "labels");
+  }
+  const errors: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (typeof v === "string" && v.trim().length > LABEL_MAX_LENGTH) {
+      errors[`labels.${k}`] = `Keep it under ${LABEL_MAX_LENGTH} characters.`;
+    }
+  }
+  const first = Object.values(errors)[0];
+  if (first) return { ok: false as const, message: first, errors };
+  const labels = parseLabelOverrides(raw);
+  return settingsWrite(
+    ctx,
+    "invoicing.labels_updated",
+    { count: Object.keys(labels).length },
+    async (tx) => {
+      await saveInvoicingSettings(tx, {
+        orgId: ctx.org.id,
+        userId: ctx.session.user.id,
+        patch: { labels },
+      });
+    },
+  );
 }
 
 export async function saveSeriesFor(ctx: InvoicingContext, input: unknown) {
