@@ -14,6 +14,8 @@ import {
   type RenderInput,
   type RenderLineInput,
   type RenderModel,
+  type RenderSeller,
+  type RenderSettings,
   type RenderTemplate,
   renderDocumentHtml,
   type TaxRef,
@@ -27,6 +29,7 @@ import {
   getTemplate,
   type InvoicingSettingsRow,
   listTaxRates,
+  listTemplates,
   type Transaction,
 } from "@bookalyze/db";
 import type { PreviewDocument } from "@/lib/validation/invoicing-preview";
@@ -140,19 +143,74 @@ type Parts = {
   lines: (Omit<RenderLineInput, "taxes"> & { taxRateIds: readonly string[] })[];
 };
 
+/** The brand a document was issued with (`data.brand`), over the live one. */
+function issuedBrand(brand: RenderBrand, data: Record<string, unknown>): RenderBrand {
+  const frozen = data.brand;
+  if (!frozen || typeof frozen !== "object") return brand;
+  const b = frozen as { accentColor?: unknown; footer?: unknown; nameArabic?: unknown };
+  return {
+    ...brand,
+    ...(typeof b.accentColor === "string" ? { accentColor: b.accentColor } : {}),
+    ...(typeof b.footer === "string" || b.footer === null
+      ? { footer: b.footer as string | null }
+      : {}),
+    ...(typeof b.nameArabic === "string" || b.nameArabic === null
+      ? { nameArabic: b.nameArabic as string | null }
+      : {}),
+  };
+}
+
+/** The company as the seller, its brand and print settings: everything but the document. */
+async function renderBasics(tx: Transaction, ctx: InvoicingContext, target: RenderTarget) {
+  const [settings, rates, sellerInfo, brand] = await Promise.all([
+    getInvoicingSettings(tx),
+    listTaxRates(tx, { includeArchived: true }),
+    sellerOf(tx, ctx.profile),
+    loadDocumentBrand(tx),
+  ]);
+  const seller: RenderSeller = {
+    legalName: sellerInfo.seller.legalName,
+    tradeName: sellerInfo.seller.tradeName,
+    address: sellerInfo.seller.address,
+    email: settings?.sellerEmail ?? null,
+    phone: settings?.sellerPhone ?? null,
+    website: settings?.sellerWebsite ?? null,
+    taxNumber: sellerInfo.seller.taxNumber,
+    tradeLicense: sellerInfo.seller.tradeLicense,
+    countryCode: ctx.profile.countryCode,
+    registered: sellerInfo.seller.registered,
+  };
+  const payNowReady =
+    Boolean(settings?.stripeAccountId) && settings?.stripeAccountStatus === "active";
+  const printSettings: RenderSettings = {
+    paymentInstructions: settings?.paymentInstructions ?? null,
+    payNow: payNowReady ? { enabled: true, url: null } : null,
+    labels: hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customFields) ? settings?.labels : null,
+    forceBadge: !hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.noBadge),
+  };
+  return {
+    settings,
+    rates,
+    seller,
+    brandFiles: brand,
+    brand: renderBrandOf(brand, target),
+    printSettings,
+    missingAddress: sellerInfo.missingAddress,
+  };
+}
+
 async function render(
   tx: Transaction,
   ctx: InvoicingContext,
   parts: Parts,
   target: RenderTarget,
 ): Promise<RenderedDocument> {
-  const [settings, rates, contact, sellerInfo, brand] = await Promise.all([
-    getInvoicingSettings(tx),
-    listTaxRates(tx, { includeArchived: true }),
+  const [basics, contact] = await Promise.all([
+    renderBasics(tx, ctx, target),
     parts.document.contactId ? getContact(tx, parts.document.contactId) : Promise.resolve(null),
-    sellerOf(tx, ctx.profile),
-    loadDocumentBrand(tx),
   ]);
+  const { settings, rates } = basics;
+  const brand = basics.brandFiles;
   const byId = new Map<string, TaxRef>(
     rates.map((r) => [r.id, { id: r.id, name: r.name, rate: String(r.rate) }]),
   );
@@ -160,8 +218,6 @@ async function render(
     ids.map((id) => byId.get(id)).filter((t): t is TaxRef => Boolean(t));
   const { template, pageSize } = await resolveTemplate(tx, ctx, parts.document, settings);
   const doc = parts.document;
-  const payNowReady =
-    Boolean(settings?.stripeAccountId) && settings?.stripeAccountStatus === "active";
 
   const input: RenderInput = {
     document: {
@@ -179,19 +235,11 @@ async function render(
           address: contact.address,
         }
       : null,
-    seller: {
-      legalName: sellerInfo.seller.legalName,
-      tradeName: sellerInfo.seller.tradeName,
-      address: sellerInfo.seller.address,
-      taxNumber: sellerInfo.seller.taxNumber,
-      tradeLicense: sellerInfo.seller.tradeLicense,
-      countryCode: ctx.profile.countryCode,
-      registered: sellerInfo.seller.registered,
-    },
-    brand: renderBrandOf(brand, target),
+    seller: basics.seller,
+    brand: issuedBrand(basics.brand, doc.data),
     settings: {
-      paymentInstructions: settings?.paymentInstructions ?? null,
-      payNow: payNowReady
+      ...basics.printSettings,
+      payNow: basics.printSettings.payNow
         ? {
             enabled: true,
             url:
@@ -200,8 +248,6 @@ async function render(
                 : null,
           }
         : null,
-      labels: hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customFields) ? settings?.labels : null,
-      forceBadge: !hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.noBadge),
     },
   };
   const model = buildRenderModel(input);
@@ -342,3 +388,51 @@ export function printDocument(rendered: RenderedDocument): Promise<Uint8Array> {
 }
 
 export { BUILTIN_TEMPLATE_NAMES };
+
+/** A custom template as the editor's live preview needs it. */
+export type PreviewTemplate = { id: string; name: string; template: RenderTemplate };
+
+/**
+ * What the editor needs to render its live preview in the browser with core's renderer: the
+ * seller, brand (images inlined) and print settings, and the company's own templates when it
+ * has Invoicing Pro.
+ */
+export async function loadPreviewContext(ctx: InvoicingContext): Promise<{
+  seller: RenderSeller;
+  brand: RenderBrand;
+  settings: RenderSettings;
+  templates: PreviewTemplate[];
+  missingAddress: boolean;
+}> {
+  return inOrg(ctx, async (tx) => {
+    const basics = await renderBasics(tx, ctx, "screen");
+    const templates: PreviewTemplate[] = [];
+    if (hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customTemplates)) {
+      for (const row of await listTemplates(tx)) {
+        if (row.engine === "html" && row.html) {
+          templates.push({
+            id: row.id,
+            name: row.name,
+            template: { engine: "html", html: row.html, css: row.css },
+          });
+        } else if (row.engine === "design") {
+          const parsed = parseDesign(row.design);
+          if (parsed.ok) {
+            templates.push({
+              id: row.id,
+              name: row.name,
+              template: { engine: "design", design: parsed.design },
+            });
+          }
+        }
+      }
+    }
+    return {
+      seller: basics.seller,
+      brand: basics.brand,
+      settings: basics.printSettings,
+      templates,
+      missingAddress: basics.missingAddress,
+    };
+  });
+}

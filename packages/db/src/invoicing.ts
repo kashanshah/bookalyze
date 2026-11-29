@@ -185,6 +185,50 @@ export async function nextDocumentNumber(
   return { number, prefix: series.prefix, suffix: series.suffix };
 }
 
+/**
+ * Moves a series' next number on (say, to continue from another app). Numbers never go back: the
+ * next number can't be at or below one already handed out.
+ */
+export async function setSeriesNextNumber(
+  tx: Transaction,
+  input: { orgId: string; kind: InvoiceDocumentKind; nextNumber: number },
+): Promise<void> {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtext(${seriesLock(input.orgId, input.kind)}))`,
+  );
+  const current = await getSeries(tx, input.kind);
+  const [used] = await tx
+    .select({ n: sql<number>`coalesce(max(${documents.number}), 0)` })
+    .from(documents)
+    .where(eq(documents.kind, input.kind));
+  let floor = Math.max(current.nextNumber, Number(used?.n ?? 0) + 1);
+  if (input.kind === "invoice") {
+    const [orders] = await tx
+      .select({ n: sql<number>`coalesce(max(${orderInvoices.invoiceNumber}), 0)` })
+      .from(orderInvoices);
+    floor = Math.max(floor, Number(orders?.n ?? 0) + 1);
+  }
+  if (input.nextNumber < floor) {
+    throw new InvoicingError(
+      `Numbers never go back: the next one can't be below ${floor}.`,
+      "nextNumber",
+    );
+  }
+  await tx
+    .insert(documentSeries)
+    .values({
+      organizationId: input.orgId,
+      kind: input.kind,
+      prefix: current.prefix,
+      suffix: current.suffix,
+      nextNumber: input.nextNumber,
+    })
+    .onConflictDoUpdate({
+      target: [documentSeries.organizationId, documentSeries.kind],
+      set: { nextNumber: input.nextNumber, updatedAt: new Date() },
+    });
+}
+
 // ---------------------------------------------------------------------------------------------
 // Saved items
 
