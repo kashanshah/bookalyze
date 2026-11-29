@@ -189,6 +189,7 @@ export const modules: Record<ModuleKey, ModuleManifest> = {
       { label: "Recurring", href: "/invoicing/recurring" },
       { label: "Customers", href: "/invoicing/customers" },
       { label: "Items", href: "/invoicing/items" },
+      { label: "Reports", href: "/invoicing/reports" },
       { label: "Templates", href: "/invoicing/templates" },
       { label: "Settings", href: "/invoicing/settings" },
     ],

@@ -181,7 +181,8 @@ REST (`/api/v1/invoicing/*`):
   - saved as a draft or issued at once.
 - `issue_document`, `send_document`, `record_invoice_payment`, `void_document`, `convert_document`
 - `list_invoice_items`, `save_invoice_item`, `list_invoice_presets`, `list_invoice_templates`,
-  `create_recurring_invoice`, `customer_statement`, `ar_aging`
+  `create_recurring_invoice`, `customer_statement`, `ar_aging`, `sales_by_customer`,
+  `sales_by_item`, `invoice_tax_summary`
 
 Rules:
 - Every screen action is also in `call_app_action` (`gen-action-catalog`, area `invoicing`).
@@ -220,7 +221,10 @@ Rules:
    data migration. The order dialog uses templates. Invoice requests move under Invoicing. The old
    renderer is retired.
 9. **Reports.** AR aging, sales by customer and item, tax summary, documents on the customer page,
-   and CSV.
+   and CSV. **Done (PR 9):** Invoicing → Reports, worked out from documents (core
+   `invoicing/reports.ts`, db `invoicing-reports.ts`), CSV and print, an aging strip and this
+   year's sales on the customer page, and the `ar_aging`, `sales_by_customer`, `sales_by_item` and
+   `invoice_tax_summary` tools. Marketplace documents are left out unless asked for.
 10. **Marketing.** Sections on the public site:
     - an `/invoicing` landing page;
     - feature pages: invoicing, invoice templates, online payments;
