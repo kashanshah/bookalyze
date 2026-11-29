@@ -61,7 +61,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
 $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION invoicing_org_for_stripe_account(text) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION invoicing_org_for_stripe_account(text) TO app_runtime;--> statement-breakpoint
--- The invoicing job also looks for the bank deposits of Stripe payouts not matched yet (two weeks).
+-- Keeps 0108's payment-schedule milestones. The invoicing job also looks for the bank deposits of Stripe payouts not matched yet (two weeks).
 CREATE OR REPLACE FUNCTION invoicing_due_orgs() RETURNS TABLE (organization_id uuid)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   SELECT r.organization_id FROM recurring_profiles r
@@ -70,6 +70,14 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   SELECT d.organization_id FROM documents d
   WHERE d.status IN ('issued', 'sent', 'viewed', 'partly_paid')
     AND d.due_date IS NOT NULL AND d.due_date <= current_date + 7
+  UNION
+  SELECT d.organization_id FROM documents d
+  WHERE d.status IN ('issued', 'sent', 'viewed', 'partly_paid')
+    AND jsonb_typeof(d.data -> 'schedule') = 'array'
+    AND EXISTS (
+      SELECT 1 FROM jsonb_array_elements(d.data -> 'schedule') m
+      WHERE (m ->> 'dueDate') ~ '^\d{4}-\d{2}-\d{2}$' AND (m ->> 'dueDate')::date <= current_date + 7
+    )
   UNION
   SELECT p.organization_id FROM stripe_payouts p
   WHERE p.status = 'paid' AND p.deposit_entry_id IS NULL AND p.auto_match
