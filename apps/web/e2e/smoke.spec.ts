@@ -4295,6 +4295,8 @@ test("invoicing: an invoice made, issued, paid in full, and in the books", async
 
   // A customer from Accounting, one free-text line, then Issue: it's numbered and posted.
   await choose(page.locator("#contact"), "Northwind Traders");
+  // A new invoice starts with no lines.
+  await page.getByRole("button", { name: /Add the first line/ }).click();
   await page.getByLabel("Line 1 description", { exact: true }).fill("Bookkeeping, October");
   await page.getByLabel("Line 1 quantity", { exact: true }).fill("2");
   await page.getByLabel("Line 1 price", { exact: true }).fill("400");
