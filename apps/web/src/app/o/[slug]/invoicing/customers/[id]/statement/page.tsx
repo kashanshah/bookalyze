@@ -1,4 +1,4 @@
-import { AGING_BUCKET_LABELS, AGING_BUCKETS, isZeroAmount } from "@bookalyze/core";
+import { isZeroAmount, STATEMENT_AGING_BUCKETS, STATEMENT_AGING_LABELS } from "@bookalyze/core";
 import { ArrowLeft, Download } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -173,7 +173,7 @@ export default async function StatementPage({
       <section className="grid gap-3">
         <h2 className="font-semibold text-sm">How late</h2>
         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-          {AGING_BUCKETS.map((b) => (
+          {STATEMENT_AGING_BUCKETS.map((b) => (
             <li
               key={b}
               className={cn(
@@ -181,7 +181,7 @@ export default async function StatementPage({
                 b !== "current" && !isZeroAmount(statement.aging[b]) && "border-destructive/40",
               )}
             >
-              <span className="text-muted-foreground text-xs">{AGING_BUCKET_LABELS[b]}</span>
+              <span className="text-muted-foreground text-xs">{STATEMENT_AGING_LABELS[b]}</span>
               <Amount
                 value={statement.aging[b]}
                 currency={statement.currency}

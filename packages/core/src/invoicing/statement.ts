@@ -51,10 +51,10 @@ export type CustomerStatementLine = {
   documentId: string;
 };
 
-export const AGING_BUCKETS = ["current", "1_30", "31_60", "61_90", "over_90"] as const;
-export type AgingBucket = (typeof AGING_BUCKETS)[number];
+export const STATEMENT_AGING_BUCKETS = ["current", "1_30", "31_60", "61_90", "over_90"] as const;
+export type StatementAgingBucket = (typeof STATEMENT_AGING_BUCKETS)[number];
 
-export const AGING_BUCKET_LABELS: Record<AgingBucket, string> = {
+export const STATEMENT_AGING_LABELS: Record<StatementAgingBucket, string> = {
   current: "Not yet due",
   "1_30": "1–30 days",
   "31_60": "31–60 days",
@@ -71,7 +71,7 @@ export type CustomerStatement = {
   paid: string;
   closing: string;
   lines: CustomerStatementLine[];
-  aging: Record<AgingBucket, string>;
+  aging: Record<StatementAgingBucket, string>;
   /** Everything still owed on open documents (the sum of the aging buckets). */
   due: string;
 };
@@ -81,7 +81,7 @@ function daysBetween(from: string, to: string): number {
 }
 
 /** The bucket for an amount due on `dueDate`, seen on `asOf`. */
-export function agingBucketFor(dueDate: string | null, asOf: string): AgingBucket {
+export function agingBucketFor(dueDate: string | null, asOf: string): StatementAgingBucket {
   if (!dueDate || dueDate >= asOf) return "current";
   const late = daysBetween(dueDate, asOf);
   if (late <= 30) return "1_30";
@@ -94,8 +94,8 @@ export function agingBucketFor(dueDate: string | null, asOf: string): AgingBucke
 export function agingOf(
   documents: readonly StatementDocument[],
   asOf: string,
-): { buckets: Record<AgingBucket, string>; due: string } {
-  const totals: Record<AgingBucket, bigint> = {
+): { buckets: Record<StatementAgingBucket, string>; due: string } {
+  const totals: Record<StatementAgingBucket, bigint> = {
     current: 0n,
     "1_30": 0n,
     "31_60": 0n,
@@ -112,8 +112,8 @@ export function agingOf(
     due += owed;
   }
   const buckets = Object.fromEntries(
-    AGING_BUCKETS.map((b) => [b, formatDecimal(totals[b])]),
-  ) as Record<AgingBucket, string>;
+    STATEMENT_AGING_BUCKETS.map((b) => [b, formatDecimal(totals[b])]),
+  ) as Record<StatementAgingBucket, string>;
   return { buckets, due: formatDecimal(due) };
 }
 
@@ -276,9 +276,9 @@ export function renderStatementHtml(input: {
         )
         .join("\n")
     : `<tr><td colspan="5" class="empty">Nothing billed or paid in this period.</td></tr>`;
-  const aging = AGING_BUCKETS.map(
+  const aging = STATEMENT_AGING_BUCKETS.map(
     (b) =>
-      `<div><span>${escapeHtml(AGING_BUCKET_LABELS[b])}</span><strong>${money(s.aging[b])}</strong></div>`,
+      `<div><span>${escapeHtml(STATEMENT_AGING_LABELS[b])}</span><strong>${money(s.aging[b])}</strong></div>`,
   ).join("");
   const font =
     input.fontFamily ??
