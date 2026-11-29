@@ -30,10 +30,13 @@ export function InvoicePaymentDialog({
   row,
   ctx,
   onClose,
+  preview,
 }: {
   row: TxRow | null;
   ctx: TxFormContext;
   onClose: () => void;
+  /** Development previews: invoices instead of asking the server. */
+  preview?: Invoice[];
 }) {
   const router = useRouter();
   const [invoices, setInvoices] = useState<Invoice[] | null>(null);
@@ -43,6 +46,11 @@ export function InvoicePaymentDialog({
 
   useEffect(() => {
     if (!entryId) return;
+    if (preview) {
+      setInvoices(preview);
+      setChosen(preview[0]?.documentId ?? "");
+      return;
+    }
     let live = true;
     setInvoices(null);
     invoicesForDepositAction(ctx.slug, entryId)
@@ -55,7 +63,7 @@ export function InvoicePaymentDialog({
     return () => {
       live = false;
     };
-  }, [ctx.slug, entryId]);
+  }, [ctx.slug, entryId, preview]);
 
   const money = (v: string, currency: string) => formatMoney(v, currency, ctx.locale);
   const picked = invoices?.find((i) => i.documentId === chosen);
@@ -86,7 +94,7 @@ export function InvoicePaymentDialog({
           <div
             role="radiogroup"
             aria-label="Open invoices"
-            className="grid max-h-80 gap-2 overflow-y-auto"
+            className="-m-1 grid max-h-80 grid-cols-[minmax(0,1fr)] gap-2 overflow-y-auto p-1"
           >
             {invoices.map((i) => (
               <label
@@ -104,7 +112,7 @@ export function InvoicePaymentDialog({
                   onChange={() => setChosen(i.documentId)}
                   className="sr-only"
                 />
-                <span className="min-w-0">
+                <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium text-sm">
                     {i.numberText}
                     {i.contactName ? (

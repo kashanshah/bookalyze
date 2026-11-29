@@ -6,7 +6,6 @@ import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Amount } from "@/components/accounting/amount";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Combobox } from "@/components/ui/combobox";
 import {
   Dialog,
@@ -19,6 +18,7 @@ import {
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import {
   depositCandidatesAction,
@@ -50,11 +50,17 @@ type Props = {
   /** Issued with payments to refund, or a credit note with credit left. */
   canRefund: boolean;
   isCreditNote: boolean;
+  /** Development previews: data instead of asking the server, and a dialog open to start. */
+  preview?: {
+    deposits?: Candidate[];
+    refund?: Options;
+    open?: "deposit" | "refund";
+  };
 };
 
 /** "Match a bank deposit" and "Record a refund" for a document's sidebar. */
 export function DocumentMoney(props: Props) {
-  const [dialog, setDialog] = useState<"deposit" | "refund" | null>(null);
+  const [dialog, setDialog] = useState<"deposit" | "refund" | null>(props.preview?.open ?? null);
   if (!props.canMatchDeposit && !props.canRefund) return null;
   return (
     <section className="grid gap-2">
@@ -89,6 +95,13 @@ function DepositDialog(props: Props & { onClose: () => void }) {
 
   useEffect(() => {
     let live = true;
+    const sample = props.preview?.deposits;
+    if (sample) {
+      const shown = anyAmount ? sample : sample.slice(0, 1);
+      setRows(shown);
+      setChosen(shown[0]?.entryId ?? "");
+      return;
+    }
     setRows(null);
     depositCandidatesAction(props.slug, props.documentId, anyAmount)
       .then((r) => {
@@ -100,7 +113,7 @@ function DepositDialog(props: Props & { onClose: () => void }) {
     return () => {
       live = false;
     };
-  }, [props.slug, props.documentId, anyAmount]);
+  }, [props.slug, props.documentId, anyAmount, props.preview?.deposits]);
 
   return (
     <Dialog open onOpenChange={(o) => !o && props.onClose()}>
@@ -128,7 +141,7 @@ function DepositDialog(props: Props & { onClose: () => void }) {
             <div
               role="radiogroup"
               aria-label="Deposits"
-              className="grid max-h-80 gap-2 overflow-y-auto"
+              className="-m-1 grid max-h-80 grid-cols-[minmax(0,1fr)] gap-2 overflow-y-auto p-1"
             >
               {rows.map((r) => (
                 <label
@@ -146,7 +159,7 @@ function DepositDialog(props: Props & { onClose: () => void }) {
                     onChange={() => setChosen(r.entryId)}
                     className="sr-only"
                   />
-                  <span className="min-w-0">
+                  <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm">{r.description || "Deposit"}</span>
                     <span className="block text-muted-foreground text-xs">
                       {r.date} · {r.accountName}
@@ -173,11 +186,16 @@ function DepositDialog(props: Props & { onClose: () => void }) {
               ))}
             </div>
           )}
-          <Checkbox
-            checked={anyAmount}
-            label="Show smaller deposits too (a part payment)"
-            onChange={() => setAnyAmount((v) => !v)}
-          />
+          <div className="flex items-center justify-between gap-3">
+            <span id="deposit-any" className="text-muted-foreground text-sm">
+              Show smaller deposits too (a part payment)
+            </span>
+            <Switch
+              aria-labelledby="deposit-any"
+              checked={anyAmount}
+              onCheckedChange={setAnyAmount}
+            />
+          </div>
         </div>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={props.onClose}>
@@ -232,20 +250,23 @@ function RefundDialog(props: Props & { onClose: () => void }) {
 
   useEffect(() => {
     let live = true;
-    refundOptionsAction(props.slug, props.documentId).then((o) => {
-      if (!live) return;
-      setOptions(o);
-      if (o.kind === "payments" && o.payments[0]) {
-        const p = o.payments[0];
-        setValues((v) => ({ ...v, paymentId: p.id, amount: trim(p.refundable) }));
-      } else if (o.kind === "credit") {
-        setValues((v) => ({ ...v, amount: trim(o.left) }));
-      }
-    });
+    const sample = props.preview?.refund;
+    (sample ? Promise.resolve(sample) : refundOptionsAction(props.slug, props.documentId)).then(
+      (o) => {
+        if (!live) return;
+        setOptions(o);
+        if (o.kind === "payments" && o.payments[0]) {
+          const p = o.payments[0];
+          setValues((v) => ({ ...v, paymentId: p.id, amount: trim(p.refundable) }));
+        } else if (o.kind === "credit") {
+          setValues((v) => ({ ...v, amount: trim(o.left) }));
+        }
+      },
+    );
     return () => {
       live = false;
     };
-  }, [props.slug, props.documentId]);
+  }, [props.slug, props.documentId, props.preview?.refund]);
 
   const payment =
     options?.kind === "payments" ? options.payments.find((p) => p.id === values.paymentId) : null;

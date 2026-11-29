@@ -175,7 +175,7 @@ export function HostedDocumentView({
               <Button asChild size="lg" className="w-full">
                 <a href={preview ? "#" : view.payNow.url} rel="nofollow">
                   <CreditCard />
-                  Pay {view.amount}
+                  Pay {view.payAmount ?? view.amount}
                 </a>
               </Button>
               <p className="flex items-center justify-center gap-1.5 text-muted-foreground text-xs">

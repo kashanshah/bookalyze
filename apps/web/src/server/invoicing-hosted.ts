@@ -100,6 +100,8 @@ export type HostedView = {
   } | null;
   badge: boolean;
   pdfUrl: string;
+  /** What Pay now charges when it isn't the amount shown (an early-payment discount). */
+  payAmount?: string;
   /** Files the company attached and chose to show here (`/d/<token>/files/<id>`). */
   files?: { id: string; name: string; size: string; url: string }[];
 };
@@ -246,6 +248,7 @@ export const loadHostedDocument = cache(async (token: string): Promise<HostedVie
     paymentInstructions:
       info.payable && isOpen(status) ? (settings?.paymentInstructions ?? null) : null,
     payNow: payNowOpen(doc, settings) ? { url: `/d/${token}/pay` } : null,
+    ...(early ? { payAmount: money(early.pay) } : {}),
     quote:
       kind === "quote"
         ? {
