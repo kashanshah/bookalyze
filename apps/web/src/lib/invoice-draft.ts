@@ -24,4 +24,9 @@ export type InvoiceDraft = {
   currency: string;
   registrationNote: string | null;
   title: string;
+  /** The template it prints with: a built-in name or one of the company's own (Pro). */
+  template: string;
+  templates: InvoiceTemplateChoice[];
 };
+
+export type InvoiceTemplateChoice = { value: string; label: string; custom: boolean };

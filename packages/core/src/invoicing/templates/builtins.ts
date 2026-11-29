@@ -117,7 +117,7 @@ const bilingual: DocumentDesign = {
   ],
 };
 
-/** The look of the original order invoice (server/invoice-pdf.ts), as a design. */
+/** The look of the original order invoice (the retired pdf-lib renderer), as a design. */
 const amazonOrder: DocumentDesign = {
   ...DEFAULT_DESIGN,
   font: "geist",

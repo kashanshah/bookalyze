@@ -953,7 +953,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     area: "commerce/orders/[id]",
     module: "commerce",
     params: ["orderId: string","input: z.infer<typeof buyerSchema>"],
-    doc: "Saves the invoice PDF. The first save assigns INV-0001; correcting it keeps that number. `orderId` is the order's id or its marketplace order number; `input` is { name, company, taxNumber, address } (empty strings for blanks), as loadInvoiceDraftAction suggests.",
+    doc: "Saves the order's invoice (an Invoicing document, already paid on the marketplace, never posted to the books) and prints its PDF. The first save takes the next number in the invoice series; correcting it keeps that number. `orderId` is the order's id or its marketplace order number; `input` is { name, company, taxNumber, address } (empty strings for blanks) as loadInvoiceDraftAction suggests, plus an optional `template` (a built-in name such as \"amazon_order\", or a custom template's id with Invoicing Pro).",
     fn: m13.saveOrderInvoiceAction as unknown as ActionFn,
   },
   {

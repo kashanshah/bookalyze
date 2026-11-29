@@ -15,6 +15,7 @@ import {
   type InvoiceDocumentKind,
   type InvoicingProFeature,
   isBuiltinTemplateName,
+  isMarketplaceSource,
   isPaymentTerms,
   type LineType,
   statusAfterConversion,
@@ -672,6 +673,13 @@ async function copyOf(
 ): Promise<{ values: DocumentValues; source: DocumentRow } | null> {
   const doc = await getDocument(tx, sourceId);
   if (!doc) return null;
+  // A marketplace order's invoice has no lines of its own and must never lead to a posting
+  // (a credit note on it would reverse a sale its settlement booked).
+  if (isMarketplaceSource(doc.source)) {
+    throw new InvoicingError(
+      "This invoice is for a marketplace order. Correct it from the order instead.",
+    );
+  }
   const to = kind ?? (doc.kind as InvoiceDocumentKind);
   const settings = await getInvoicingSettings(tx);
   const dates = conversionDefaults({

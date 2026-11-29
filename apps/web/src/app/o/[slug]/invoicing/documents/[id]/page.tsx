@@ -5,8 +5,10 @@ import {
   documentKindInfo,
   formatDecimal,
   type InvoiceDocumentKind,
+  isMarketplaceSource,
   isOpen,
   parseDecimal,
+  readOrderInvoiceSnapshot,
 } from "@bookalyze/core";
 import {
   getDocument,
@@ -69,6 +71,12 @@ export default async function DocumentPage({
   const base = `/o/${slug}/invoicing`;
   const listHref = `${base}/${kind === "quote" ? "quotes" : ["invoice", "deposit_invoice", "commercial_invoice"].includes(kind) ? "invoices" : "documents"}`;
   const title = doc.numberText ?? `Draft ${info.label.toLowerCase()}`;
+  // A marketplace order's invoice: paid there, in the books through settlements, managed from
+  // the order.
+  const order = isMarketplaceSource(doc.source) ? readOrderInvoiceSnapshot(doc.data) : null;
+  const orderId = order && typeof doc.data.orderId === "string" ? doc.data.orderId : null;
+  const orderHref = orderId ? `/o/${slug}/commerce/orders/${orderId}` : null;
+  const buyer = order ? order.buyer.name || order.buyer.company : null;
 
   return (
     <div className="grid gap-6">
@@ -88,11 +96,26 @@ export default async function DocumentPage({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="font-semibold text-[26px] leading-tight tracking-tight">{title}</h1>
-              <DocumentStatusBadge doc={doc} today={today} />
+              <DocumentStatusBadge
+                doc={{ ...doc, marketplace: order?.marketplace ?? null }}
+                today={today}
+              />
             </div>
             <p className="mt-1 text-muted-foreground text-sm">
               {info.label}
-              {doc.contact ? (
+              {order ? (
+                <>
+                  {buyer ? ` for ${buyer}` : ""}
+                  {" · "}
+                  {orderHref ? (
+                    <Link href={orderHref} className="text-foreground hover:underline">
+                      order {order.orderNumber}
+                    </Link>
+                  ) : (
+                    `order ${order.orderNumber}`
+                  )}
+                </>
+              ) : doc.contact ? (
                 <>
                   {" for "}
                   <Link
@@ -122,6 +145,7 @@ export default async function DocumentPage({
           actions={actions}
           moneyAccounts={accounts.money}
           hasSent={Boolean(doc.sentAt)}
+          marketplace={order ? { orderHref } : null}
         />
       </div>
 
@@ -181,6 +205,13 @@ export default async function DocumentPage({
           {status === "draft" ? (
             <p className="text-muted-foreground text-xs">
               A draft isn&apos;t in your books yet. Issue it to number it and post it.
+            </p>
+          ) : null}
+          {order ? (
+            <p className="text-muted-foreground text-xs">
+              Paid on {order.marketplace}. The sale is in your books through the marketplace&apos;s
+              settlements, so this invoice doesn&apos;t post again. Correct the buyer&apos;s details
+              or the template from the order.
             </p>
           ) : null}
         </div>

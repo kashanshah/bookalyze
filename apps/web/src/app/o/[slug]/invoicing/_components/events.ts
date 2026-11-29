@@ -18,9 +18,15 @@ export function eventLabel(
           ? `${kind} created by an assistant`
           : `${kind} created as a draft`;
     case "issued":
-      return `${kind} issued`;
+      return d.source === "marketplace_order" ? `${kind} issued for the order` : `${kind} issued`;
+    case "edited":
+      return d.source === "marketplace_order" ? "Buyer details corrected" : "Edited";
     case "sent":
-      return d.how === "manual" ? "Marked as sent" : "Sent to the customer";
+      return d.how === "manual"
+        ? "Marked as sent"
+        : d.how === "amazon"
+          ? "Sent to the buyer through Amazon"
+          : "Sent to the customer";
     case "viewed":
       return "Opened by the customer";
     case "paid":

@@ -743,6 +743,13 @@
       "when": 1795912782721,
       "tag": "0105_invoicing_app",
       "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1795916008436,
+      "tag": "0107_amazon_invoicing",
+      "breakpoints": true
     }
   ]
 }

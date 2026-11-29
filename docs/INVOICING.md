@@ -218,7 +218,10 @@ Rules:
    `application_fee_amount`, Connect webhooks, Stripe clearing, and payout matching.
 8. **Amazon in Invoicing.** Order invoices become documents (`source = marketplace_order`), with a
    data migration. The order dialog uses templates. Invoice requests move under Invoicing. The old
-   renderer is retired.
+   renderer is retired. **Done (PR 8).** Marketplace documents are issued paid and never post
+   (`documentPostsToBooks`, `documents_marketplace_never_posts`); migration `0107` moves
+   `order_invoices` (kept, deprecated) with ids, numbers and files; Amazon requests show in
+   Invoicing when Commerce is on.
 9. **Reports.** AR aging, sales by customer and item, tax summary, documents on the customer page,
    and CSV.
 10. **Marketing.** Sections on the public site:

@@ -1,20 +1,27 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import { type InboxKind, invoiceInboxAddress, isAmazonRegion } from "@bookalyze/core";
+import {
+  type InboxKind,
+  invoiceInboxAddress,
+  isAmazonRegion,
+  orderInvoiceFileName,
+} from "@bookalyze/core";
 import {
   ensureInvoiceInbox,
   getChannelForSync,
+  getMarketplaceDocument,
   getOrder,
-  getOrderInvoice,
-  markOrderInvoiceSent,
+  markMarketplaceDocumentSent,
   setInvoiceRequestStatus,
 } from "@bookalyze/db";
 import { inOrg } from "@/server/accounting";
 import { AmazonError, canSendInvoice, sendInvoice } from "@/server/amazon";
 import { type CommerceContext, openAmazonCredentials } from "@/server/commerce";
 import { env } from "@/server/env";
-import { logError } from "@/server/log";
+import { logError, logWarn } from "@/server/log";
+import { storeOrderInvoicePdf } from "@/server/order-invoices";
 import type { OrgContext } from "@/server/org";
+import { PdfRenderError } from "@/server/pdf-render";
 import { readStoredFile } from "@/server/storage";
 
 export type InvoiceInboxView = {
@@ -61,6 +68,8 @@ export type SendInvoiceResult =
 /**
  * Sends the order's saved invoice to the buyer with Amazon's invoice message, records when, and
  * closes the order's invoice request. Checks first that Amazon offers the message for the order.
+ * The file is the invoice's stored PDF (printed with its template); one not printed yet is
+ * printed and kept first. It goes up as before: a PDF named after the number ("INV-0001.pdf").
  */
 export async function sendOrderInvoiceToAmazon(
   ctx: CommerceContext,
@@ -69,7 +78,7 @@ export async function sendOrderInvoiceToAmazon(
   const found = await inOrg(ctx, async (tx) => {
     const order = await getOrder(tx, orderId);
     if (!order) return null;
-    const invoice = await getOrderInvoice(tx, orderId);
+    const invoice = await getMarketplaceDocument(tx, orderId);
     const channel = await getChannelForSync(tx, order.channel.id);
     return { order, invoice, channel };
   });
@@ -95,17 +104,45 @@ export async function sendOrderInvoiceToAmazon(
       channel.connection.secret,
     );
     if (!(await canSendInvoice(creds, region, target))) return { ok: false, message: NOT_OFFERED };
-    const bytes = await readStoredFile(invoice.storageKey);
-    await sendInvoice(creds, region, target, { fileName: invoice.fileName, bytes });
+    const file = await invoiceFile(ctx, invoice);
+    if (!file) return { ok: false, message: "The invoice couldn't be printed. Try again." };
+    await sendInvoice(creds, region, target, file);
   } catch (error) {
     if (error instanceof AmazonError) return { ok: false, message: error.message };
+    if (error instanceof PdfRenderError) {
+      logError("invoice.print_failed", error, { orgId: ctx.org.id, orderId });
+      return { ok: false, message: "The invoice couldn't be printed. Try again in a moment." };
+    }
     logError("invoice.send_failed", error, { orgId: ctx.org.id, orderId });
     return { ok: false, message: "The invoice couldn't be sent. Try again." };
   }
   const sentAt = new Date();
   await inOrg(ctx, async (tx) => {
-    await markOrderInvoiceSent(tx, { id: invoice.id, userId: ctx.session.user.id, at: sentAt });
+    await markMarketplaceDocumentSent(tx, {
+      orgId: ctx.org.id,
+      id: invoice.id,
+      userId: ctx.session.user.id,
+      at: sentAt,
+    });
     await setInvoiceRequestStatus(tx, { orderId, status: "done", userId: ctx.session.user.id });
   });
-  return { ok: true, number: invoice.snapshot.number, sentAt: sentAt.toISOString() };
+  return { ok: true, number: invoice.numberText ?? "", sentAt: sentAt.toISOString() };
+}
+
+/** The invoice's PDF: the stored copy, else printed now (and kept). */
+async function invoiceFile(
+  ctx: CommerceContext,
+  invoice: NonNullable<Awaited<ReturnType<typeof getMarketplaceDocument>>>,
+): Promise<{ fileName: string; bytes: Uint8Array } | null> {
+  const fileName = orderInvoiceFileName(invoice.numberText ?? "invoice");
+  if (invoice.storageKey) {
+    try {
+      return { fileName, bytes: await readStoredFile(invoice.storageKey) };
+    } catch (error) {
+      // Print it again below.
+      logWarn("storage.file_missing", { documentId: invoice.id }, error);
+    }
+  }
+  const printed = await storeOrderInvoicePdf(ctx, invoice);
+  return printed ? { fileName, bytes: printed.bytes } : null;
 }

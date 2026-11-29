@@ -1,4 +1,5 @@
 export * from "./kinds";
+export * from "./marketplace";
 export * from "./numbering";
 export * from "./plans";
 export * from "./posting";

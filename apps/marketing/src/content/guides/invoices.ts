@@ -127,7 +127,7 @@ export const INVOICE_GUIDES: readonly Guide[] = [
       {
         heading: "Set up forwarding, once",
         blocks: [
-          { where: "Commerce → Invoice requests" },
+          { where: "Invoicing → Amazon requests" },
           {
             steps: [
               {
@@ -140,7 +140,7 @@ export const INVOICE_GUIDES: readonly Guide[] = [
               },
               {
                 title: "Confirm",
-                body: "Gmail sends a confirmation code to the address. It shows on the Invoice requests page; paste it back into Gmail.",
+                body: "Gmail sends a confirmation code to the address. It shows on the Amazon requests page; paste it back into Gmail.",
               },
               {
                 title: "Forward only the requests",
@@ -155,7 +155,7 @@ export const INVOICE_GUIDES: readonly Guide[] = [
         blocks: [
           {
             list: [
-              "It's listed on Commerce → Invoice requests, and Home says **N buyers are waiting for an invoice**.",
+              "It's listed on Invoicing → Amazon requests, and Home says **N buyers are waiting for an invoice**.",
               "The order shows the request beside **Create invoice**.",
               "Sending the invoice to Amazon closes it.",
               "**Answered** or **Dismiss** closes one you handled elsewhere.",
@@ -171,7 +171,7 @@ export const INVOICE_GUIDES: readonly Guide[] = [
         blocks: [
           {
             check: [
-              "Gmail's confirmation code on the Invoice requests page",
+              "Gmail's confirmation code on the Amazon requests page",
               "A forwarded request listed with its order number",
               "The request closed after **Send to Amazon**",
             ],

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { setInvoiceRequestStatusAction } from "../orders/[id]/invoice-actions";
+import { setInvoiceRequestStatusAction } from "../../commerce/orders/[id]/invoice-actions";
 
 export function RequestActions({
   slug,

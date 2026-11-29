@@ -426,6 +426,10 @@ export const documents = pgTable(
       .on(t.shareToken)
       .where(sql`${t.shareToken} is not null`),
     uniqueIndex("documents_storage_key").on(t.storageKey).where(sql`${t.storageKey} is not null`),
+    /** One invoice per marketplace order (PR 8): issuing again corrects it. */
+    uniqueIndex("documents_marketplace_order_key")
+      .on(t.organizationId, t.sourceId)
+      .where(sql`${t.source} = 'marketplace_order'`),
     index("documents_org_kind_status_idx").on(t.organizationId, t.kind, t.status),
     index("documents_org_contact_idx").on(t.organizationId, t.contactId),
     index("documents_org_due_idx").on(t.organizationId, t.dueDate),
@@ -475,6 +479,14 @@ export const documents = pgTable(
       sql`${t.shareToken} is null or ${t.shareToken} ~ '^[A-Za-z0-9_-]{32,64}$'`,
     ),
     check("documents_paid_valid", sql`${t.amountPaid} >= 0`),
+    /**
+     * A marketplace order's sale is already in the books through its settlements: its invoice
+     * never posts (core `documentPostsToBooks`).
+     */
+    check(
+      "documents_marketplace_never_posts",
+      sql`${t.source} <> 'marketplace_order' or ${t.journalEntryId} is null`,
+    ),
     check("documents_due_after_issue", sql`${t.dueDate} is null or ${t.dueDate} >= ${t.issueDate}`),
     tenantIsolationPolicy("documents", t.organizationId),
   ],

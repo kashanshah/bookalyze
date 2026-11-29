@@ -4,6 +4,8 @@ import {
   type DocumentStatus,
   displayStatus,
   type InvoiceDocumentKind,
+  isMarketplaceSource,
+  paidOnLabel,
 } from "@bookalyze/core";
 import { Badge } from "@/components/ui/badge";
 
@@ -43,6 +45,9 @@ export function DocumentStatusBadge({
     status: string;
     dueDate: string | null;
     expiryDate?: string | null;
+    /** A marketplace order's invoice: where it was paid ("Amazon.ae"). */
+    marketplace?: string | null;
+    source?: string | null;
   };
   today: string;
   className?: string;
@@ -63,7 +68,9 @@ export function DocumentStatusBadge({
         status === "void" ? `text-muted-foreground line-through ${className ?? ""}` : className
       }
     >
-      {DOCUMENT_STATUS_LABELS[status]}
+      {status === "paid" && isMarketplaceSource(doc.source)
+        ? paidOnLabel(doc.marketplace)
+        : DOCUMENT_STATUS_LABELS[status]}
     </Badge>
   );
 }

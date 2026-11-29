@@ -373,6 +373,8 @@ function taxNumberLabelFor(taxName: string): string {
 /** "VAT 5%", unless the rate's name already says its rate. */
 function taxLabel(tax: TaxRef): string {
   const name = tax.name.trim() || "Tax";
+  // A marketplace's tax comes as an amount without a rate.
+  if (!tax.rate) return name;
   return /%/.test(name) ? name : `${name} ${formatPercent(tax.rate)}`;
 }
 
@@ -549,7 +551,7 @@ export function buildRenderModel(input: RenderInput): RenderModel {
 
   const taxes: RenderModelTax[] = totals.taxes.map((tax) => ({
     label: taxLabel(tax),
-    rate: formatPercent(tax.rate),
+    rate: tax.rate ? formatPercent(tax.rate) : "",
     taxable: money(tax.taxable),
     amount: money(tax.amount),
   }));

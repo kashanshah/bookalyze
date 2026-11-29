@@ -67,6 +67,8 @@ export type DocumentActionsProps = {
   actions: DocumentAction[];
   moneyAccounts: { id: string; name: string; currency: string | null }[];
   hasSent: boolean;
+  /** A marketplace order's invoice: only its PDF here; everything else happens on the order. */
+  marketplace?: { orderHref: string | null } | null;
 };
 
 const METHODS = [
@@ -107,6 +109,24 @@ export function DocumentActions(props: DocumentActionsProps) {
       if (to) router.push(to);
       else router.refresh();
     });
+
+  if (props.marketplace) {
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        <Button asChild variant="outline">
+          <a href={`/api/o/${slug}/invoicing/documents/${id}/pdf?download=1`}>
+            <Download />
+            PDF
+          </a>
+        </Button>
+        {props.marketplace.orderHref ? (
+          <Button asChild>
+            <Link href={props.marketplace.orderHref}>Open the order</Link>
+          </Button>
+        ) : null}
+      </div>
+    );
+  }
 
   const foreign = props.currency !== props.baseCurrency;
   const primary = can("issue") ? (
