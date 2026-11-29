@@ -254,7 +254,7 @@ export async function saveInvoiceItem(
     if (!row) throw new InvoicingError("The item wasn't saved.");
     return row;
   } catch (error) {
-    if ((error as { code?: string }).code === "23505") {
+    if (isUniqueViolation(error)) {
       throw new InvoicingError(`There's already an item called "${values.name}".`, "name");
     }
     throw error;
@@ -339,7 +339,7 @@ export async function savePreset(
     if (!row) throw new InvoicingError("The preset wasn't saved.");
     return row;
   } catch (error) {
-    if ((error as { code?: string }).code === "23505") {
+    if (isUniqueViolation(error)) {
       throw new InvoicingError(`There's already a preset called "${input.name.trim()}".`, "name");
     }
     throw error;
@@ -922,4 +922,10 @@ export async function invoicingDueOrgs(db: Database): Promise<string[]> {
 /** Whether a document is still waiting on the customer (for reminders and the overview). */
 export function documentIsOpen(doc: Pick<DocumentRow, "status">): boolean {
   return isOpen(doc.status as DocumentStatus);
+}
+
+/** Drizzle wraps driver errors, so the Postgres code can be on the error or on its cause. */
+function isUniqueViolation(error: unknown): boolean {
+  const cause = (error as { cause?: { code?: string } }).cause;
+  return cause?.code === "23505" || (error as { code?: string }).code === "23505";
 }

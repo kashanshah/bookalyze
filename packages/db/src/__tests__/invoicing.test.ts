@@ -175,7 +175,7 @@ describe("documents", () => {
   it("can't be issued without a number, and is found by its link once issued", async () => {
     await expect(
       owner.db.execute(`update documents set status = 'issued' where id = '${id}'`),
-    ).rejects.toThrow(/documents_numbered_when_issued/);
+    ).rejects.toMatchObject({ cause: { constraint: "documents_numbered_when_issued" } });
     expect(await documentByToken(app.db, TOKEN)).toBeNull();
     await scoped(async (tx) => {
       const n = await nextDocumentNumber(tx, orgId, "invoice");
@@ -233,6 +233,10 @@ describe("documents", () => {
     expect(overdue.total).toBe(1);
     const counts = await scoped((tx) => documentStatusCounts(tx, ["invoice"], "2027-01-15"));
     expect(counts).toMatchObject({ issued: 1, overdue: 1 });
+    // Reminders look a week ahead of today, so move the due date into that window.
+    await owner.db.execute(
+      `update documents set issue_date = current_date, due_date = current_date where id = '${id}'`,
+    );
     expect(await invoicingDueOrgs(app.db)).toContain(orgId);
   });
 
