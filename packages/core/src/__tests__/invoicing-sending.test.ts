@@ -11,6 +11,7 @@ import {
   invoiceReminderDue,
   invoicingEmailText,
   lateFeeAmount,
+  lateFeeBasis,
   lateFeeDue,
   lateFeeSummary,
   nextRecurringOn,
@@ -217,6 +218,63 @@ describe("late fees", () => {
     expect(lateFeeDue({ ...base, balance: "0", today: "2026-11-30", applied: none })).toBeNull();
   });
 
+  it("with a payment schedule, counts from the overdue milestone and charges on what's overdue", () => {
+    if (!percent) throw new Error("rules");
+    const schedule = [
+      {
+        label: "Deposit",
+        kind: "amount" as const,
+        value: "300",
+        dueDate: "2026-11-01",
+        amount: "300",
+      },
+      {
+        label: "Balance",
+        kind: "amount" as const,
+        value: "700",
+        dueDate: "2026-12-31",
+        amount: "700",
+      },
+    ];
+    const basis = lateFeeBasis({
+      dueDate: "2026-12-31",
+      schedule,
+      total: "1000",
+      amountPaid: "100",
+      today: "2026-11-20",
+    });
+    // The deposit is overdue (200 of it unpaid); the balance isn't due yet.
+    expect(basis).toEqual({ dueDate: "2026-11-01", balance: "200.0000" });
+    expect(
+      lateFeeDue({
+        rule: percent,
+        ...basis,
+        today: "2026-11-20",
+        currency: "CAD",
+        applied: { count: 0, lastOn: null },
+      }),
+    ).toEqual({ amount: "3.0000", number: 1 });
+    // The deposit paid: the next milestone isn't due, so no fee.
+    const later = lateFeeBasis({
+      dueDate: "2026-12-31",
+      schedule,
+      total: "1000",
+      amountPaid: "300",
+      today: "2026-11-20",
+    });
+    expect(later.dueDate).toBe("2026-12-31");
+    // Without a schedule: the invoice's own due date and everything owed.
+    expect(
+      lateFeeBasis({
+        dueDate: "2026-11-01",
+        schedule: [],
+        total: "1000",
+        amountPaid: "100",
+        today: "2026-11-20",
+      }),
+    ).toEqual({ dueDate: "2026-11-01", balance: "900.0000" });
+  });
+
   it("describes a rule", () => {
     if (!percent || !fixed) throw new Error("rules");
     expect(lateFeeSummary(percent)).toBe(
@@ -370,6 +428,62 @@ describe("customer statements", () => {
     expect(html).toContain("#4C55CA");
     expect(html).toContain("Nothing billed or paid in this period.");
     expect(html).toContain("Made with Bookalyze");
+  });
+});
+
+describe("customer statements with refunds", () => {
+  it("shows a Stripe refund as a refund that adds back, not as a payment", () => {
+    const s = buildStatement({
+      from: "2026-11-01",
+      to: "2026-11-30",
+      currency: "CAD",
+      documents: [
+        {
+          id: "a",
+          kind: "invoice",
+          numberText: "INV-7",
+          status: "partly_paid",
+          issueDate: "2026-11-02",
+          dueDate: "2026-12-02",
+          total: "100",
+          amountPaid: "60",
+        },
+      ],
+      payments: [
+        {
+          documentId: "a",
+          documentNumber: "INV-7",
+          paidOn: "2026-11-05",
+          amount: "100",
+          method: "stripe",
+          reference: "pi_1",
+          creditDocumentId: null,
+        },
+        {
+          documentId: "a",
+          documentNumber: "INV-7",
+          paidOn: "2026-11-09",
+          amount: "-40",
+          method: "stripe",
+          reference: "pi_1",
+          creditDocumentId: null,
+        },
+      ],
+    });
+    const refund = s.lines.find((l) => l.type === "refund");
+    expect(refund).toMatchObject({
+      description: "Refund for INV-7 (pi_1)",
+      charge: "40.0000",
+      credit: "0.0000",
+      balance: "40.0000",
+    });
+    expect(
+      s.lines.some((l) => l.description.startsWith("Payment") && l.credit.startsWith("-")),
+    ).toBe(false);
+    // Billed is only what was invoiced; paid is net of the refund.
+    expect(s.billed).toBe("100.0000");
+    expect(s.paid).toBe("60.0000");
+    expect(s.closing).toBe("40.0000");
   });
 });
 

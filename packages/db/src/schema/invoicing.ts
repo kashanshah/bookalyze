@@ -670,6 +670,40 @@ export const documentEvents = pgTable(
 );
 
 /**
+ * Late fees claimed on an invoice (Invoicing Pro), one row per fee number. The job claims a fee
+ * here before making its debit note, so two runs that overlap can't both add it, and a run that
+ * fails releases it (deleting the row and the draft) so nothing is left behind. `debit_note_id`
+ * is set once the debit note is issued. A claim left without one (a run that died midway) stays,
+ * so that fee is skipped rather than ever charged twice.
+ */
+export const invoiceLateFees = pgTable(
+  "invoice_late_fees",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    invoiceId: uuid("invoice_id").notNull(),
+    /** 1 for the first fee on the invoice, 2 for the next (monthly repeats). */
+    feeNumber: smallint("fee_number").notNull(),
+    /** The company's day the fee is for. */
+    feeOn: date("fee_on").notNull(),
+    debitNoteId: uuid("debit_note_id"),
+    claimedAt: timestamp("claimed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("invoice_late_fees_fee_key").on(t.organizationId, t.invoiceId, t.feeNumber),
+    foreignKey({
+      name: "invoice_late_fees_invoice_fk",
+      columns: [t.organizationId, t.invoiceId],
+      foreignColumns: [documents.organizationId, documents.id],
+    }).onDelete("cascade"),
+    check("invoice_late_fees_number_valid", sql`${t.feeNumber} between 1 and 12`),
+    tenantIsolationPolicy("invoice_late_fees", t.organizationId),
+  ],
+);
+
+/**
  * Invoicing Pro per customer: the template and labels their documents print with, their custom
  * field values, and the customer portal link (`/p/<token>`: every document for the customer on
  * one page, found only through `customer_portal_by_token()`). One row per customer that has any

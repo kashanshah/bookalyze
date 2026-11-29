@@ -1,6 +1,14 @@
 import type { JournalLineInput, PreparedEntry, PreparedLine } from "../accounting/journal";
 import { minorUnits } from "../currency";
-import { AMOUNT_SCALE, convertUnits, formatDecimal, parseDecimal, RATE_SCALE } from "../money";
+import {
+  AMOUNT_SCALE,
+  convertUnits,
+  divRound,
+  formatDecimal,
+  parseDecimal,
+  RATE_SCALE,
+  roundUnits,
+} from "../money";
 import { documentKindInfo, type InvoiceDocumentKind } from "./kinds";
 import { addDaysToDate, dueDateFor, isPaymentTerms } from "./terms";
 import type { LineType } from "./totals";
@@ -198,6 +206,30 @@ export function paymentPosting(input: PaymentPostingInput): PaymentPosting {
 export function baseValue(amount: string, fxRate: string | null, baseCurrency: string): string {
   const rate = fxRate?.trim() || "1";
   return formatDecimal(convertUnits(units(amount), rate, minorUnits(baseCurrency)));
+}
+
+/**
+ * The part of a credit note's receivable (main currency, signed as booked: a credit is negative)
+ * that belongs to the amount of it applied to one invoice: its receivable in proportion to the
+ * amount applied, rounded to the main currency's minor units. Adding it to the invoice's own
+ * receivable leaves what settling the rest of the invoice must clear, so the exchange difference
+ * on the cash received is only the real change in rate.
+ */
+export function appliedCreditReceivable(input: {
+  /** The credit note's receivable lines, main currency, summed (negative for a credit). */
+  creditReceivableBase: string;
+  /** How much of the credit note was applied to the invoice, in its currency. */
+  applied: string;
+  /** The credit note's total, in its currency. */
+  creditTotal: string;
+  baseCurrency: string;
+}): string {
+  const total = units(input.creditTotal);
+  if (total === 0n) return "0";
+  const applied = units(input.applied);
+  const base = units(input.creditReceivableBase);
+  if (applied >= total) return formatDecimal(base);
+  return formatDecimal(roundUnits(divRound(base * applied, total), minorUnits(input.baseCurrency)));
 }
 
 // ---------------------------------------------------------------------------------------------

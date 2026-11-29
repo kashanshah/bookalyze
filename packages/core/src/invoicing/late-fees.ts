@@ -1,5 +1,6 @@
 import { minorUnits } from "../currency";
 import { AMOUNT_SCALE, divRound, formatDecimal, parseDecimal, roundUnits } from "../money";
+import { applyPaymentsToSchedule, nextMilestoneDue, type ScheduleMilestone } from "./schedules";
 import { addDaysToDate } from "./terms";
 
 /**
@@ -89,4 +90,28 @@ export function lateFeeSummary(rule: LateFeeRule, currency?: string): string {
       ? "the day after the due date"
       : `${rule.afterDays} ${rule.afterDays === 1 ? "day" : "days"} after the due date`;
   return `${what}, ${when}${rule.repeat === "monthly" ? ", then every month until paid" : ""}`;
+}
+
+/**
+ * What a late fee looks at for one invoice: the due date it counts from and the balance it's
+ * worked out on. Without a payment schedule, the invoice's due date and everything still owed.
+ * With one (Invoicing Pro), the first unpaid milestone's due date (as reminders use), and only
+ * what's overdue on `today` (milestones past their date, less what's been paid), so a fee never
+ * charges on milestones that aren't due yet.
+ */
+export function lateFeeBasis(input: {
+  dueDate: string | null;
+  schedule: readonly ScheduleMilestone[] | null | undefined;
+  total: string;
+  amountPaid: string;
+  today: string;
+}): { dueDate: string | null; balance: string } {
+  const owed = formatDecimal(parseDecimal(input.total) - parseDecimal(input.amountPaid));
+  if (!input.schedule?.length) return { dueDate: input.dueDate, balance: owed };
+  const next = nextMilestoneDue(input.schedule, input.amountPaid);
+  if (!next) return { dueDate: input.dueDate, balance: owed };
+  const overdue = applyPaymentsToSchedule(input.schedule, input.amountPaid, input.today)
+    .filter((m) => m.state === "overdue")
+    .reduce((sum, m) => sum + parseDecimal(m.balance), 0n);
+  return { dueDate: next.dueDate, balance: formatDecimal(overdue) };
 }

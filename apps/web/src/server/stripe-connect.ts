@@ -19,6 +19,7 @@ import {
   type InvoiceDocumentKind,
   isOpen,
   nextMilestoneDue,
+  PAY_NOW_SOURCE,
   parseDecimal,
   platformFeeAmount,
   platformFeePercent,
@@ -36,10 +37,13 @@ import {
   getDocument,
   getDocumentRow,
   getInvoicingSettings,
+  hasStripeNotice,
   InvoicingError,
   type InvoicingSettingsRow,
   invoicingOrgForStripeAccount,
+  LedgerError,
   listStripePayouts,
+  lockPaymentIntent,
   paymentByIntent,
   postStripeFee,
   recordStripePayment,
@@ -312,7 +316,10 @@ export async function matchStripePayoutsNow(
   ctx: InvoicingContext,
 ): Promise<InvoicingResult<{ matched: number }>> {
   try {
-    const matched = await inOrg(ctx, (tx) => autoMatchStripePayouts(tx, sysCtx(ctx)));
+    const { matched, failed } = await inOrg(ctx, (tx) =>
+      autoMatchStripePayouts(tx, { ...sysCtx(ctx), today: nowIn(ctx.profile.timezone).date }),
+    );
+    if (failed) logWarn("stripe_connect.payout_match_skipped", { orgId: ctx.org.id, failed });
     return { ok: true, matched };
   } catch (error) {
     return friendly(error);
@@ -421,7 +428,7 @@ export async function startPayNow(
         document_id: doc.id,
         document_token: token,
         document_number: doc.numberText ?? "",
-        source: "bookalyze_pay_now",
+        source: PAY_NOW_SOURCE,
       },
       successUrl: `${page}?paid=1`,
       cancelUrl: `${page}?cancelled=1`,
@@ -484,8 +491,44 @@ export async function handleConnectEvent(event: unknown): Promise<ConnectWebhook
     case "paid":
       return paid(ctx, eventId, type, action);
     case "charge_updated": {
-      const posted = await postFeeFor(ctx, action.account, action.paymentIntentId, action.chargeId);
-      return posted ? "applied" : "ignored";
+      try {
+        const posted = await postFeeFor(
+          ctx,
+          action.account,
+          action.paymentIntentId,
+          action.chargeId,
+        );
+        return posted ? "applied" : "ignored";
+      } catch (error) {
+        if (!(error instanceof LedgerError && error.code === "period_locked")) throw error;
+        // The payment's day is in closed books now: the fee can't post there. Noted once on the
+        // document and answered 200, so Stripe stops retrying.
+        await inOrg(ctx, async (tx) => {
+          if (!(await claimConnectEvent(tx, { orgId, eventId, type, result: "fee_locked" }))) {
+            return;
+          }
+          const payment = await paymentByIntent(tx, action.paymentIntentId);
+          if (!payment) return;
+          const notice = {
+            documentId: payment.documentId,
+            type: "fee_unapplied",
+            paymentIntentId: action.paymentIntentId,
+          };
+          if (await hasStripeNotice(tx, notice)) return;
+          await addDocumentEvent(tx, {
+            orgId,
+            documentId: payment.documentId,
+            type: "fee_unapplied",
+            userId: null,
+            data: {
+              reason: `${error.message} Add Stripe's fee on an open day.`.slice(0, 200),
+              paymentIntentId: action.paymentIntentId,
+            },
+          });
+        });
+        logWarn("stripe_connect.fee_period_locked", { orgId });
+        return "unapplied";
+      }
     }
     case "refunded":
       return refunded(ctx, eventId, type, action);
@@ -587,7 +630,8 @@ async function paid(
   action: PaidAction,
 ): Promise<ConnectWebhookResult> {
   const orgId = ctx.org.id;
-  if (action.meta.orgId && action.meta.orgId !== orgId) {
+  // Only Pay now's own Checkout, for this very company (core already checked the marker).
+  if (action.meta.orgId !== orgId || action.meta.source !== PAY_NOW_SOURCE) {
     logWarn("stripe_connect.org_mismatch", { orgId, type });
     return "ignored";
   }
@@ -634,9 +678,29 @@ async function paid(
       return { status: result.duplicate ? "" : result.status, duplicate: result.duplicate };
     });
   } catch (error) {
-    if (!(error instanceof InvoicingError)) throw error;
-    // Paid meanwhile, cancelled, or more than owed: the money is in Stripe, not in the books.
+    const locked = error instanceof LedgerError && error.code === "period_locked";
+    if (!(error instanceof InvoicingError) && !locked) throw error;
+    // Paid meanwhile, cancelled, more than owed, or dated in closed books: the money is in
+    // Stripe, not in the books. Answered 200 so Stripe stops retrying; the company is told.
+    const reason = locked
+      ? `${(error as LedgerError).message} Record this payment on an open day.`
+      : (error as Error).message;
     const fresh = await inOrg(ctx, async (tx) => {
+      // The same PaymentIntent's other event may have recorded it a moment ago: then this one
+      // is only a duplicate, never "unapplied".
+      await lockPaymentIntent(tx, action.paymentIntentId);
+      const notice = {
+        documentId,
+        type: "payment_unapplied",
+        paymentIntentId: action.paymentIntentId,
+      };
+      if (
+        (await paymentByIntent(tx, action.paymentIntentId)) ||
+        (await hasStripeNotice(tx, notice))
+      ) {
+        await claimConnectEvent(tx, { orgId, eventId, type, result: "duplicate" });
+        return "duplicate" as const;
+      }
       if (!(await claimConnectEvent(tx, { orgId, eventId, type, result: "unapplied" }))) {
         return false;
       }
@@ -645,15 +709,22 @@ async function paid(
         documentId,
         type: "payment_unapplied",
         userId: null,
-        data: { amount, method: "stripe", reason: error.message.slice(0, 200) },
+        data: {
+          amount,
+          method: "stripe",
+          reason: reason.slice(0, 200),
+          paymentIntentId: action.paymentIntentId,
+        },
       });
       return true;
     });
+    if (fresh === "duplicate") return "duplicate";
     if (fresh) {
       logWarn("stripe_connect.payment_unapplied", { orgId, documentId });
       await notifyCompany(ctx, documentId, {
         kind: "unapplied",
         amount: formatMoneyText(amount, head.currency),
+        reason: locked ? reason : null,
       });
     }
     return fresh ? "unapplied" : "duplicate";

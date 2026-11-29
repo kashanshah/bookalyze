@@ -265,7 +265,21 @@ export type PayNowMetadata = {
   orgId: string | null;
   documentId: string | null;
   token: string | null;
+  /** Who made the payment: `PAY_NOW_SOURCE` for Pay now's own Checkout. */
+  source: string | null;
 };
+
+/** The marker Pay now puts in its Checkout's metadata (and so on the PaymentIntent). */
+export const PAY_NOW_SOURCE = "bookalyze_pay_now";
+
+/**
+ * Whether a payment's metadata is Pay now's own: our marker, a company and a document. Anything
+ * else on the connected account (a charge the company made elsewhere that happens to name a
+ * document) is never recorded.
+ */
+export function isPayNowMetadata(meta: PayNowMetadata): boolean {
+  return meta.source === PAY_NOW_SOURCE && Boolean(meta.orgId) && Boolean(meta.documentId);
+}
 
 export type ConnectAction =
   /** Money arrived for a document (Checkout paid, or its PaymentIntent succeeded). */
@@ -329,6 +343,7 @@ function metadataOf(v: unknown): PayNowMetadata {
     orgId: str(m.organization_id),
     documentId: str(m.document_id),
     token: str(m.document_token),
+    source: str(m.source),
   };
 }
 
@@ -358,7 +373,7 @@ export function connectEventAction(event: unknown): ConnectAction {
       const currency = str(o.currency);
       const meta = metadataOf(o.metadata);
       if (!pi || amount === null || !currency) return { kind: "ignore", reason: "incomplete" };
-      if (!meta.documentId) return { kind: "ignore", reason: "not a Pay now payment" };
+      if (!isPayNowMetadata(meta)) return { kind: "ignore", reason: "not a Pay now payment" };
       return {
         kind: "paid",
         account,
@@ -377,7 +392,7 @@ export function connectEventAction(event: unknown): ConnectAction {
       const currency = str(o.currency);
       const meta = metadataOf(o.metadata);
       if (!pi || amount === null || !currency) return { kind: "ignore", reason: "incomplete" };
-      if (!meta.documentId) return { kind: "ignore", reason: "not a Pay now payment" };
+      if (!isPayNowMetadata(meta)) return { kind: "ignore", reason: "not a Pay now payment" };
       return {
         kind: "paid",
         account,

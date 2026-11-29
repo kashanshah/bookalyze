@@ -3,6 +3,8 @@ import {
   applySubscription,
   billingOrgForCustomer,
   getBilling,
+  lockBilling,
+  markTrialUsed,
   saveBillingCustomer,
   setPaymentFailed,
 } from "../billing";
@@ -62,6 +64,19 @@ describe("billing", () => {
     await write((tx) => saveBillingCustomer(tx, { orgId, stripeCustomerId: "cus_test_1" }));
     expect(await billingOrgForCustomer(app.db, "cus_test_1")).toBe(orgId);
     expect(await billingOrgForCustomer(app.db, "cus_unknown")).toBeNull();
+  });
+
+  it("records the first time a paid plan was had, and keeps it", async () => {
+    const first = new Date("2026-11-01T00:00:00Z");
+    await write(async (tx) => {
+      await lockBilling(tx, orgId);
+      await markTrialUsed(tx, { orgId, at: first });
+    });
+    await write((tx) => markTrialUsed(tx, { orgId, at: new Date("2026-12-01T00:00:00Z") }));
+    const { account } = await read((tx) => getBilling(tx));
+    expect(account?.trialUsedAt?.toISOString()).toBe(first.toISOString());
+    expect(account?.stripeCustomerId).toBe("cus_test_1");
+    await expect(read((tx) => markTrialUsed(tx, { orgId, at: first }))).rejects.toThrow();
   });
 
   it("refuses billing writes from an ordinary company request", async () => {

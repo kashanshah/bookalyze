@@ -4,6 +4,8 @@ import {
   CONNECTION_AREA,
   catalogProblems,
   checkoutTerms,
+  duplicatePaidSubscription,
+  effectiveEnabledModules,
   entitledModules,
   firstChargeOn,
   INVOICING_PACKAGE_KEYS,
@@ -22,6 +24,7 @@ import {
   TRIAL_DAYS,
   trialDaysLeft,
   trialEndsOn,
+  usesUpTrial,
 } from "../billing";
 import { INVOICING_ONLY_MODULES, MODULE_KEYS } from "../modules/registry";
 
@@ -297,11 +300,27 @@ describe("days free for a plan chosen at sign-up", () => {
   const first = { cardRequired: true, trialDays: 30 };
   it("gives the first company its 30 days once, and none to later companies", () => {
     expect(signupTrialDays(first, null)).toBe(30);
-    expect(signupTrialDays(first, { status: "incomplete_expired" })).toBe(30);
-    expect(signupTrialDays(first, { status: "canceled" })).toBe(0);
+    expect(signupTrialDays(first, { status: "incomplete_expired", items: [] })).toBe(30);
+    expect(signupTrialDays(first, { status: "canceled", items: [] })).toBe(0);
     expect(signupTrialDays({ cardRequired: true, trialDays: 0 }, null)).toBe(0);
     expect(signupTrialDays({ cardRequired: false, trialDays: 0 }, null)).toBe(0);
     expect(signupTrialDays(null, null)).toBe(0);
+  });
+
+  it("gives no second trial once a paid plan was recorded, even back through free invoicing", () => {
+    const used = { ...first, trialUsedAt: new Date("2026-10-01T00:00:00Z") };
+    expect(signupTrialDays(used, null)).toBe(0);
+    expect(signupTrialDays(used, { status: "active", items: ["invoicing_free"] })).toBe(0);
+    expect(signupTrialDays(used, { status: "canceled", items: [] })).toBe(0);
+    expect(signupTrialDays({ ...first, trialUsedAt: null }, null)).toBe(30);
+  });
+
+  it("uses the trial up with any live paid plan, never with free invoicing", () => {
+    expect(usesUpTrial({ status: "trialing", items: ["books"] })).toBe(true);
+    expect(usesUpTrial({ status: "active", items: ["invoicing_pro"] })).toBe(true);
+    expect(usesUpTrial({ status: "active", items: ["invoicing_free"] })).toBe(false);
+    expect(usesUpTrial({ status: "incomplete", items: ["books"] })).toBe(false);
+    expect(usesUpTrial({ status: "canceled", items: ["books"] })).toBe(false);
   });
 
   it("keeps the 30 days for a company moving up from free invoicing", () => {
@@ -422,5 +441,49 @@ describe("stripeKeysPair", () => {
     expect(stripeKeysPair("sk_test_abc", "pk_live_xyz")).toBe(false);
     expect(stripeKeysPair("sk_test_abc", "sk_test_abc")).toBe(false);
     expect(stripeKeysPair("", "")).toBe(false);
+  });
+});
+
+describe("duplicate paid subscriptions", () => {
+  const free = { id: "sub_free", status: "active", items: ["invoicing_free"] };
+  const paidA = { id: "sub_a", status: "trialing", items: ["books"] };
+  const paidB = { id: "sub_b", status: "trialing", items: ["invoicing_pro"] };
+
+  it("flags a second live paid plan while one is recorded", () => {
+    expect(duplicatePaidSubscription(paidA, paidB)).toBe(true);
+    expect(duplicatePaidSubscription({ ...paidA, status: "active" }, paidB)).toBe(true);
+  });
+
+  it("lets the first upgrade from free, an update of the same plan, and a plan after a cancelled one through", () => {
+    expect(duplicatePaidSubscription(free, paidA)).toBe(false);
+    expect(duplicatePaidSubscription(null, paidA)).toBe(false);
+    expect(duplicatePaidSubscription(paidA, { ...paidA, status: "active" })).toBe(false);
+    expect(duplicatePaidSubscription({ ...paidA, status: "canceled" }, paidB)).toBe(false);
+    expect(duplicatePaidSubscription(paidA, { ...paidB, status: "canceled" })).toBe(false);
+  });
+});
+
+describe("Invoicing Pro is never switched on by hand", () => {
+  it("counts only while the plan includes it and Invoicing is on", () => {
+    const paidPro = { modules: ["invoicing", "invoicing_pro"] as const };
+    const freeOnly = { modules: ["invoicing"] as const };
+    // A stored invoicing_pro row on the free plan counts for nothing.
+    expect(
+      effectiveEnabledModules(["invoicing", "invoicing_pro"], { modules: [...freeOnly.modules] }),
+    ).toEqual(["invoicing"]);
+    expect(effectiveEnabledModules(["invoicing"], { modules: [...paidPro.modules] })).toEqual([
+      "invoicing",
+      "invoicing_pro",
+    ]);
+    // Pro needs Invoicing on.
+    expect(effectiveEnabledModules(["accounting"], { modules: [...paidPro.modules] })).toEqual([
+      "accounting",
+    ]);
+    // Early access and the trial include every module, so Pro is on then too.
+    const everything = entitledModules(null, { now, billingStartsOn: null });
+    expect(effectiveEnabledModules(["invoicing"], everything)).toContain("invoicing_pro");
+    // After the trial, without a plan: off.
+    const none = entitledModules(null, billing);
+    expect(effectiveEnabledModules(["invoicing", "invoicing_pro"], none)).toEqual(["invoicing"]);
   });
 });

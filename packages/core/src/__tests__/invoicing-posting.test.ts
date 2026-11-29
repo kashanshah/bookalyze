@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type LedgerAccount, prepareJournalEntry } from "../accounting/journal";
 import {
+  appliedCreditReceivable,
   baseValue,
   conversionDefaults,
   documentPostingLines,
@@ -158,6 +159,65 @@ describe("paymentPosting", () => {
       ["gain", "CAD", "-3.0000", "-3.0000"],
     ]);
     expect(sum(result.entry.lines)).toBe(0);
+  });
+
+  it("settling after a credit note: receivable ends at zero, only the real rate change is booked", () => {
+    // USD 100 issued at 3.67 (AED 367 on receivable); a USD 30 credit note at 3.67 (AED 110.10
+    // off receivable) is applied; the USD 70 left is paid at 3.70 (AED 259).
+    const creditShare = appliedCreditReceivable({
+      creditReceivableBase: "-110.10",
+      applied: "30",
+      creditTotal: "30",
+      baseCurrency: "AED",
+    });
+    expect(creditShare).toBe("-110.1000");
+    // What settling must clear: 367 + (−110.10) = 256.90.
+    const result = paymentPosting({
+      ...base,
+      documentCurrency: "USD",
+      baseCurrency: "AED",
+      amount: "70",
+      receivableBase: "256.90",
+      fxRate: "3.70",
+      money: { accountId: "usdbank", currency: "USD" },
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // 70 × (3.70 − 3.67) = 2.10, a gain.
+    expect(result.difference).toBe("2.1000");
+    const ar = result.entry.lines.find((l) => l.accountId === "ar");
+    // 367 − 110.10 − 256.90 = 0 on receivable.
+    expect(ar?.baseAmount).toBe("-256.9000");
+    expect(sum(result.entry.lines)).toBe(0);
+  });
+
+  it("takes a credit note's receivable in proportion to the part applied", () => {
+    // A USD 50 credit note booked at AED 183.50; USD 20 of it applied to one invoice.
+    expect(
+      appliedCreditReceivable({
+        creditReceivableBase: "-183.50",
+        applied: "20",
+        creditTotal: "50",
+        baseCurrency: "AED",
+      }),
+    ).toBe("-73.4000");
+    // Rounded to the main currency's minor units.
+    expect(
+      appliedCreditReceivable({
+        creditReceivableBase: "-100.00",
+        applied: "1",
+        creditTotal: "3",
+        baseCurrency: "AED",
+      }),
+    ).toBe("-33.3300");
+    expect(
+      appliedCreditReceivable({
+        creditReceivableBase: "-10",
+        applied: "5",
+        creditTotal: "0",
+        baseCurrency: "AED",
+      }),
+    ).toBe("0");
   });
 
   it("paid at a worse rate into a main-currency account books a loss", () => {

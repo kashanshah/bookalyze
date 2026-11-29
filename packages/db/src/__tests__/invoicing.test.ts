@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb, type Transaction, withOrg } from "../client";
 import {
@@ -197,6 +198,49 @@ describe("documents", () => {
     await expect(scoped((tx) => deleteDraftDocument(tx, id))).rejects.toBeInstanceOf(
       InvoicingError,
     );
+  });
+
+  it("an edit racing an issue waits for it, then refuses instead of overwriting", async () => {
+    const doc = await scoped((tx) =>
+      createDocument(tx, { orgId, userId: null, document: draft() }),
+    );
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    let signalLocked: () => void = () => {};
+    const locked = new Promise<void>((r) => {
+      signalLocked = r;
+    });
+    const issuing = scoped(async (tx) => {
+      await tx.select().from(schema.documents).where(eq(schema.documents.id, doc.id)).for("update");
+      signalLocked();
+      await held;
+      const n = await nextDocumentNumber(tx, orgId, "invoice");
+      await markDocumentIssued(tx, {
+        id: doc.id,
+        userId: null,
+        number: n.number,
+        numberText: `INV-${String(n.number).padStart(4, "0")}`,
+        data: {},
+        fxRate: null,
+        shareToken: "shareTokenForInvoicingTests_000000000002",
+      });
+    });
+    await locked;
+    const editing = scoped((tx) =>
+      updateDraftDocument(tx, { orgId, userId: null, id: doc.id, document: draft() }),
+    );
+    const outcome = editing.then(
+      () => "saved",
+      (e: unknown) => e,
+    );
+    await new Promise((r) => setTimeout(r, 100));
+    release();
+    await issuing;
+    expect(await outcome).toBeInstanceOf(InvoicingError);
+    const detail = await scoped((tx) => getDocument(tx, doc.id));
+    expect(detail?.status).toBe("issued");
   });
 
   it("adds up payments, leaving out removed ones", async () => {

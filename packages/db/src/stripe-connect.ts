@@ -1,4 +1,5 @@
 import {
+  addDaysToDate,
   type ConnectAccountSnapshot,
   type ConnectStatus,
   convertUnits,
@@ -10,7 +11,7 @@ import {
   refundStillToRecord,
   settlementDepositWindow,
 } from "@bookalyze/core";
-import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { Database, Transaction } from "./client";
 import { ensureSystemAccount } from "./cogs";
 import { fxRateOn } from "./fx";
@@ -18,7 +19,7 @@ import { addDocumentEvent, InvoicingError } from "./invoicing";
 import { recordDocumentPayment, refreshDocumentPaid } from "./invoicing-books";
 import { formatEntryNumber, LedgerError, postJournalEntry } from "./ledger";
 import { accounts, journalEntries } from "./schema/accounting";
-import { documentPayments, documents, invoicingSettings } from "./schema/invoicing";
+import { documentEvents, documentPayments, documents, invoicingSettings } from "./schema/invoicing";
 import { stripeConnectEvents, stripePayouts } from "./schema/stripe-connect";
 import {
   type DepositCandidate,
@@ -170,6 +171,38 @@ export async function paymentByIntent(
   return row ?? null;
 }
 
+/**
+ * Serialises everything about one PaymentIntent until the transaction ends: Checkout's event and
+ * the PaymentIntent's own often arrive together, and the second must see the first's payment
+ * rather than find the invoice paid and call the money unapplied.
+ */
+export async function lockPaymentIntent(tx: Transaction, paymentIntentId: string) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`stripe_pi:${paymentIntentId}`}))`);
+}
+
+/**
+ * Whether a document already has a Stripe notice of this type for this PaymentIntent (a payment
+ * that couldn't be recorded, or its fee), so the other event for the same payment doesn't note it
+ * and email the company twice.
+ */
+export async function hasStripeNotice(
+  tx: Transaction,
+  input: { documentId: string; type: string; paymentIntentId: string },
+): Promise<boolean> {
+  const rows = await tx
+    .select({ id: documentEvents.id })
+    .from(documentEvents)
+    .where(
+      and(
+        eq(documentEvents.documentId, input.documentId),
+        eq(documentEvents.type, input.type),
+        sql`${documentEvents.data} ->> 'paymentIntentId' = ${input.paymentIntentId}`,
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
+}
+
 export type StripePaymentInput = Ctx & {
   documentId: string;
   /** In the document's currency. */
@@ -188,6 +221,7 @@ export type StripePaymentInput = Ctx & {
  * Throws InvoicingError when the document can't take it (paid meanwhile, void, more than owed).
  */
 export async function recordStripePayment(tx: Transaction, input: StripePaymentInput) {
+  await lockPaymentIntent(tx, input.paymentIntentId);
   const existing = await paymentByIntent(tx, input.paymentIntentId);
   if (existing) {
     const patch = {
@@ -644,11 +678,21 @@ export async function matchStripePayout(
   return { ...posted, label: formatEntryNumber(posted.entryNumber) };
 }
 
+/** How long after its arrival day a payout is still matched by itself (then it's left to a person). */
+export const PAYOUT_AUTO_MATCH_DAYS = 14;
+
 /**
- * Matches every paid payout not matched yet that has exactly one deposit of the same amount and
- * currency (no look needed). Payouts someone unmatched are left alone. Returns how many matched.
+ * Matches every paid payout not matched yet, from the last PAYOUT_AUTO_MATCH_DAYS days, that has
+ * exactly one deposit of the same amount and currency (no look needed). Payouts someone unmatched
+ * are left alone. Each payout is matched in its own savepoint, so one that fails (no exchange
+ * rate yet, a deposit that changed) is skipped without undoing the others.
  */
-export async function autoMatchStripePayouts(tx: Transaction, input: Ctx & { limit?: number }) {
+export async function autoMatchStripePayouts(
+  tx: Transaction,
+  input: Ctx & { limit?: number; today?: string },
+): Promise<{ matched: number; failed: number }> {
+  const today = input.today ?? new Date().toISOString().slice(0, 10);
+  const since = addDaysToDate(today, -PAYOUT_AUTO_MATCH_DAYS);
   const open = await tx
     .select({ id: stripePayouts.id })
     .from(stripePayouts)
@@ -657,18 +701,30 @@ export async function autoMatchStripePayouts(tx: Transaction, input: Ctx & { lim
         eq(stripePayouts.status, "paid"),
         isNull(stripePayouts.depositEntryId),
         eq(stripePayouts.autoMatch, true),
+        gte(stripePayouts.arrivalDate, since),
       ),
     )
     .orderBy(stripePayouts.arrivalDate)
     .limit(input.limit ?? 25);
   let matched = 0;
+  let failed = 0;
   for (const p of open) {
-    const exact = (await stripePayoutCandidates(tx, p.id)).filter((c) => c.fit.kind === "exact");
-    if (exact.length !== 1 || !exact[0]) continue;
-    await matchStripePayout(tx, { ...input, payoutRowId: p.id, entryId: exact[0].entryId });
-    matched++;
+    try {
+      const done = await tx.transaction(async (sp) => {
+        const exact = (await stripePayoutCandidates(sp, p.id)).filter(
+          (c) => c.fit.kind === "exact",
+        );
+        if (exact.length !== 1 || !exact[0]) return false;
+        await matchStripePayout(sp, { ...input, payoutRowId: p.id, entryId: exact[0].entryId });
+        return true;
+      });
+      if (done) matched++;
+    } catch (error) {
+      if (!(error instanceof LedgerError) && !(error instanceof InvoicingError)) throw error;
+      failed++;
+    }
   }
-  return matched;
+  return { matched, failed };
 }
 
 /** Undoes a match: the deposit goes back to how it was, and it's not matched again by itself. */

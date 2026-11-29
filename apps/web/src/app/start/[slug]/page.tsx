@@ -1,4 +1,4 @@
-import { INVOICING_PACKAGE_KEYS, signupTrialDays, suggestedSelection } from "@bookalyze/core";
+import { INVOICING_PACKAGE_KEYS, suggestedSelection } from "@bookalyze/core";
 import {
   ArrowRight,
   BadgeCheck,
@@ -13,6 +13,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PlanPicker } from "@/app/o/[slug]/settings/billing/plan-picker";
 import { Brand } from "@/components/brand";
+import { signupTrialDaysFor } from "@/server/billing";
 import { getOrgContext } from "@/server/org";
 import { stripePublishableKey } from "@/server/stripe";
 import { WaitForStripe } from "./wait-for-stripe";
@@ -37,7 +38,7 @@ export default async function StartPage({
   const ctx = await getOrgContext(slug);
   if (ctx.billing.entitlement.mode !== "needs_card") redirect(`/o/${slug}`);
   const owner = ctx.role === "owner";
-  const days = signupTrialDays(ctx.billing.state.account, ctx.billing.state.subscription);
+  const days = signupTrialDaysFor(ctx.billing.state);
   const locale = ctx.profile?.locale ?? "en-CA";
   const day = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" });
   const chargeOn = day.format(new Date(Date.now() + days * 86_400_000));

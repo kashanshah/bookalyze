@@ -12,7 +12,10 @@ export type PaymentNoticeProps = {
   amount: string;
   /** Left to pay after this, when something is. */
   balance: string | null;
-  /** The card network's reason for a dispute ("fraudulent"…), in plain words. */
+  /**
+   * The card network's reason for a dispute ("fraudulent"…), in plain words; for a payment that
+   * couldn't be recorded, why (books closed on its day) and what to do.
+   */
   reason: string | null;
   url: string;
 };
@@ -55,8 +58,9 @@ export function PaymentNotice(props: PaymentNoticeProps) {
         </Paragraph>
       ) : (
         <Paragraph>
-          {who} paid {props.amount} by card for {props.documentLabel}, but the invoice was already
-          paid or cancelled, so it isn't in your books. Refund it in Stripe, or record it yourself.
+          {props.reason
+            ? `${who} paid ${props.amount} by card for ${props.documentLabel}, but it couldn't go in your books: ${props.reason}`
+            : `${who} paid ${props.amount} by card for ${props.documentLabel}, but the invoice was already paid or cancelled, so it isn't in your books. Refund it in Stripe, or record it yourself.`}
         </Paragraph>
       )}
       <CallToAction href={props.url}>Open {props.documentLabel}</CallToAction>

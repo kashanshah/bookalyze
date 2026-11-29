@@ -1,6 +1,7 @@
 import "server-only";
 import {
   activeModules,
+  effectiveEnabledModules,
   type FiscalYearConfig,
   getPlan,
   isModuleKey,
@@ -70,7 +71,7 @@ export const getOrgContext = cache(async (slug: string): Promise<OrgContext> => 
     .limit(1);
   if (!row) notFound();
 
-  const { profile, enabledModules, billing } = await withOrg(
+  const { profile, storedModules, billing } = await withOrg(
     getDb(),
     { orgId: row.id, userId: session.user.id },
     async (tx) => {
@@ -79,7 +80,7 @@ export const getOrgContext = cache(async (slug: string): Promise<OrgContext> => 
         .map((m) => m.moduleKey as ModuleKey);
       return {
         profile: (await tx.select().from(schema.organizationProfiles).limit(1))[0] ?? null,
-        enabledModules: enabled,
+        storedModules: enabled,
         billing: await loadOrgBilling(tx, enabled, {
           createdOn: row.createdAt.toISOString().slice(0, 10),
         }),
@@ -88,15 +89,10 @@ export const getOrgContext = cache(async (slug: string): Promise<OrgContext> => 
   );
 
   const plan = getPlan(profile?.planKey);
-  // Invoicing Pro isn't switched on by hand: it's on whenever the plan includes it and Invoicing
-  // is on.
-  if (
-    billing.entitlement.modules.includes("invoicing_pro") &&
-    enabledModules.includes("invoicing") &&
-    !enabledModules.includes("invoicing_pro")
-  ) {
-    enabledModules.push("invoicing_pro");
-  }
+  // Invoicing Pro isn't switched on by hand: it's on exactly while the plan includes it and
+  // Invoicing is on. A stored invoicing_pro row (from before, or written by hand) counts for
+  // nothing.
+  const enabledModules = effectiveEnabledModules(storedModules, billing.entitlement);
   return {
     session,
     org: { id: row.id, name: row.name, slug: row.slug },
@@ -128,7 +124,7 @@ export async function loadSystemOrgContext(orgId: string): Promise<OrgContext | 
     .where(eq(schema.organization.id, orgId))
     .limit(1);
   if (!row) return null;
-  const { profile, enabledModules, billing } = await withOrg(
+  const { profile, storedModules, billing } = await withOrg(
     getDb(),
     { orgId: row.id, userId: null },
     async (tx) => {
@@ -137,7 +133,7 @@ export async function loadSystemOrgContext(orgId: string): Promise<OrgContext | 
         .map((m) => m.moduleKey as ModuleKey);
       return {
         profile: (await tx.select().from(schema.organizationProfiles).limit(1))[0] ?? null,
-        enabledModules: enabled,
+        storedModules: enabled,
         billing: await loadOrgBilling(tx, enabled, {
           createdOn: row.createdAt.toISOString().slice(0, 10),
         }),
@@ -145,13 +141,7 @@ export async function loadSystemOrgContext(orgId: string): Promise<OrgContext | 
     },
   );
   const plan = getPlan(profile?.planKey);
-  if (
-    billing.entitlement.modules.includes("invoicing_pro") &&
-    enabledModules.includes("invoicing") &&
-    !enabledModules.includes("invoicing_pro")
-  ) {
-    enabledModules.push("invoicing_pro");
-  }
+  const enabledModules = effectiveEnabledModules(storedModules, billing.entitlement);
   const now = new Date();
   const session = {
     user: {

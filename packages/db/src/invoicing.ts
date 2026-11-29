@@ -544,18 +544,24 @@ export async function updateDraftDocument(
   tx: Transaction,
   input: { orgId: string; userId: string | null; id: string; document: DocumentWrite },
 ): Promise<DocumentRow> {
-  const current = await getDocumentRow(tx, input.id);
+  // Locked for the rest of the transaction, so issuing it at the same moment waits, and then
+  // finds it changed or finds it issued and refuses; the lines below are only rewritten while it
+  // is still a draft.
+  const [current] = await tx
+    .select()
+    .from(documents)
+    .where(eq(documents.id, input.id))
+    .for("update");
   if (!current) throw new InvoicingError("That document wasn't found.");
-  if (current.status !== "draft") {
-    throw new InvoicingError("Only drafts can be edited. Make a credit note to correct it.");
-  }
+  const notDraft = "Only drafts can be edited. Make a credit note to correct it.";
+  if (current.status !== "draft") throw new InvoicingError(notDraft);
   const { lines, ...doc } = input.document;
   const [row] = await tx
     .update(documents)
     .set({ ...doc, updatedBy: input.userId })
-    .where(eq(documents.id, input.id))
+    .where(and(eq(documents.id, input.id), eq(documents.status, "draft")))
     .returning();
-  if (!row) throw new InvoicingError("That document wasn't found.");
+  if (!row) throw new InvoicingError(notDraft);
   await writeLines(tx, input.orgId, row.id, lines);
   return row;
 }
