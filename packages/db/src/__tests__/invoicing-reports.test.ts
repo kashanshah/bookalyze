@@ -1,4 +1,5 @@
 import { arAging, invoiceTaxSummary, salesByCustomer, salesByItem } from "@bookalyze/core";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb, type Transaction, withOrg } from "../client";
 import { createDocument, type DocumentWrite } from "../invoicing";
@@ -196,8 +197,22 @@ beforeAll(async () => {
   await issue(quote.id);
 
   // A marketplace order invoice: left out unless asked for.
+  // Issued already paid and never posted, as saveMarketplaceDocument does (issueDocument refuses
+  // marketplace documents).
   const market = await draft({ issueDate: "2026-11-20", source: "marketplace_order" });
-  await issue(market.id);
+  await scoped((tx) =>
+    tx
+      .update(schema.documents)
+      .set({
+        status: "paid",
+        number: 9001,
+        numberText: "INV-9001",
+        amountPaid: sql`${schema.documents.total}`,
+        issuedAt: new Date(),
+        paidAt: new Date(),
+      })
+      .where(eq(schema.documents.id, market.id)),
+  );
 });
 
 afterAll(async () => {

@@ -265,7 +265,7 @@ describe("reminders and late fees", () => {
   });
 
   it("counts the late fees already added to an invoice", async () => {
-    const { id } = await issued({ dueDate: "2026-10-01" });
+    const { id } = await issued({ issueDate: "2026-09-01", dueDate: "2026-10-01" });
     await scoped((tx) =>
       tx.insert(schema.documentEvents).values([
         { organizationId: orgId, documentId: id, type: "late_fee", data: { on: "2026-10-31" } },
@@ -277,7 +277,7 @@ describe("reminders and late fees", () => {
   });
 
   it("claims each late fee once, frees it when making it failed, and keeps it once done", async () => {
-    const { id } = await issued({ dueDate: "2026-10-01" });
+    const { id } = await issued({ issueDate: "2026-09-01", dueDate: "2026-10-01" });
     const fee = { orgId, invoiceId: id, feeNumber: 1, feeOn: "2026-10-09" };
     const both = await Promise.all([
       scoped((tx) => claimLateFee(tx, fee)),
@@ -294,7 +294,11 @@ describe("reminders and late fees", () => {
     expect((await scoped((tx) => lateFeesApplied(tx, [id]))).get(id)).toBeUndefined();
     expect(await scoped((tx) => claimLateFee(tx, fee))).toBe(true);
     // Done: releasing no longer frees it, and it can't be claimed again.
-    const debitNote = await issued({ kind: "debit_note", dueDate: "2026-10-09" });
+    const debitNote = await issued({
+      kind: "debit_note",
+      issueDate: "2026-10-09",
+      dueDate: "2026-10-09",
+    });
     await scoped((tx) =>
       completeLateFee(tx, { invoiceId: id, feeNumber: 1, debitNoteId: debitNote.id }),
     );
@@ -305,9 +309,9 @@ describe("reminders and late fees", () => {
   });
 
   it("pages through every candidate, schedules with no due date sorted by their issue date", async () => {
-    const early = await issued({ issueDate: "2020-01-02", dueDate: "2020-01-05" });
+    const early = await issued({ issueDate: "2020-01-02", dueDate: "2020-01-04" });
     const scheduled = await issued({
-      issueDate: "2020-01-03",
+      issueDate: "2020-01-05",
       dueDate: null,
       data: {
         schedule: [

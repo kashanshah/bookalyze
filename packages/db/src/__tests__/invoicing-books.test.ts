@@ -330,7 +330,7 @@ describe("payments", () => {
       expect.arrayContaining([
         expect.objectContaining({ account: "1010", currency: "USD", base: "289.8000" }),
         expect.objectContaining({ account: "1100", currency: "USD", base: "-283.5000" }),
-        expect.objectContaining({ account: "fx_gain", currency: "CAD", base: "-6.3000" }),
+        expect.objectContaining({ account: "4900", currency: "CAD", base: "-6.3000" }),
       ]),
     );
   });

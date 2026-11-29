@@ -195,10 +195,10 @@ describe("system accounts", () => {
 describe("webhook events", () => {
   it("claims each event once", async () => {
     const first = await scoped((tx) =>
-      claimConnectEvent(tx, { orgId, eventId: "evt_once_1", type: "checkout.session.completed" }),
+      claimConnectEvent(tx, { orgId, eventId: "evt_once1", type: "checkout.session.completed" }),
     );
     const second = await scoped((tx) =>
-      claimConnectEvent(tx, { orgId, eventId: "evt_once_1", type: "checkout.session.completed" }),
+      claimConnectEvent(tx, { orgId, eventId: "evt_once1", type: "checkout.session.completed" }),
     );
     expect([first, second]).toEqual([true, false]);
   });
@@ -206,13 +206,13 @@ describe("webhook events", () => {
   it("frees the event when the work fails, for Stripe's retry", async () => {
     await expect(
       scoped(async (tx) => {
-        await claimConnectEvent(tx, { orgId, eventId: "evt_retry_1", type: "charge.refunded" });
+        await claimConnectEvent(tx, { orgId, eventId: "evt_retry1", type: "charge.refunded" });
         throw new Error("boom");
       }),
     ).rejects.toThrow("boom");
     expect(
       await scoped((tx) =>
-        claimConnectEvent(tx, { orgId, eventId: "evt_retry_1", type: "charge.refunded" }),
+        claimConnectEvent(tx, { orgId, eventId: "evt_retry1", type: "charge.refunded" }),
       ),
     ).toBe(true);
   });
