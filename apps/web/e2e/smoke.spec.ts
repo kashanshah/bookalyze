@@ -4724,3 +4724,66 @@ test("billing: the plan chosen at sign-up, its trial ending, a switch to a small
   await expect(page.getByText("Commerce is read-only.")).toBeVisible();
   await expect(page.getByText(/the rest of it needs Seller/)).toBeVisible();
 });
+
+test("free invoicing: signs up with no card, its books open read-only, then moves up to Invoicing Pro", async ({
+  page,
+}) => {
+  // The invoicing sign-up has its own heading (e2e runs invite-only, so the description is the invite note).
+  await page.goto("/sign-up?plan=invoicing");
+  await expect(page.getByRole("heading", { name: "Start invoicing free" })).toBeVisible();
+
+  // An owner adds an invoicing-only company: fewer questions (no financial year).
+  await signIn(page, owner.email, owner.password);
+  await page.goto("/onboarding?plan=invoicing");
+  await expect(page.getByText("Step 1 of 3")).toBeVisible();
+  await page.locator("#name").fill(`Paper Lane ${run}`);
+  await page.locator("#legalName").fill("Paper Lane Studio");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "Where you operate" })).toBeVisible();
+  await choose(page.locator("#countryCode"), "Canada");
+  await choose(page.locator("#subdivisionCode"), "Ontario");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "Review" })).toBeVisible();
+  await expect(page.getByText(/Your financial year ends 31 December/)).toBeVisible();
+  await page.getByRole("button", { name: "Create and start invoicing" }).click();
+
+  // The plan step starts on free invoicing: no card, no trial.
+  await expect(page).toHaveURL(/\/start\/paper-lane-.*plan=invoicing/);
+  await expect(page.getByText("No card needed", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Free forever.+for this company/)).toBeVisible();
+  await expect(page.getByText("Just invoicing: free")).toHaveCount(0);
+  await page.getByRole("button", { name: "Start free, no card" }).click();
+  await expect(page.getByRole("heading", { name: "Stripe test checkout" })).toBeVisible();
+  await expect(page.getByText("invoicing_free_month")).toBeVisible();
+  await expect(page.getByText("No card needed")).toBeVisible();
+  await page.getByRole("button", { name: "Start" }).click();
+  await expect(page).toHaveURL(/\/o\/paper-lane-/);
+
+  // Plan and billing: free invoicing, and the books already started behind it.
+  const slug = new URL(page.url()).pathname.split("/")[2];
+  await page.goto(`/o/${slug}/settings/billing`);
+  await expect(page.getByRole("heading", { name: "Invoicing", exact: true })).toBeVisible();
+  await expect(page.getByText("Free forever · no card on file needed")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your books are already started" })).toBeVisible();
+  // The free plan isn't offered again; Invoicing Pro is suggested.
+  await expect(page.getByText("Start free, no card")).toHaveCount(0);
+  await expect(page.getByText("Your own invoice designs").first()).toBeVisible();
+  await expect(page.getByText(/Total \$9 a month/)).toBeVisible();
+
+  // Moving up takes a card in Checkout (this owner's trial went to their first company), and the
+  // free subscription is cancelled without undoing the new plan.
+  await page.getByRole("button", { name: "Continue to payment" }).click();
+  await expect(page.getByRole("heading", { name: "Stripe test checkout" })).toBeVisible();
+  await expect(page.getByText("invoicing_pro_month")).toBeVisible();
+  await expect(page.getByText("Card charged today")).toBeVisible();
+  await page.getByRole("button", { name: "Pay" }).click();
+  await expect(page.getByRole("heading", { name: "Invoicing Pro" })).toBeVisible();
+  await expect(page.getByText("Active", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your books are already started" })).toHaveCount(
+    0,
+  );
+  // The free plan's cancellation arrives after: the plan stays Invoicing Pro.
+  await page.waitForTimeout(500);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Invoicing Pro" })).toBeVisible();
+});

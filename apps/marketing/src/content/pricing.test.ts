@@ -1,4 +1,4 @@
-import { BILLING_PACKAGES } from "@bookalyze/core";
+import { BILLING_PACKAGES, type PackageKey, SOLD_PACKAGE_KEYS } from "@bookalyze/core";
 import { describe, expect, it } from "vitest";
 import { PACKAGES, REVIEWS_ONLY, SELLER_EXTRAS } from "./pricing";
 
@@ -12,6 +12,20 @@ describe("pricing", () => {
       const item = BILLING_PACKAGES[keys[p.id]];
       expect([p.monthly, p.yearly]).toEqual([usd(item.monthly), usd(item.yearly)]);
     }
+  });
+
+  it("accounts for every package the app sells", () => {
+    // On the site now, or waiting for Invoicing's marketing pages (docs/INVOICING.md §8, PR 10).
+    const onSite: PackageKey[] = [
+      "books",
+      "seller",
+      "seller_plus",
+      "seller_reviews",
+      "seller_stock",
+      "reviews_only",
+    ];
+    const notYet: PackageKey[] = ["invoicing_free", "invoicing_pro", "books_invoicing_pro"];
+    expect([...SOLD_PACKAGE_KEYS].sort()).toEqual([...onSite, ...notYet].sort());
   });
 
   it("shows the app's Seller-with-one-extra prices and Review requests only", () => {

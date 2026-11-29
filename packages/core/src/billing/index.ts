@@ -170,13 +170,41 @@ export const LEGACY_ADD_ONS: Record<LegacyAddOnKey, BillingItem> = {
 
 export const PACKAGE_KEYS = Object.keys(BILLING_PACKAGES) as PackageKey[];
 
+/** Packages offered in the plan picker and Checkout: every package (add-ons aren't sold). */
+export const SOLD_PACKAGE_KEYS: readonly PackageKey[] = PACKAGE_KEYS;
+
+/** The invoicing packages, as the plan picker groups them. */
+export const INVOICING_PACKAGE_KEYS: readonly PackageKey[] = [
+  "invoicing_free",
+  "invoicing_pro",
+  "books_invoicing_pro",
+];
+
+/** Whether a subscription's items are only free packages (nothing paid for yet). */
+export function isFreePlan(items: readonly string[]): boolean {
+  return (
+    items.length > 0 &&
+    items.every((key) => key in BILLING_PACKAGES && isFreePackage(key as PackageKey))
+  );
+}
+
 /**
- * Packages offered in the plan picker and Checkout. The invoicing packages join once Invoicing's
- * screens and the free plan without a card ship (docs/INVOICING.md).
+ * What Checkout asks for. A paid package takes the card now, even when the first charge is after
+ * a trial. A free one asks for nothing (`if_required`: no card for a $0 price) and has no trial,
+ * since there's nothing to charge. Stripe wants a trial to end at least two days ahead, so a
+ * shorter one is dropped.
  */
-export const SOLD_PACKAGE_KEYS: readonly PackageKey[] = PACKAGE_KEYS.filter(
-  (key) => !["invoicing_free", "invoicing_pro", "books_invoicing_pro"].includes(key),
-);
+export function checkoutTerms(
+  key: PackageKey,
+  trialEnd: number | null,
+  nowSeconds: number,
+): { paymentMethodCollection: "always" | "if_required"; trialEnd: number | null } {
+  if (isFreePackage(key)) return { paymentMethodCollection: "if_required", trialEnd: null };
+  return {
+    paymentMethodCollection: "always",
+    trialEnd: trialEnd && trialEnd > nowSeconds + 2 * 86_400 ? trialEnd : null,
+  };
+}
 
 export function billingItem(key: string): BillingItem | null {
   return BILLING_PACKAGES[key as PackageKey] ?? LEGACY_ADD_ONS[key as LegacyAddOnKey] ?? null;
@@ -252,6 +280,24 @@ export type SubscriptionSnapshot = {
   /** The end of the current period; while `trialing`, when the trial ends and Stripe charges. */
   currentPeriodEnd?: Date | null;
 };
+
+/** States in which a subscription still pays for its modules (or soon will). */
+const LIVE_STATUSES = ["active", "trialing", "past_due"];
+
+/**
+ * Whether a Stripe event for one subscription should be ignored because the company now has
+ * another, live one. A company keeps one subscription; moving up from free invoicing in Checkout
+ * starts a new one and cancels the free one, and that cancellation (or any late news of the free
+ * one) mustn't replace the plan just bought.
+ */
+export function supersededSubscription(
+  current: { id: string; status: string } | null,
+  incoming: { id: string; status: string; items: readonly string[] },
+): boolean {
+  if (!current || current.id === incoming.id) return false;
+  if (!LIVE_STATUSES.includes(current.status)) return false;
+  return !LIVE_STATUSES.includes(incoming.status) || isFreePlan(incoming.items);
+}
 
 /** Days after a failed payment that everything keeps working. */
 export const BILLING_GRACE_DAYS = 7;
@@ -375,15 +421,22 @@ function cardEntitlement(
 
 /**
  * Days free before the first charge for a plan chosen now by a company that gives its card at
- * sign-up: its trial days (30 for an owner's first company) until it has had a plan; 0 after,
- * so a plan cancelled and chosen again doesn't start another trial.
+ * sign-up: its trial days (30 for an owner's first company) until it has had a paid plan; 0
+ * after, so a plan cancelled and chosen again doesn't start another trial. Free invoicing
+ * doesn't use the trial up: moving from it to a paid plan still starts one.
  */
 export function signupTrialDays(
   account: { cardRequired: boolean; trialDays: number } | null,
-  subscription: { status: string } | null,
+  subscription: { status: string; items?: readonly string[] } | null,
 ): number {
   if (!account?.cardRequired) return 0;
-  if (subscription && !NEVER_STARTED.includes(subscription.status)) return 0;
+  if (
+    subscription &&
+    !NEVER_STARTED.includes(subscription.status) &&
+    !isFreePlan(subscription.items ?? [])
+  ) {
+    return 0;
+  }
   return account.trialDays;
 }
 

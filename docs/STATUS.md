@@ -969,7 +969,7 @@ steps and its column names; adding software is a data change in `IMPORT_SOURCES`
   - New packages: `invoicing_free` ($0, `isFreePackage`), `invoicing_pro` ($9/$90) and
     `books_invoicing_pro` ($15/$150). Seller Plus gets `invoicing_pro`.
   - `parseLookupKey` reads the new keys, and `suggestedSelection` suggests them.
-  - `SOLD_PACKAGE_KEYS` keeps the three out of the plan picker and Checkout until PR 6.
+  - `SOLD_PACKAGE_KEYS` kept the three out of the plan picker and Checkout until PR 6.
   - The `subscription_items` check allows the new keys.
 - **Schema** (migration `0104_invoicing`, `packages/db/src/schema/invoicing.ts`), all under RLS:
   - Tables: `invoicing_settings`, `document_series`, `invoice_templates`, `invoice_items`,
@@ -1206,6 +1206,47 @@ says card payments are coming); payments are recorded only with `STRIPE_CONNECT_
 - **Tests**: core `pay-now.test.ts` (amounts, fees with JPY/KWD/0%, state, events, refunds); db
   `stripe-connect.test.ts` (account lookup, clearing on demand, events once, payment once per
   PaymentIntent, fee once, incremental refunds, payouts).
+### Invoicing, PR 6: billing (2026-11-29)
+
+- **Sold:** `SOLD_PACKAGE_KEYS` is every package now, so Checkout and the plan picker offer
+  Invoicing (free), Invoicing Pro ($9/$90) and Books + Invoicing Pro ($15/$150).
+- **No card for free invoicing:** core `checkoutTerms(package, trialEnd, now)` decides what
+  Checkout asks. A paid package keeps `payment_method_collection: "always"` (the card is taken
+  now, even with a trial); a free one sends `if_required` and no trial. Stripe needs a $0 price
+  for this, and then shows no card form.
+- **The webhook** records a free subscription like any other (`parseLookupKey` already read the
+  keys; the `subscription_items` check allowed them). A free-plan company is entitled to
+  `invoicing` only; its other switched-on modules are read-only (`readOnlyModules`).
+- **Moving up from free:**
+  - Plan and billing shows a "Your books are already started" card with the plan picker (free
+    left out), suggesting Invoicing Pro, or Books + Invoicing Pro when Accounting is switched on.
+  - `startCheckoutAction` allows a new Checkout while the live subscription is only free
+    (`isFreePlan`), passing `subscription_data.metadata.replaces_subscription`.
+  - The webhook cancels that free subscription once the new one is recorded
+    (`DELETE /v1/subscriptions/:id`, only ever a free one, only the same company's).
+  - Core `supersededSubscription` makes the webhook ignore the free one's cancellation (or any
+    late news of it) while another subscription is live, since a company keeps one row.
+  - `signupTrialDays` doesn't count a free plan as having had a plan: an owner's first company
+    still gets its 30 days when it moves up.
+  - Manage billing (the portal) still works for switching too, once the owner adds the products
+    to the portal's configuration (see the owner actions).
+- **Invoicing-only sign-up (`?plan=invoicing`):**
+  - `/sign-up?plan=invoicing` says "Start invoicing free" and sends the new person to
+    `/onboarding?plan=invoicing` (email and Google alike).
+  - Onboarding asks three steps instead of four (no financial year: 31 December is kept and
+    can be changed in Settings), and `createOrganization(…, { modules: INVOICING_ONLY_MODULES })`
+    switches on Invoicing only. The default chart is still created, so the books are started.
+  - Then `/start/<slug>?plan=invoicing`: free invoicing preselected, invoicing cards first,
+    "Free forever / No card needed / Pro when you want it".
+  - Everyone else's `/start` has a "Just invoicing: free" link to the same.
+- **Plan picker:** two groups, Invoicing and Books and selling, the one the company came for
+  first. Free shows "Free forever" and "no card", and its button says "Start free, no card". Pro
+  cards list the first three `INVOICING_PRO_POINTS`, custom templates first.
+- **Tests:** core `billing.test.ts` (sold keys, prices, lookup keys round trip, `checkoutTerms`,
+  `isFreePlan`, `supersededSubscription`, trial kept from free, free-plan entitlements);
+  marketing `pricing.test.ts` checks every sold package is on the site or waiting for PR 10; e2e
+  "free invoicing: signs up with no card…" (the Stripe stand-in now has the invoicing prices,
+  shows "No card needed" for `if_required` at $0, and cancels subscriptions).
 
 ### Phase 3, slice 3: Amazon review requests
 
@@ -3979,8 +4020,8 @@ Pick from the top. Each item is roughly one PR. Tick items here as they land.
 - [x] PR 3: the Invoicing app (screens, posting, MCP/API tools) and Invoicing on for everyone.
 - [x] PR 4: email, hosted page, reminders, recurring invoices, late fees, statements.
 - [ ] PR 5: Invoicing Pro (designer, HTML templates, custom fields, emails, bulk, portal).
-- [ ] PR 6: billing. The $0 plan without a card, the invoicing packages sold, invoicing-only
-  sign-up.
+- [x] PR 6: billing. The $0 plan without a card, the invoicing packages sold, invoicing-only
+  sign-up. Needs the owner's Stripe prices before it ships (docs/INVOICING.md §9).
 - [ ] PR 7: Stripe Connect Pay now.
 - [ ] PR 8: Amazon order invoices and invoice requests in Invoicing.
 - [ ] PR 9: invoicing reports.

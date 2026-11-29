@@ -1,11 +1,12 @@
 import {
   billingItem,
   firstChargeOn,
+  isFreePlan,
   suggestedSelection,
   TRIAL_DAYS,
   trialDaysLeft,
 } from "@bookalyze/core";
-import { CircleAlert, Gift, Lock, ReceiptText } from "lucide-react";
+import { BookOpenCheck, CircleAlert, Gift, Lock, ReceiptText } from "lucide-react";
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/shell/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -51,6 +52,8 @@ export default async function BillingPage({
   const configured = stripeConfigured();
   const subscription = state.subscription;
   const current = subscription && !["canceled", "incomplete_expired"].includes(subscription.status);
+  // Free invoicing: nothing to renew, and every paid plan is a step up.
+  const onFree = Boolean(current) && isFreePlan(state.items.map((i) => i.itemKey));
   const locale = ctx.profile?.locale ?? "en-CA";
   const day = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" });
   const isoDay = (iso: string | null) => (iso ? day.format(new Date(`${iso}T00:00:00Z`)) : null);
@@ -131,7 +134,7 @@ export default async function BillingPage({
         </p>
       ) : null}
 
-      {readOnly.length && !blocked ? (
+      {readOnly.length && !blocked && !onFree ? (
         <p className="flex items-start gap-2.5 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
           <Lock className="mt-0.5 size-4 shrink-0" />
           Read-only, because they aren't in the plan: {readOnlyLabels(ctx.billing).join(", ")}.
@@ -154,10 +157,16 @@ export default async function BillingPage({
                   .join(" + ") || "Your plan"}
               </h2>
               <p className="text-muted-foreground text-sm">
-                Paid {subscription.interval === "year" ? "yearly" : "monthly"}
-                {subscription.currentPeriodEnd
-                  ? ` · ${subscription.cancelAtPeriodEnd ? "ends" : "renews"} ${day.format(subscription.currentPeriodEnd)}`
-                  : ""}
+                {onFree ? (
+                  "Free forever · no card on file needed"
+                ) : (
+                  <>
+                    Paid {subscription.interval === "year" ? "yearly" : "monthly"}
+                    {subscription.currentPeriodEnd
+                      ? ` · ${subscription.cancelAtPeriodEnd ? "ends" : "renews"} ${day.format(subscription.currentPeriodEnd)}`
+                      : ""}
+                  </>
+                )}
               </p>
             </div>
             <Badge variant={STATUS[subscription.status]?.variant ?? "secondary"}>
@@ -181,7 +190,45 @@ export default async function BillingPage({
             </div>
           ) : null}
         </section>
-      ) : (
+      ) : null}
+
+      {onFree ? (
+        <section className="grid gap-5 rounded-2xl border bg-card p-5 shadow-xs sm:p-6">
+          <div className="flex items-start gap-3">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <BookOpenCheck className="size-4.5" />
+            </span>
+            <div className="grid gap-1">
+              <h2 className="font-semibold">Your books are already started</h2>
+              <p className="text-muted-foreground text-sm">
+                Every invoice and payment is posted to real books as you go.{" "}
+                {readOnly.includes("accounting")
+                  ? `${readOnlyLabels(ctx.billing).join(", ")} ${readOnly.length === 1 ? "is" : "are"} read-only on free invoicing; nothing in ${readOnly.length === 1 ? "it" : "them"} is deleted. `
+                  : ""}
+                Move up to open your accounts, reports and bank feeds, or to Invoicing Pro for your
+                own invoice templates.
+              </p>
+            </div>
+          </div>
+          {owner && configured ? (
+            <PlanPicker
+              slug={slug}
+              suggested={
+                ctx.enabledModules.includes("accounting") ? "books_invoicing_pro" : "invoicing_pro"
+              }
+              canBuy
+              publishableKey={stripePublishableKey()}
+              exclude={["invoicing_free"]}
+            />
+          ) : (
+            <p className="rounded-xl border border-dashed px-4 py-3 text-muted-foreground text-sm">
+              {owner ? "Payments aren't switched on yet." : "Only owners can change the plan."}
+            </p>
+          )}
+        </section>
+      ) : null}
+
+      {current ? null : (
         <section className="grid gap-4 rounded-2xl border bg-card p-5 shadow-xs sm:p-6">
           <div className="grid gap-1">
             <h2 className="font-semibold">Choose a plan</h2>

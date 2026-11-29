@@ -20,11 +20,14 @@ export function SignUpForm({
   googleEnabled,
   inviteOnly,
   initialEmail,
+  plan = null,
 }: {
   redirectTo: string;
   googleEnabled: boolean;
   inviteOnly: boolean;
   initialEmail?: string | undefined;
+  /** "invoicing": the free invoicing sign-up (`?plan=invoicing`), with no card. */
+  plan?: "invoicing" | null;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string>();
@@ -32,7 +35,8 @@ export function SignUpForm({
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState(initialEmail ?? "");
-  const afterSignUp = redirectTo === "/" ? "/onboarding" : redirectTo;
+  const afterSignUp =
+    redirectTo === "/" ? (plan ? `/onboarding?plan=${plan}` : "/onboarding") : redirectTo;
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -59,18 +63,20 @@ export function SignUpForm({
       );
       return;
     }
-    track("Sign up", { with: "email" });
+    track("Sign up", { with: "email", ...(plan ? { plan } : {}) });
     router.push(`/check-email?email=${encodeURIComponent(email)}`);
   }
 
   return (
     <>
       <AuthHeading
-        title="Create your account"
+        title={plan ? "Start invoicing free" : "Create your account"}
         description={
           inviteOnly
             ? "Bookalyze is invite-only for now. Use the email address your invitation was sent to."
-            : "Set up your books in a few minutes. 30 days free; cancel any time."
+            : plan
+              ? "Send invoices and quotes, and get paid online. Free forever, no card needed."
+              : "Set up your books in a few minutes. 30 days free; cancel any time."
         }
       />
       <div className="grid gap-5">
@@ -146,7 +152,7 @@ export function SignUpForm({
         <p className="text-center text-muted-foreground text-sm">
           Already have an account?{" "}
           <Link
-            href={`/sign-in${redirectTo !== "/" ? `?redirect=${encodeURIComponent(redirectTo)}` : ""}`}
+            href={`/sign-in${redirectTo !== "/" || plan ? `?redirect=${encodeURIComponent(redirectTo !== "/" ? redirectTo : afterSignUp)}` : ""}`}
             className="font-medium text-foreground underline-offset-4 hover:underline"
           >
             Sign in
