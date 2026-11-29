@@ -1,0 +1,295 @@
+import {
+  allowedActions,
+  type DocumentStatus,
+  daysOverdue,
+  documentKindInfo,
+  formatDecimal,
+  type InvoiceDocumentKind,
+  isOpen,
+  parseDecimal,
+} from "@bookalyze/core";
+import {
+  getDocument,
+  getDocumentRow,
+  invoicingAccountOptions,
+  relatedDocuments,
+} from "@bookalyze/db";
+import { ArrowLeft, BookOpen } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { z } from "zod";
+import { Amount } from "@/components/accounting/amount";
+import { Button } from "@/components/ui/button";
+import { formatDate, nowIn } from "@/lib/dates";
+import { cn } from "@/lib/utils";
+import { inOrg } from "@/server/accounting";
+import { getInvoicingContext } from "@/server/invoicing";
+import { renderDocument } from "@/server/invoicing-render";
+import { DocumentActions } from "../../_components/document-actions";
+import { eventLabel } from "../../_components/events";
+import { PaymentList } from "../../_components/payment-list";
+import { PreviewFrame } from "../../_components/preview-frame";
+import { DocumentStatusBadge } from "../../_components/status-badge";
+
+export const metadata: Metadata = { title: "Document" };
+
+/** One document: as it prints, where it stands, what was paid and what happened to it. */
+export default async function DocumentPage({
+  params,
+}: {
+  params: Promise<{ slug: string; id: string }>;
+}) {
+  const { slug, id } = await params;
+  if (!z.uuid().safeParse(id).success) notFound();
+  const ctx = await getInvoicingContext(slug);
+  const { locale, timezone, baseCurrency } = ctx.profile;
+  const today = nowIn(timezone).date;
+  const loaded = await inOrg(ctx, async (tx) => {
+    const doc = await getDocument(tx, id);
+    if (!doc) return null;
+    const [related, parent, accounts] = await Promise.all([
+      relatedDocuments(tx, id),
+      doc.relatedDocumentId ? getDocumentRow(tx, doc.relatedDocumentId) : Promise.resolve(null),
+      invoicingAccountOptions(tx),
+    ]);
+    return { doc, related, parent, accounts };
+  });
+  if (!loaded) notFound();
+  const { doc, related, parent, accounts } = loaded;
+  const rendered = await renderDocument(ctx, id, "screen");
+
+  const kind = doc.kind as InvoiceDocumentKind;
+  const status = doc.status as DocumentStatus;
+  const info = documentKindInfo(kind);
+  const actions = allowedActions(kind, status);
+  const balance = formatDecimal(parseDecimal(doc.total) - parseDecimal(doc.amountPaid));
+  const late = isOpen(status) && info.payable ? daysOverdue(doc.dueDate, today) : 0;
+  const payments = doc.payments.filter((p) => !p.voidedAt);
+  const base = `/o/${slug}/invoicing`;
+  const listHref = `${base}/${kind === "quote" ? "quotes" : ["invoice", "deposit_invoice", "commercial_invoice"].includes(kind) ? "invoices" : "documents"}`;
+  const title = doc.numberText ?? `Draft ${info.label.toLowerCase()}`;
+
+  return (
+    <div className="grid gap-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex min-w-0 items-start gap-2">
+          <Button
+            asChild
+            variant="ghost"
+            size="icon"
+            aria-label="Back to the list"
+            className="mt-0.5"
+          >
+            <Link href={listHref}>
+              <ArrowLeft className="rtl:rotate-180" />
+            </Link>
+          </Button>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-semibold text-[26px] leading-tight tracking-tight">{title}</h1>
+              <DocumentStatusBadge doc={doc} today={today} />
+            </div>
+            <p className="mt-1 text-muted-foreground text-sm">
+              {info.label}
+              {doc.contact ? (
+                <>
+                  {" for "}
+                  <Link
+                    href={`${base}/customers/${doc.contact.id}`}
+                    className="text-foreground hover:underline"
+                  >
+                    {doc.contact.name}
+                  </Link>
+                </>
+              ) : (
+                " · no customer yet"
+              )}
+            </p>
+          </div>
+        </div>
+        <DocumentActions
+          slug={slug}
+          id={doc.id}
+          kind={kind}
+          status={status}
+          numberText={doc.numberText}
+          currency={doc.currency}
+          baseCurrency={baseCurrency}
+          balance={trim(balance)}
+          today={today}
+          issueDate={doc.issueDate}
+          actions={actions}
+          moneyAccounts={accounts.money}
+          hasSent={Boolean(doc.sentAt)}
+        />
+      </div>
+
+      {/* Where it stands, as figures. */}
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-y py-5 sm:grid-cols-4">
+        <Figure label="Total">
+          <Amount
+            value={doc.total}
+            currency={doc.currency}
+            locale={locale}
+            className="font-semibold text-xl"
+          />
+        </Figure>
+        {info.payable || info.posting === "paid" ? (
+          <>
+            <Figure label="Paid">
+              <Amount
+                value={doc.amountPaid}
+                currency={doc.currency}
+                locale={locale}
+                className="text-xl"
+                muteZero
+              />
+            </Figure>
+            <Figure label="Balance due">
+              <Amount
+                value={status === "void" ? "0" : balance}
+                currency={doc.currency}
+                locale={locale}
+                className={cn("text-xl", late > 0 && "text-destructive")}
+                muteZero
+              />
+            </Figure>
+          </>
+        ) : null}
+        <Figure label={info.hasExpiry ? "Valid until" : info.hasDueDate ? "Due" : "Date"}>
+          <span className={cn("tabular text-xl", late > 0 && "text-destructive")}>
+            {formatDate(
+              (info.hasExpiry ? doc.expiryDate : info.hasDueDate ? doc.dueDate : doc.issueDate) ??
+                doc.issueDate,
+              locale,
+            )}
+          </span>
+          {late > 0 ? (
+            <span className="block text-destructive text-xs">
+              {late} {late === 1 ? "day" : "days"} late
+            </span>
+          ) : null}
+        </Figure>
+      </dl>
+
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="grid content-start gap-2">
+          {rendered ? (
+            <PreviewFrame html={rendered.html} title={title} pages={1.4} interactive />
+          ) : null}
+          {status === "draft" ? (
+            <p className="text-muted-foreground text-xs">
+              A draft isn&apos;t in your books yet. Issue it to number it and post it.
+            </p>
+          ) : null}
+        </div>
+
+        <aside className="grid content-start gap-8">
+          {payments.length > 0 ? (
+            <section className="grid gap-3">
+              <h2 className="font-semibold text-sm">Payments</h2>
+              <PaymentList
+                slug={slug}
+                documentId={doc.id}
+                currency={doc.currency}
+                locale={locale}
+                canRemove={status !== "void"}
+                payments={payments.map((p) => ({
+                  id: p.id,
+                  amount: String(p.amount),
+                  paidOn: p.paidOn,
+                  paidOnLabel: formatDate(p.paidOn, locale),
+                  method: p.method,
+                  reference: p.reference,
+                  fromCredit: Boolean(p.creditDocumentId),
+                }))}
+              />
+            </section>
+          ) : null}
+
+          {parent || related.length > 0 ? (
+            <section className="grid gap-3">
+              <h2 className="font-semibold text-sm">Related</h2>
+              <ul className="grid gap-1">
+                {parent ? (
+                  <li>
+                    <Link
+                      href={`${base}/documents/${parent.id}`}
+                      className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-sm hover:bg-accent/40"
+                    >
+                      <span>
+                        Made from{" "}
+                        {documentKindInfo(parent.kind as InvoiceDocumentKind).label.toLowerCase()}{" "}
+                        <span className="font-medium">{parent.numberText ?? "draft"}</span>
+                      </span>
+                    </Link>
+                  </li>
+                ) : null}
+                {related.map((r) => (
+                  <li key={r.id}>
+                    <Link
+                      href={`${base}/documents/${r.id}`}
+                      className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-sm hover:bg-accent/40"
+                    >
+                      <span className="min-w-0 truncate">
+                        {documentKindInfo(r.kind as InvoiceDocumentKind).label}{" "}
+                        <span className="font-medium">{r.numberText ?? "draft"}</span>
+                      </span>
+                      <DocumentStatusBadge doc={r} today={today} />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          <section className="grid gap-3">
+            <h2 className="font-semibold text-sm">History</h2>
+            <ol className="relative grid gap-4 border-s ps-4">
+              {[...doc.events].reverse().map((e) => (
+                <li key={e.id} className="relative">
+                  <span className="absolute -start-[21px] top-1.5 size-2 rounded-full bg-border ring-4 ring-background" />
+                  <p className="text-sm">{eventLabel(e, doc, locale)}</p>
+                  <p className="text-muted-foreground text-xs">
+                    {new Intl.DateTimeFormat(locale, {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                      timeZone: timezone,
+                    }).format(e.at)}
+                  </p>
+                </li>
+              ))}
+            </ol>
+          </section>
+
+          {doc.journalEntryId ? (
+            <Link
+              href={`/o/${slug}/accounting/journal/${doc.journalEntryId}`}
+              className="flex items-center gap-2 text-muted-foreground text-sm hover:text-foreground"
+            >
+              <BookOpen className="size-4" />
+              See the entry in your books
+            </Link>
+          ) : null}
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function Figure({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="grid content-start gap-1">
+      <dt className="text-muted-foreground text-sm">{label}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
+}
+
+/** "120.5000" → "120.50": a balance as people type it. */
+function trim(value: string): string {
+  const [whole, frac = ""] = value.split(".");
+  const kept = frac.replace(/0+$/, "");
+  return kept.length ? `${whole}.${kept.padEnd(2, "0")}` : (whole ?? "0");
+}

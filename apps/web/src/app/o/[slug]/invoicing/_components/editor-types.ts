@@ -1,0 +1,155 @@
+import {
+  BUILTIN_TEMPLATE_NAMES,
+  type InvoiceDocumentKind,
+  type LineType,
+  type RenderBrand,
+  type RenderSeller,
+  type RenderSettings,
+  type RenderTemplate,
+} from "@bookalyze/core";
+import type { DocumentInput } from "@/lib/validation/invoicing";
+
+/** One row of the editor: every field as text, the way inputs hold it. */
+export type EditorLine = {
+  /** Stable React key (the stored line's id, or a random one). */
+  key: string;
+  type: LineType;
+  itemId: string;
+  description: string;
+  quantity: string;
+  unit: string;
+  unitPrice: string;
+  discount: { kind: "percent" | "amount"; value: string } | null;
+  taxRateIds: string[];
+  accountId: string;
+  sku: string;
+  hsCode: string;
+  origin: string;
+  weight: string;
+};
+
+export type EditorValues = {
+  kind: InvoiceDocumentKind;
+  contactId: string;
+  currency: string;
+  fxRate: string;
+  issueDate: string;
+  terms: string;
+  dueDate: string;
+  expiryDate: string;
+  taxMode: "exclusive" | "inclusive";
+  title: string;
+  reference: string;
+  poNumber: string;
+  notes: string;
+  footer: string;
+  discount: { kind: "percent" | "amount"; value: string } | null;
+  shipping: string;
+  shippingTaxRateIds: string[];
+  shipTo: { name: string; address: string } | null;
+  exportDetails: {
+    incoterms: string;
+    originCountry: string;
+    exportReason: string;
+    grossWeight: string;
+    packages: string;
+  } | null;
+  /** A built-in template's name, a custom template's id, or "" for the kind's default. */
+  template: string;
+  lines: EditorLine[];
+  /** Sales receipts: the bank or cash account it was paid into, and how. */
+  paidIntoAccountId: string;
+  paidMethod: "bank_transfer" | "card" | "cash" | "cheque" | "other";
+};
+
+export type EditorItem = {
+  id: string;
+  name: string;
+  description: string | null;
+  kind: "product" | "service";
+  sku: string | null;
+  unit: string | null;
+  unitPrice: string;
+  currency: string | null;
+  taxRateIds: string[];
+  incomeAccountId: string | null;
+};
+
+export type EditorData = {
+  baseCurrency: string;
+  locale: string;
+  today: string;
+  documentId: string | null;
+  initial: EditorValues;
+  defaultTerms: string;
+  /** The number it will get when issued ("INV-0042"), or its number. */
+  numberPreview: string;
+  customers: {
+    id: string;
+    name: string;
+    email: string | null;
+    phone: string | null;
+    address: string | null;
+    taxNumber: string | null;
+  }[];
+  vendors: { id: string; name: string }[];
+  items: EditorItem[];
+  taxRates: { id: string; name: string; rate: string }[];
+  presets: { id: string; name: string; kind: string; data: Record<string, unknown> }[];
+  /** Null with Invoicing Pro (no limit). */
+  presetLimit: number | null;
+  presetCount: number;
+  incomeAccounts: { id: string; name: string; code: string | null; currency: string | null }[];
+  /** Where a sales receipt's money went. */
+  moneyAccounts: { id: string; name: string; code: string | null; currency: string | null }[];
+  currencies: { code: string; name: string }[];
+  templates: { value: string; label: string; description: string; custom: boolean }[];
+  defaultTemplate: string;
+  customTemplatesAllowed: boolean;
+  preview: {
+    seller: RenderSeller;
+    brand: RenderBrand;
+    settings: RenderSettings;
+    templates: { id: string; name: string; template: RenderTemplate }[];
+  };
+  missingAddress: boolean;
+};
+
+/** Turns the editor's values into what the server's schema reads. */
+export function toDocumentInput(v: EditorValues): DocumentInput {
+  const builtin = (BUILTIN_TEMPLATE_NAMES as readonly string[]).includes(v.template);
+  return {
+    kind: v.kind,
+    contactId: v.contactId || null,
+    currency: v.currency,
+    issueDate: v.issueDate,
+    terms: (v.terms || null) as DocumentInput["terms"],
+    dueDate: v.dueDate || null,
+    expiryDate: v.expiryDate || null,
+    taxMode: v.taxMode,
+    title: v.title,
+    reference: v.reference,
+    poNumber: v.poNumber,
+    notes: v.notes,
+    footer: v.footer,
+    discount: v.discount?.value ? v.discount : null,
+    shipping: v.shipping || null,
+    shippingTaxRateIds: v.shipping ? v.shippingTaxRateIds : [],
+    shipTo: v.shipTo?.name ? v.shipTo : null,
+    exportDetails: v.exportDetails,
+    builtinTemplate: builtin ? (v.template as DocumentInput["builtinTemplate"]) : null,
+    templateId: v.template && !builtin ? v.template : null,
+    lines: v.lines.map((l) => ({
+      type: l.type,
+      itemId: l.itemId || null,
+      description: l.description,
+      quantity: l.quantity || "0",
+      unit: l.unit,
+      unitPrice: l.unitPrice || "0",
+      discount: l.discount?.value ? l.discount : null,
+      taxRateIds: l.taxRateIds,
+      accountId: l.accountId || null,
+      data: { sku: l.sku, hsCode: l.hsCode, origin: l.origin, weight: l.weight },
+    })),
+  };
+}

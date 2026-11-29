@@ -628,6 +628,10 @@ export type DocumentListFilter = {
   statuses?: DocumentStatus[];
   /** Open and past due on `today`. */
   overdueOn?: string;
+  /** Quotes still open but past their valid-until date on `today`. */
+  expiredOn?: string;
+  /** Leave out quotes past their valid-until date on `today` (the "open" tab). */
+  notExpiredOn?: string;
   contactId?: string;
   search?: string;
   from?: string;
@@ -662,6 +666,14 @@ function listWhere(filter: DocumentListFilter): SQL | undefined {
   if (filter.overdueOn) {
     where.push(inArray(documents.status, ["issued", "sent", "viewed", "partly_paid"]));
     where.push(lt(documents.dueDate, filter.overdueOn));
+  }
+  if (filter.expiredOn) {
+    where.push(inArray(documents.status, ["issued", "sent", "viewed"]));
+    where.push(lt(documents.expiryDate, filter.expiredOn));
+  }
+  if (filter.notExpiredOn) {
+    const fresh = or(isNull(documents.expiryDate), gte(documents.expiryDate, filter.notExpiredOn));
+    if (fresh) where.push(fresh);
   }
   if (filter.contactId) where.push(eq(documents.contactId, filter.contactId));
   if (filter.from) where.push(gte(documents.issueDate, filter.from));
@@ -737,6 +749,11 @@ export async function documentStatusCounts(
     .from(documents)
     .where(listWhere({ kinds, overdueOn: today }));
   out.overdue = Number(overdue?.n ?? 0);
+  const [expired] = await tx
+    .select({ n: count() })
+    .from(documents)
+    .where(listWhere({ kinds, expiredOn: today }));
+  out.expired = Number(expired?.n ?? 0);
   return out;
 }
 

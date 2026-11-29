@@ -1145,3 +1145,30 @@ export async function freezeDraftTemplate(
     .set(template)
     .where(and(eq(documents.id, id), eq(documents.status, "draft")));
 }
+
+/** Customers (and contacts that are both) with what a document prints about them. */
+export async function customerParties(tx: Transaction): Promise<
+  {
+    id: string;
+    name: string;
+    type: string;
+    email: string | null;
+    phone: string | null;
+    address: string | null;
+    taxNumber: string | null;
+  }[]
+> {
+  return tx
+    .select({
+      id: contacts.id,
+      name: contacts.name,
+      type: contacts.type,
+      email: contacts.email,
+      phone: contacts.phone,
+      address: contacts.address,
+      taxNumber: contacts.taxNumber,
+    })
+    .from(contacts)
+    .where(eq(contacts.isArchived, false))
+    .orderBy(asc(sql`lower(${contacts.name})`));
+}
