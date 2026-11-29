@@ -168,7 +168,7 @@ except `/me`, `/companies` and `/actions`.
 | Reconciliation | `GET bank-accounts/{id}/reconciliation`, `POST bank-accounts/{id}/reconciliations` (start), `PATCH reconciliations/{id}` (statement), `POST reconciliations/{id}/cleared`, `…/finish`, `…/cancel`, `…/undo` |
 | Reports | `GET reports/profit-and-loss`, `balance-sheet`, `trial-balance`, `general-ledger`, `sales-tax`, `your-stake`, `transactions` |
 | Purchasing | `GET purchase-orders`, `GET purchase-orders/{id}`, `POST purchase-orders/{id}/payments` |
-| Invoicing | `GET/POST invoicing/documents` (create from names; `issue: true` to issue at once), `GET invoicing/documents/{id}` (with `pdfUrl`, and `payNowUrl` when the company takes card payments through Stripe), `POST invoicing/documents/{id}/issue`, `…/payments`, `…/void`, `…/convert`, `POST …/send` (email with the PDF), `POST invoicing/recurring` (repeat an invoice on a schedule), `GET invoicing/customers/{id}/statement`, `POST …/statement/send`, `GET/POST invoicing/items`, `GET invoicing/presets`, `GET invoicing/templates` |
+| Invoicing | `GET/POST invoicing/documents` (create from names; `issue: true` to issue at once), `GET invoicing/documents/{id}` (with `pdfUrl`, and `payNowUrl` when the company takes card payments through Stripe), `POST invoicing/documents/{id}/issue`, `…/payments`, `…/void`, `…/convert`, `POST …/send` (email with the PDF), `POST invoicing/recurring` (repeat an invoice on a schedule), `GET invoicing/customers/{id}/statement`, `POST …/statement/send`, `GET/POST invoicing/items`, `GET invoicing/presets`, `GET invoicing/templates`, `GET invoicing/reports/ar-aging`, `…/sales-by-customer`, `…/sales-by-item`, `…/tax-summary` |
 | Everything else | `GET /actions`, `POST /companies/{company}/actions/{action}` (see below) |
 
 **Owner money.** A contribution is a deposit categorised to 3000 Owner contributions. A drawing is a
@@ -192,6 +192,12 @@ week/month/quarter/year from `startsOn`, until `endAfter` invoices or `endsOn`; 
 issues, books and (unless `autoSend: false`) emails a new invoice in the company's morning.
 `customer_statement` returns the opening balance, the period's documents and payments with a running
 balance, the closing balance and aging, plus a `pdfUrl`; `send_customer_statement` emails it.
+**Invoicing reports.** `ar_aging` (as of `date`), `sales_by_customer`, `sales_by_item` and
+`invoice_tax_summary` (for `from`–`to`, by issue date) are worked out from the documents, not the
+ledger, so they work on the free plan. Amounts are in the main currency at each document's rate,
+with a breakdown per document currency. Drafts, void documents, quotes, proformas and delivery
+notes never count; credit notes count negative. Documents made from marketplace orders are left
+out unless `includeMarketplace: true` (they're already in the books through the payouts).
 
 ### App actions (everything the browser does)
 

@@ -9,6 +9,7 @@ export * from "./posting";
 export * from "./recurring";
 export * from "./reminders";
 export * from "./statement";
+export * from "./reports";
 export * from "./status";
 export * from "./templates";
 export * from "./terms";

@@ -192,6 +192,7 @@ export const modules: Record<ModuleKey, ModuleManifest> = {
       // Buyers asking for an invoice on a marketplace order (forwarded Amazon emails).
       { label: "Amazon requests", href: "/invoicing/amazon-requests", requiresModule: "commerce" },
       { label: "Items", href: "/invoicing/items" },
+      { label: "Reports", href: "/invoicing/reports" },
       { label: "Templates", href: "/invoicing/templates" },
       { label: "Settings", href: "/invoicing/settings" },
     ],

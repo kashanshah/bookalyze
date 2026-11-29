@@ -1,12 +1,21 @@
 import {
+  arAging,
   type DocumentStatus,
+  fiscalYearFor,
   formatDecimal,
   INVOICE_DOCUMENT_KIND_INFO,
   type InvoiceDocumentKind,
   isOpen,
   parseDecimal,
+  salesByCustomer,
 } from "@bookalyze/core";
-import { customerBalances, getContact, listDocuments } from "@bookalyze/db";
+import {
+  agingDocuments,
+  customerBalances,
+  getContact,
+  listDocuments,
+  salesDocuments,
+} from "@bookalyze/db";
 import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -18,7 +27,9 @@ import { formatDate, nowIn } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { inOrg } from "@/server/accounting";
 import { getInvoicingContext } from "@/server/invoicing";
+import { fiscalConfigOf } from "@/server/org";
 import { DocumentStatusBadge } from "../../_components/status-badge";
+import { AgingBar } from "../../reports/_components/report-parts";
 
 export const metadata: Metadata = { title: "Customer" };
 
@@ -33,17 +44,22 @@ export default async function CustomerPage({
   const ctx = await getInvoicingContext(slug);
   const { locale, timezone, baseCurrency } = ctx.profile;
   const today = nowIn(timezone).date;
+  const fy = fiscalYearFor(today, fiscalConfigOf(ctx.profile));
   const loaded = await inOrg(ctx, async (tx) => {
     const contact = await getContact(tx, id);
     if (!contact) return null;
-    const [docs, balances] = await Promise.all([
+    const [docs, balances, agingRows, salesRows] = await Promise.all([
       listDocuments(tx, { contactId: id, limit: 200 }),
       customerBalances(tx, today, id),
+      agingDocuments(tx, { asOf: today, contactId: id }),
+      salesDocuments(tx, { from: fy.start, to: fy.end, contactId: id }),
     ]);
-    return { contact, docs, balance: balances.get(id) ?? null };
+    return { contact, docs, balance: balances.get(id) ?? null, agingRows, salesRows };
   });
   if (!loaded) notFound();
-  const { contact, docs, balance } = loaded;
+  const { contact, docs, balance, agingRows, salesRows } = loaded;
+  const aging = arAging(agingRows, { asOf: today, baseCurrency });
+  const sales = salesByCustomer(salesRows, baseCurrency).totals;
   const base = `/o/${slug}/invoicing`;
   const open = docs.rows.filter((d) => isOpen(d.status as DocumentStatus));
 
@@ -119,6 +135,69 @@ export default async function CustomerPage({
           Amounts in other currencies are counted in {baseCurrency} at the rate on each invoice.
         </p>
       ) : null}
+
+      {aging.documentCount > 0 ? (
+        <section aria-labelledby="aging-heading" className="grid gap-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="aging-heading" className="font-semibold text-base">
+              How late
+            </h2>
+            <Link
+              href={`${base}/reports/ar-aging`}
+              className="text-primary text-sm hover:underline"
+            >
+              AR aging for everyone
+            </Link>
+          </div>
+          <AgingBar amounts={aging.totals} currency={baseCurrency} locale={locale} compact />
+        </section>
+      ) : null}
+
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+        <div className="grid gap-1">
+          <dt className="text-muted-foreground text-sm">Sales this year</dt>
+          <dd>
+            <Amount
+              value={sales.net}
+              currency={baseCurrency}
+              locale={locale}
+              className="font-medium text-lg"
+              muteZero
+            />
+            <span className="block text-muted-foreground text-xs">{fy.label}, before tax</span>
+          </dd>
+        </div>
+        <div className="grid gap-1">
+          <dt className="text-muted-foreground text-sm">Billed this year</dt>
+          <dd>
+            <Amount
+              value={sales.total}
+              currency={baseCurrency}
+              locale={locale}
+              className="font-medium text-lg"
+              muteZero
+            />
+            <span className="block text-muted-foreground text-xs">With tax, less credit notes</span>
+          </dd>
+        </div>
+        <div className="grid gap-1">
+          <dt className="text-muted-foreground text-sm">Documents this year</dt>
+          <dd className="tabular font-medium text-lg">
+            {sales.documents}
+            {sales.creditNotes ? (
+              <span className="block font-normal text-muted-foreground text-xs">
+                and {sales.creditNotes} {sales.creditNotes === 1 ? "credit note" : "credit notes"}
+              </span>
+            ) : null}
+          </dd>
+        </div>
+        <div className="grid gap-1">
+          <dt className="text-muted-foreground text-sm">Last document</dt>
+          <dd className="tabular font-medium text-lg">
+            {balance?.lastIssued ? formatDate(balance.lastIssued, locale) : "—"}
+          </dd>
+        </div>
+      </dl>
 
       <section className="grid gap-3">
         <h2 className="font-semibold text-base">Documents</h2>

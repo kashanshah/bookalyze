@@ -28,6 +28,9 @@ operations. Before that, the same day, the Invoicing app (PR 3): screens, the ed
 _Last updated: 2026-11-29, Amazon in Invoicing (PR 8 of docs/INVOICING.md): order invoices are
 documents that never post, printed with templates, invoice requests under Invoicing. Before that,
 the Invoicing app (PR 3 of docs/INVOICING.md): screens, the editor
+_Last updated: 2026-11-29, Invoicing reports (PR 9 of docs/INVOICING.md): AR aging, sales by
+customer and by item and a tax summary, from documents, with CSV, print, an aging strip on the
+customer page and four API and MCP tools. Before that, the same day, the Invoicing app (PR 3 of docs/INVOICING.md): screens, the editor
 with live preview, posting to the books, payments, void and convert, items, templates and
 settings, eleven API and MCP operations, and Invoicing switched on for every company. Before that,
 the same day, Invoicing rendering (PR 2): the template design
@@ -1296,6 +1299,38 @@ says card payments are coming); payments are recorded only with `STRIPE_CONNECT_
 - **Not decided (owner):** order invoices never carry the "Made with Bookalyze" badge; they show
   in Invoicing's invoice lists (not in payments or AR); an order deleted with its channel leaves
   its invoice.
+### Invoicing, PR 9: reports (2026-11-29)
+
+- **Invoicing → Reports** (`/o/[slug]/invoicing/reports`, in the Invoicing nav): AR aging, Sales
+  by customer, Sales by item and Tax summary. Each has the financial-year period presets (as of a
+  day for aging), totals, a CSV download (`GET /api/o/[slug]/invoicing/reports/[report]`) and a
+  print layout. Charts follow the repo's hand-drawn convention (no chart library): one stacked bar
+  of the aging buckets and a thin share bar beside each customer and item.
+- **From documents, not the ledger** (core `invoicing/reports.ts`, db `invoicing-reports.ts`), so
+  free companies without Accounting have them. Drafts and void documents never count; quotes,
+  proformas and delivery notes never count; credit notes count negative. Amounts are exact
+  (BigInt), in the main currency at each document's `fx_rate`, with a per-currency breakdown.
+  When a document is split (lines, tax rates), the rounding cent goes on the largest part, so the
+  reports agree to the cent (sales by item's total = sales by customer's net; tax summary's total
+  = its tax).
+- **AR aging:** buckets current, 1–30, 31–60, 61–90, over 90 days past the due date (the issue date
+  when there's none). As of a past day it counts only payments and credits dated by then. Unused
+  credit (a credit note not yet taken off an invoice) sits in Current, negative. Customers open
+  to their documents, each linking to the document page.
+- **Tax summary** works each document's tax per rate out again with `computeTotals` from its
+  stored lines (tax rates never change once created, so it's exactly what was issued).
+- **Marketplace documents** (`source = marketplace_order`, PR 8) are left out by default; a switch
+  ("Include marketplace order invoices") appears once a company has any, and the API takes
+  `includeMarketplace`.
+- **Customer page:** an aging strip ("How late"), and this financial year's sales, billed total,
+  documents and last document date.
+- **API and MCP** (`server/api/ops/invoicing-reports.ts`): `ar_aging`, `sales_by_customer`,
+  `sales_by_item`, `invoice_tax_summary` (`GET invoicing/reports/…`). No new server actions.
+- **Tests:** core `invoicing-reports.test.ts` (bucket maths, shaping, conversion rounding, CSV);
+  db `invoicing-reports.test.ts` (as-of payments and credits, filters, marketplace toggle, tenant
+  isolation; not run locally).
+- **Dev:** `/dev/invoicing-reports?report=ar-aging|sales-by-customer|sales-by-item|tax-summary|customer`
+  (`&empty=1`) shows the screens with made-up data. Checked at 375/390px and 1280px, light and dark.
 
 ### Phase 3, slice 3: Amazon review requests
 
@@ -4074,6 +4109,8 @@ Pick from the top. Each item is roughly one PR. Tick items here as they land.
 - [ ] PR 7: Stripe Connect Pay now.
 - [x] PR 8: Amazon order invoices and invoice requests in Invoicing.
 - [ ] PR 9: invoicing reports.
+- [ ] PR 8: Amazon order invoices and invoice requests in Invoicing.
+- [x] PR 9: invoicing reports (AR aging, sales by customer and item, tax summary, CSV, API).
 - [ ] PR 10: marketing. Landing page, feature pages, guides, blog, free generator.
 
 ### Phase 1: remaining slices
