@@ -46,8 +46,8 @@ export const INVOICE_GUIDES: readonly Guide[] = [
                 body: "With the **Tax Invoicing** role, Bookalyze asks Amazon for the buyer's name, company and tax number. Their email is never kept. Type the street address if the invoice needs one.",
               },
               {
-                title: "Save",
-                body: "The first invoice is INV-0001; each one after takes the next number.",
+                title: "Choose the template and save",
+                body: "**Template** sets how the PDF looks: **Amazon order** (the order number, marketplace and date) by default, any other built-in, or your own with Invoicing Pro. The invoice takes the next number of your one invoice series (INV-0001, then INV-0002…).",
               },
               {
                 title: "Send to Amazon",
@@ -69,7 +69,7 @@ export const INVOICE_GUIDES: readonly Guide[] = [
         heading: "Correct it",
         blocks: [
           {
-            p: "**Correct details** replaces the PDF and keeps the number. Each order has one invoice. **Download** gives you the file, for Seller Central or email.",
+            p: "**Correct details** replaces the PDF and keeps the number. Each order has one invoice. **Download** gives you the file, for Seller Central or email. The invoice is also listed in Invoicing → Invoices, marked paid on Amazon; it opens only for the PDF and the order.",
           },
         ],
       },
@@ -101,10 +101,11 @@ export const INVOICE_GUIDES: readonly Guide[] = [
         heading: "Not yet",
         blocks: [
           {
-            list: [
-              "Sending through Walmart, Noon or eBay (download the PDF and send it there).",
-              "Invoices that post to the books, for sales outside marketplaces.",
-            ],
+            list: ["Sending through Walmart, Noon or eBay (download the PDF and send it there)."],
+          },
+          {
+            note: "For sales outside marketplaces, use Invoicing: those invoices post to your books. See Create and send your first invoice.",
+            tone: "tip",
           },
         ],
       },
@@ -223,7 +224,7 @@ export const INVOICE_GUIDES: readonly Guide[] = [
             },
           },
           {
-            note: "The running number is one sequence for the company, so a number is never used twice. A corrected invoice keeps its number.",
+            note: "The running number is one sequence for the company, shared by order invoices and Invoicing's invoices, so a number is never used twice. A corrected invoice keeps its number. Invoicing → Settings → Numbering sets the same prefix and suffix.",
             tone: "tip",
           },
         ],

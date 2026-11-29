@@ -119,7 +119,7 @@ export const GET_PAID_FASTER: Post = {
           p: "Bookalyze Invoicing does most of this on the free plan: quotes the customer accepts online and that become invoices, PO numbers and payment terms on every document, recurring invoices, a hosted page with **Pay now** through your own Stripe account (a 1% platform fee on free, none on Pro, plus Stripe's own fees), reminders on the schedule above, deposit invoices and customer statements. The hosted page shows when the customer viewed the invoice, so you know whether it was seen before you chase.",
         },
         {
-          p: "Invoicing Pro adds your own reminder schedule and emails, late fees and early-payment discounts, payment schedules on one invoice and a customer portal with every document on one link.",
+          p: "Invoicing Pro adds your own reminder schedule and emails, late fees, payment schedules on one invoice and a customer portal with every document on one link. Early-payment discounts aren't built in; put them in your payment terms or notes.",
         },
         {
           p: "Just need one invoice now? Bookalyze's free invoice generator (bookalyze.com/tools/invoice-generator) makes a PDF without an account.",

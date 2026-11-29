@@ -210,7 +210,7 @@ export const DOCUMENT_KINDS: readonly {
     {
       kind: "deposit_invoice",
       name: "Deposit invoice",
-      body: "A deposit or retainer up front, set against the final invoice later.",
+      body: "A deposit or retainer asked for up front, before the work starts.",
       books: "Posts to accounts receivable",
     },
   ] satisfies { kind: InvoiceDocumentKind; name: string; body: string; books: string }[]
@@ -232,11 +232,11 @@ export const FREE_POINTS = [
 
 /** What Invoicing Pro adds, short; the long form is core's `INVOICING_PRO_POINTS`. */
 export const PRO_POINTS = [
-  "Your own templates: design one block by block, or upload your own HTML",
+  "Your own templates: design one block by block, or write your own HTML",
   "Custom fields, and labels you can rename or translate",
   "No “Made with Bookalyze” badge on PDFs, emails or the payment page",
   "0% platform fee on Pay now",
-  "Your own emails, reminder schedule, late fees and early-payment discounts",
+  "Your own emails, reminder schedule and late fees",
   "Unlimited presets, and bulk invoicing from a spreadsheet",
   "A customer portal with everything you've sent, on one link",
   "Deposits and payment schedules on one invoice",

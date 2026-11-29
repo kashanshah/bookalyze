@@ -17,31 +17,14 @@ Cursor, Copilot…).
     security@amazon.com within 24 hours): [`docs/SECURITY.md`](SECURITY.md).
   - The public site, pricing, billing and support tickets (in progress): [`docs/GROWTH-PLAN.md`](GROWTH-PLAN.md).
 
-_Last updated: 2026-11-29, Invoicing Pay now (PR 7 of docs/INVOICING.md): companies connect their
-own Stripe account (Connect OAuth), customers pay open invoices by card from the hosted page, and
-payments, Stripe fees, refunds, disputes and payouts reach the books by themselves through the
-Connect webhook (all off until the Connect env vars are set). Before that, the same day, Invoicing
-sending (PR 4): emailing documents
-_Last updated: 2026-11-29, Invoicing Pro (PR 5 of docs/INVOICING.md): the template designer,
-HTML templates, custom fields, renamed and translated labels, per-customer template and labels,
-bulk CSV invoicing, the customer portal, deposits and payment schedules, upgrade prompts, and two
-more MCP operations. Before that, the same day, Invoicing sending (PR 4): emailing documents
-with the PDF, the customer's hosted page (view, PDF, accept or decline a quote), payment
-reminders, recurring invoices, late fees as debit notes, customer statements, and three more MCP
-operations. Before that, the same day, the Invoicing app (PR 3): screens, the editor
-_Last updated: 2026-11-29, Amazon in Invoicing (PR 8 of docs/INVOICING.md): order invoices are
-documents that never post, printed with templates, invoice requests under Invoicing. Before that,
-the Invoicing app (PR 3 of docs/INVOICING.md): screens, the editor
-_Last updated: 2026-11-29, Invoicing reports (PR 9 of docs/INVOICING.md): AR aging, sales by
-customer and by item and a tax summary, from documents, with CSV, print, an aging strip on the
-customer page and four API and MCP tools. Before that, the same day, the Invoicing app (PR 3 of docs/INVOICING.md): screens, the editor
-with live preview, posting to the books, payments, void and convert, items, templates and
-settings, eleven API and MCP operations, and Invoicing switched on for every company. Before that,
-the same day, Invoicing rendering (PR 2): the template design
-schema, six built-in templates, the HTML renderer with its mustache-style engine and sanitizer,
-Chromium PDFs and the draft preview. Before that, the same day, Invoicing foundations (PR 1): the
-invoicing model in core, the documents schema, the `invoicing` and `invoicing_pro` modules and
-their packages (not sold yet), and one invoice number series shared with order invoices. Before that, 2026-11-22, Amazon Ads for many stores: each Amazon channel takes its ads from one
+_Last updated: 2026-11-29, Invoicing (PRs 1–10 of docs/INVOICING.md, built on the
+`claude/invoicing-all` branch, not yet merged or deployed): a free invoicing product with every
+document kind, the editor with live preview, Chromium PDFs, posting to the books, email, the
+hosted page, reminders, recurring invoices, late fees and statements; Invoicing Pro (designer,
+HTML templates, custom fields and labels, bulk CSV, the customer portal, payment schedules); the
+$0 plan without a card and the invoicing packages; Stripe Connect Pay now; Amazon order invoices
+as documents; invoicing reports; and the public site's Invoicing pages, guides, blog and free
+generator. Before that, 2026-11-22, Amazon Ads for many stores: each Amazon channel takes its ads from one
 chosen store, and a company can connect several Amazon logins per Ads region. Before that,
 2026-11-20, transaction notes (a Notes box kept beside each transaction). Before that, 2026-11-19, the public API (`/api/v1`) and MCP server (`/api/mcp`) with per-person
 API keys and "Sign in with Bookalyze" (OAuth), and Settings → AI assistants to connect ChatGPT,
@@ -949,6 +932,12 @@ steps and its column names; adding software is a data change in `IMPORT_SOURCES`
 
 ### Invoicing, PR 1: foundations (2026-11-29)
 
+- **State:** PRs 1–10 are built and merged together on `claude/invoicing-all`; not yet merged to
+  `main` or deployed. Owner actions before launch: §7 item 7.
+- **Migrations** 0104 to 0109 run in this order: `0104_invoicing`, `0105_invoicing_app`,
+  `0106_invoicing_sending`, `0107_amazon_invoicing`, `0108_invoicing_pro`,
+  `0109_invoicing_connect`. The integration branch reordered the journal so they do; the 0109
+  snapshot is the full schema.
 - **Plan:** `docs/INVOICING.md`, approved 2026-11-29.
   - Free invoicing comes on a $0 plan with no card. Invoicing Pro is $9, or $15 with Books, and is
     included in Seller Plus.
@@ -969,8 +958,8 @@ steps and its column names; adding software is a data change in `IMPORT_SOURCES`
   - Exported names avoid the entity vault's `DOCUMENT_KINDS`: `INVOICE_DOCUMENT_KINDS`,
     `InvoiceDocumentKind`.
 - **Modules:**
-  - `invoicing` has no requirements, basePath `/invoicing`, and the full nav. Its status stays
-    **coming soon** until PR 3, and it isn't switched on for anyone yet.
+  - `invoicing` has no requirements, basePath `/invoicing`, and the full nav. PR 3 makes it
+    available and switches it on for every company.
   - `invoicing_pro` requires `invoicing` and has no nav, so the sidebar skips modules without nav.
     It has no switch on Features: `getOrgContext` adds it whenever the plan includes it and
     Invoicing is on.
@@ -979,7 +968,7 @@ steps and its column names; adding software is a data change in `IMPORT_SOURCES`
   - New packages: `invoicing_free` ($0, `isFreePackage`), `invoicing_pro` ($9/$90) and
     `books_invoicing_pro` ($15/$150). Seller Plus gets `invoicing_pro`.
   - `parseLookupKey` reads the new keys, and `suggestedSelection` suggests them.
-  - `SOLD_PACKAGE_KEYS` kept the three out of the plan picker and Checkout until PR 6.
+  - PR 6 adds the three to `SOLD_PACKAGE_KEYS`, so the plan picker and Checkout offer them.
   - The `subscription_items` check allows the new keys.
 - **Schema** (migration `0104_invoicing`, `packages/db/src/schema/invoicing.ts`), all under RLS:
   - Tables: `invoicing_settings`, `document_series`, `invoice_templates`, `invoice_items`,
@@ -1081,8 +1070,7 @@ steps and its column names; adding software is a data change in `IMPORT_SOURCES`
   `createDocumentForAgent` (names instead of IDs). Pro refusals carry `upgradeUrl`.
 - **Screens** under `/o/[slug]/invoicing`: Overview (owed, overdue, paid this month, quotes
   waiting, what to chase, recent activity, a three-step start when empty); Invoices, Quotes and
-  Other documents (status tabs with counts, search, kind chips); Recurring (a placeholder pointing
-  at Duplicate and presets until PR 4); Customers (who owes, a page per customer with balance and
+  Other documents (status tabs with counts, search, kind chips); Recurring (PR 4); Customers (who owes, a page per customer with balance and
   documents); Items (archive, linked Inventory product when Inventory is on); Templates (the six
   built-ins drawn with the company's own name, logo and colour, a default per kind, the Pro
   designer teaser); Settings (contact details printed on documents, defaults, numbering per kind
@@ -1108,7 +1096,62 @@ steps and its column names; adding software is a data change in `IMPORT_SOURCES`
   (`invoicing-books.test.ts`), and an e2e flow (create → issue → paid in full).
 - **Dev:** `/dev/invoice-editor` shows the editor with made-up data and no database
   (`?kind=quote`, `?empty=1`). Checked there at 375px and 1100/1440px, light and dark.
-- **Not yet:** email and the hosted page (PR 4), the Pro designer (PR 5), Pay now (PR 7).
+
+### Invoicing, PR 4: sending and getting paid on time (2026-11-29)
+
+- **Email** (`server/email.ts`): `sendEmail` takes `to` as one address or a list, `cc`, `bcc`,
+  `replyTo`, `fromName` ("Maple & Co. via Bookalyze <the EMAIL_FROM address>") and `attachments`
+  (Resend; the dev mail log lists each recipient and attachment). Existing callers are unchanged.
+- **Customer emails** (`emails/invoicing/`): invoice, quote, credit note, receipt, reminder,
+  statement, and "quote answered" for the company. Each carries the company's logo (inline,
+  `cid:company-logo`) and accent colour, the message, a summary, a button to the hosted page,
+  and a "Made with Bookalyze" badge unless Invoicing Pro (`invoicing.no_badge`). Replies go to
+  the billing email in Invoicing settings. All are on `/dev/emails`.
+- **Send dialog** on the document page: to (prefilled with the customer's email, several
+  allowed), cc, subject and message (the company's words or the defaults, with {placeholders}
+  filled), attach the PDF, send me a copy (hidden copy; default from Settings). Sending marks an
+  issued document sent and adds an `emailed` event. "Send" is the main button until it has been
+  sent once; "Copy the customer's link" is in the menu.
+- **Hosted page** `/d/[token]` (`server/invoicing-hosted.ts`): found with `document_by_token()`,
+  then read inside that company only (allow-listed in `tenant-access.test.ts`). Accent band,
+  company, amount due, dates, a notice for overdue, partly paid, paid, void, accepted, declined
+  and expired, how to pay, the Pay now button (PR 7), contact details, the printed
+  document and a PDF (`/d/[token]/pdf`). Quotes are accepted or declined with a name and an
+  optional comment; the company gets an email. Mobile first, dark mode, no app chrome, `noindex`,
+  `no-referrer`, rate-limited per IP. **Viewed** is a beacon posted after the page loads (link
+  scanners and prefetches don't run it); known bots are ignored and repeat visits are recorded at
+  most every 12 hours. `/dev/hosted-document?state=…` previews every state without a database.
+- **Reminders** (core `invoicing/reminders.ts`): days from the due date, -3, 1, 7 and 14 by
+  default; Invoicing Pro chooses its own (−7 to 90, up to 8). At most one a day per document,
+  claimed with `last_reminded_at` before sending; a missed day is caught up within 2 days. Paid,
+  void and draft documents and customers without an email are skipped. Records a `reminded`
+  event.
+- **Recurring invoices** (core `invoicing/recurring.ts`, Invoicing → Recurring): a schedule from
+  an invoice or preset, every N weeks, months, quarters or years from a start date (month ends
+  clamp: Jan 31 → Feb 28 → Mar 31), ending never, after N invoices or on a date, issued and
+  emailed, or issued and left for the company to send. The list shows the next three dates, invoices made and the last one; pause, resume
+  (skips what was missed while paused), edit, and delete (a schedule that has made invoices is
+  ended instead, so they keep their link). "Repeat on a schedule" on an invoice opens it
+  prefilled. The job claims each run (`claimRecurringRun` compares `next_on`), makes, issues,
+  books and emails the invoice; one that can't be issued stays a draft with a `recurring_held`
+  event.
+- **Late fees** (Invoicing Pro, `invoicing.late_fees`): see docs/INVOICING.md §8 item 4.
+- **Statements** (core `invoicing/statement.ts`): Customers → a customer → Statement. Opening
+  balance, the period's documents and payments with a running balance, closing balance, and
+  aging (not yet due, 1–30, 31–60, 61–90, over 90). One currency at a time. HTML, PDF
+  (`/api/o/[slug]/invoicing/customers/[id]/statement`) and email.
+- **Settings → Sending and reminders:** reminders on or off and their days (Pro), late fees (Pro),
+  saved emails per kind (Pro; free invoicing can still edit each send), send me a copy.
+- **Job:** `/api/cron/invoicing`, hourly at :00 (`vercel.json`), `runInvoicingJob` over
+  `invoicing_due_orgs()` with a system context (`loadSystemOrgContext`, no user): recurring
+  first, then late fees, then reminders.
+- **API and MCP:** `send_document`, `create_recurring_invoice`, `customer_statement` and
+  `send_customer_statement`.
+- **Tests:** core (`invoicing-sending.test.ts`: reminders, recurring dates, late fees,
+  statements, email words), db (`invoicing-sending.test.ts`: token path, emailed, viewed dedupe,
+  quote answers, reminder and recurring claims, statements; not run locally), and the e2e
+  invoicing flow now sends the invoice, opens the link from the mail log and sees "Opened by the
+  customer".
 
 ### Invoicing, PR 5: Invoicing Pro (2026-11-29)
 
@@ -1148,7 +1191,7 @@ steps and its column names; adding software is a data change in `IMPORT_SOURCES`
 - **Presets:** unlimited with Pro (free keeps 3, with an upgrade prompt).
 - **Upgrade prompts** (`_components/pro-upgrade.tsx`): a preview and "$9/month" wherever a free
   company meets a Pro feature, all linking to `/settings/billing?upgrade=invoicing_pro`, which
-  says what Pro adds and suggests the Pro package (the invoicing packages are sold from PR 6).
+  says what Pro adds and suggests the Pro package (sold since PR 6).
 - **Downgrade:** what was made stays. Custom fields and schedules already on a draft are kept;
   new ones are refused with the upgrade link. Issued documents keep their look.
 - **Badge:** hidden with `invoicing.no_badge` on the PDF, hosted page, emails and portal.
@@ -1159,112 +1202,6 @@ steps and its column names; adding software is a data change in `IMPORT_SOURCES`
   `invoicing-bulk.test.ts`, `invoice-designer.test.ts`; db `invoicing-pro.test.ts` (per-customer
   settings, portal token path and isolation, schedule wake-up; not run locally).
 
-### Invoicing, PR 4: sending and getting paid on time (2026-11-29)
-
-- **Email** (`server/email.ts`): `sendEmail` takes `to` as one address or a list, `cc`, `bcc`,
-  `replyTo`, `fromName` ("Maple & Co. via Bookalyze <the EMAIL_FROM address>") and `attachments`
-  (Resend; the dev mail log lists each recipient and attachment). Existing callers are unchanged.
-- **Customer emails** (`emails/invoicing/`): invoice, quote, credit note, receipt, reminder,
-  statement, and "quote answered" for the company. Each carries the company's logo (inline,
-  `cid:company-logo`) and accent colour, the message, a summary, a button to the hosted page,
-  and a "Made with Bookalyze" badge unless Invoicing Pro (`invoicing.no_badge`). Replies go to
-  the billing email in Invoicing settings. All are on `/dev/emails`.
-- **Send dialog** on the document page: to (prefilled with the customer's email, several
-  allowed), cc, subject and message (the company's words or the defaults, with {placeholders}
-  filled), attach the PDF, send me a copy (hidden copy; default from Settings). Sending marks an
-  issued document sent and adds an `emailed` event. "Send" is the main button until it has been
-  sent once; "Copy the customer's link" is in the menu.
-- **Hosted page** `/d/[token]` (`server/invoicing-hosted.ts`): found with `document_by_token()`,
-  then read inside that company only (allow-listed in `tenant-access.test.ts`). Accent band,
-  company, amount due, dates, a notice for overdue, partly paid, paid, void, accepted, declined
-  and expired, how to pay, a Pay now slot (empty until PR 7), contact details, the printed
-  document and a PDF (`/d/[token]/pdf`). Quotes are accepted or declined with a name and an
-  optional comment; the company gets an email. Mobile first, dark mode, no app chrome, `noindex`,
-  `no-referrer`, rate-limited per IP. **Viewed** is a beacon posted after the page loads (link
-  scanners and prefetches don't run it); known bots are ignored and repeat visits are recorded at
-  most every 12 hours. `/dev/hosted-document?state=…` previews every state without a database.
-- **Reminders** (core `invoicing/reminders.ts`): days from the due date, -3, 1, 7 and 14 by
-  default; Invoicing Pro chooses its own (−7 to 90, up to 8). At most one a day per document,
-  claimed with `last_reminded_at` before sending; a missed day is caught up within 2 days. Paid,
-  void and draft documents and customers without an email are skipped. Records a `reminded`
-  event.
-- **Recurring invoices** (core `invoicing/recurring.ts`, Invoicing → Recurring): a schedule from
-  an invoice or preset, every N weeks, months, quarters or years from a start date (month ends
-  clamp: Jan 31 → Feb 28 → Mar 31), ending never, after N invoices or on a date, emailed or kept
-  as drafts. The list shows the next three dates, invoices made and the last one; pause, resume
-  (skips what was missed while paused), edit, and delete (a schedule that has made invoices is
-  ended instead, so they keep their link). "Repeat on a schedule" on an invoice opens it
-  prefilled. The job claims each run (`claimRecurringRun` compares `next_on`), makes, issues,
-  books and emails the invoice; one that can't be issued stays a draft with a `recurring_held`
-  event.
-- **Late fees** (Invoicing Pro, `invoicing.late_fees`): see docs/INVOICING.md §8 item 4.
-- **Statements** (core `invoicing/statement.ts`): Customers → a customer → Statement. Opening
-  balance, the period's documents and payments with a running balance, closing balance, and
-  aging (not yet due, 1–30, 31–60, 61–90, over 90). One currency at a time. HTML, PDF
-  (`/api/o/[slug]/invoicing/customers/[id]/statement`) and email.
-- **Settings → Sending and reminders:** reminders on or off and their days (Pro), late fees (Pro),
-  saved emails per kind (Pro; free invoicing can still edit each send), send me a copy.
-- **Job:** `/api/cron/invoicing`, hourly at :00 (`vercel.json`), `runInvoicingJob` over
-  `invoicing_due_orgs()` with a system context (`loadSystemOrgContext`, no user): recurring
-  first, then late fees, then reminders.
-- **API and MCP:** `send_document`, `create_recurring_invoice`, `customer_statement` and
-  `send_customer_statement`.
-- **Tests:** core (`invoicing-sending.test.ts`: reminders, recurring dates, late fees,
-  statements, email words), db (`invoicing-sending.test.ts`: token path, emailed, viewed dedupe,
-  quote answers, reminder and recurring claims, statements; not run locally), and the e2e
-  invoicing flow now sends the invoice, opens the link from the mail log and sees "Opened by the
-  customer".
-
-### Invoicing, PR 7: Stripe Connect Pay now (2026-11-29)
-
-Everything is off until `STRIPE_SECRET_KEY` and `STRIPE_CONNECT_CLIENT_ID` are set (Settings
-says card payments are coming); payments are recorded only with `STRIPE_CONNECT_WEBHOOK_SECRET`.
-
-- **Core** (`invoicing/pay-now.ts`): Stripe's decimals per currency (zero-decimal JPY…,
-  three-decimal KWD… in multiples of 10), `toStripeAmount` refuses what can't be charged exactly,
-  the platform fee (1% free, 0% with `invoicing.no_platform_fee`, rounded half away from zero to
-  what the currency can charge, never more than the charge), the signed OAuth state, the account
-  snapshot and status, and `connectEventAction` (a Connect event → what to do).
-- **Connecting** (Invoicing → Settings → Card payments, `#payments`): an admin clicks Connect
-  Stripe → `/api/stripe/connect/start` (a nonce cookie, plus a state HMAC'd with
-  `BETTER_AUTH_SECRET` naming the company, the person and a 30-minute expiry) → Stripe's OAuth for
-  Standard accounts → `/api/stripe/connect/callback` (state, cookie, company and admin all checked
-  before the code is exchanged). One Stripe account belongs to one company. Refresh reads the
-  account again; Disconnect deauthorizes and forgets it (taken payments stay).
-- **Pay now**: open, payable documents with something owed get a Pay button on the hosted page
-  when the account takes payments. `/d/{token}/pay` (rate limited, bots and prefetch skipped)
-  makes a Checkout Session on the connected account (direct charge) for what's owed, with
-  `application_fee_amount`, metadata `organization_id`, `document_id` and `document_token`, an
-  idempotency key per 5 minutes, and back to `?paid=1` or `?cancelled=1`. `payNowAmount()` is the
-  hook for payment-schedule milestones (PR 5). `get_invoice_document` returns `payNowUrl`.
-- **Webhook** `/api/stripe/connect/webhook` ("Events on Connected accounts"): signature checked
-  with `STRIPE_CONNECT_WEBHOOK_SECRET`; the company comes from the event's account
-  (`invoicing_org_for_stripe_account()`), and the metadata's company must match. Each event is
-  claimed once in `stripe_connect_events`, in the same transaction as its work.
-  - **Paid** (Checkout completed or async succeeded, or a PaymentIntent with our metadata): a
-    payment into the `stripe_clearing` system account (1060, created on first use), once per
-    PaymentIntent, a receipt to the customer and a note to the company. A payment that no longer
-    fits (paid meanwhile, void) is kept as an `unapplied` event and emailed to the company.
-  - **Fee**: Stripe's fee from the balance transaction → Dr `stripe_fees` (adopts the chart's
-    payment processing fee account), Cr Stripe clearing, once (`fee_entry_id`). A fee in a third
-    currency without a rate is saved but not posted (logged).
-  - **Refunds**: a negative `document_payments` row (`refund_of_payment_id`), Dr receivable,
-    Cr clearing at the payment's rate, for what's new on Stripe's running total. Stripe payments
-    and refunds can't be removed by hand.
-  - **Disputes**: an event on the document and an email to the company (its billing email in
-    Invoicing settings, otherwise its owners and admins).
-  - **account.updated / deauthorized**: the snapshot and status, or forgetting the account.
-  - **Payouts**: saved in `stripe_payouts`; matched to the bank deposit of the same amount when
-    exactly one fits (`depositCandidates` + `moveDepositToClearing`), then by the hourly
-    invoicing job for 14 days, or by Match deposits in Settings; Undo restores the deposit.
-- **Migration** `0109_invoicing_connect`: Stripe columns on settings and payments (refunds may be
-  negative), `stripe_connect_events`, `stripe_payouts`, `invoicing_org_for_stripe_account()`, and
-  `invoicing_due_orgs()` also returning companies with unmatched payouts.
-- **Previews**: `/dev/hosted-document` (Pay button, `?return=paid|cancelled|unavailable|busy`,
-  `?pay=0`) and `/dev/payments-settings` (off, new, active, restricted, as a member).
-- **Tests**: core `pay-now.test.ts` (amounts, fees with JPY/KWD/0%, state, events, refunds); db
-  `stripe-connect.test.ts` (account lookup, clearing on demand, events once, payment once per
-  PaymentIntent, fee once, incremental refunds, payouts).
 ### Invoicing, PR 6: billing (2026-11-29)
 
 - **Sold:** `SOLD_PACKAGE_KEYS` is every package now, so Checkout and the plan picker offer
@@ -1303,9 +1240,62 @@ says card payments are coming); payments are recorded only with `STRIPE_CONNECT_
   cards list the first three `INVOICING_PRO_POINTS`, custom templates first.
 - **Tests:** core `billing.test.ts` (sold keys, prices, lookup keys round trip, `checkoutTerms`,
   `isFreePlan`, `supersededSubscription`, trial kept from free, free-plan entitlements);
-  marketing `pricing.test.ts` checks every sold package is on the site or waiting for PR 10; e2e
+  marketing `pricing.test.ts` checks every sold package is on the site; e2e
   "free invoicing: signs up with no card…" (the Stripe stand-in now has the invoicing prices,
   shows "No card needed" for `if_required` at $0, and cancels subscriptions).
+
+### Invoicing, PR 7: Stripe Connect Pay now (2026-11-29)
+
+Everything is off until `STRIPE_SECRET_KEY` and `STRIPE_CONNECT_CLIENT_ID` are set (Settings
+says card payments are coming); payments are recorded only with `STRIPE_CONNECT_WEBHOOK_SECRET`.
+
+- **Core** (`invoicing/pay-now.ts`): Stripe's decimals per currency (zero-decimal JPY…,
+  three-decimal KWD… in multiples of 10), `toStripeAmount` refuses what can't be charged exactly,
+  the platform fee (1% free, 0% with `invoicing.no_platform_fee`, rounded half away from zero to
+  what the currency can charge, never more than the charge), the signed OAuth state, the account
+  snapshot and status, and `connectEventAction` (a Connect event → what to do).
+- **Connecting** (Invoicing → Settings → Card payments, `#payments`): an admin clicks Connect
+  Stripe → `/api/stripe/connect/start` (a nonce cookie, plus a state HMAC'd with
+  `BETTER_AUTH_SECRET` naming the company, the person and a 30-minute expiry) → Stripe's OAuth for
+  Standard accounts → `/api/stripe/connect/callback` (state, cookie, company and admin all checked
+  before the code is exchanged). One Stripe account belongs to one company. Refresh reads the
+  account again; Disconnect deauthorizes and forgets it (taken payments stay).
+- **Pay now**: open, payable documents with something owed get a Pay button on the hosted page
+  when the account takes payments. `/d/{token}/pay` (rate limited, bots and prefetch skipped)
+  makes a Checkout Session on the connected account (direct charge) for what's owed, with
+  `application_fee_amount`, metadata `organization_id`, `document_id` and `document_token`, an
+  idempotency key per 5 minutes, and back to `?paid=1` or `?cancelled=1`. With a payment
+  schedule (PR 5), Pay now charges what's left of the next milestone (`payNowCharge`).
+  `get_invoice_document` returns `payNowUrl`.
+- **Webhook** `/api/stripe/connect/webhook` ("Events on Connected accounts"): signature checked
+  with `STRIPE_CONNECT_WEBHOOK_SECRET`; the company comes from the event's account
+  (`invoicing_org_for_stripe_account()`), and the metadata's company must match. Each event is
+  claimed once in `stripe_connect_events`, in the same transaction as its work.
+  - **Paid** (Checkout completed or async succeeded, or a PaymentIntent with our metadata): a
+    payment into the `stripe_clearing` system account (1060, created on first use), once per
+    PaymentIntent, a receipt to the customer and a note to the company. A payment that no longer
+    fits (paid meanwhile, void) is kept as an `unapplied` event and emailed to the company.
+  - **Fee**: Stripe's fee from the balance transaction → Dr `stripe_fees` (adopts the chart's
+    payment processing fee account), Cr Stripe clearing, once (`fee_entry_id`). A fee in a third
+    currency without a rate is saved but not posted (logged).
+  - **Refunds**: a negative `document_payments` row (`refund_of_payment_id`), Dr receivable,
+    Cr clearing at the payment's rate, for what's new on Stripe's running total. Stripe payments
+    and refunds can't be removed by hand.
+  - **Disputes**: an event on the document and an email to the company (its billing email in
+    Invoicing settings, otherwise its owners and admins).
+  - **account.updated / deauthorized**: the snapshot and status, or forgetting the account.
+  - **Payouts**: saved in `stripe_payouts`; matched to the bank deposit of the same amount when
+    exactly one fits (`depositCandidates` + `moveDepositToClearing`), then by the hourly
+    invoicing job for 14 days, or by Match deposits in Settings; Undo restores the deposit.
+- **Migration** `0109_invoicing_connect`: Stripe columns on settings and payments (refunds may be
+  negative), `stripe_connect_events`, `stripe_payouts`, `invoicing_org_for_stripe_account()`, and
+  `invoicing_due_orgs()` also returning companies with unmatched payouts.
+- **Previews**: `/dev/hosted-document` (Pay button, `?return=paid|cancelled|unavailable|busy`,
+  `?pay=0`) and `/dev/payments-settings` (off, new, active, restricted, as a member).
+- **Tests**: core `pay-now.test.ts` (amounts, fees with JPY/KWD/0%, state, events, refunds); db
+  `stripe-connect.test.ts` (account lookup, clearing on demand, events once, payment once per
+  PaymentIntent, fee once, incremental refunds, payouts).
+
 ### Invoicing, PR 8: Amazon in Invoicing (2026-11-29)
 
 - **Order invoices are documents.** An order's customer invoice is a `documents` row with
@@ -1352,6 +1342,7 @@ says card payments are coming); payments are recorded only with `STRIPE_CONNECT_
 - **Not decided (owner):** order invoices never carry the "Made with Bookalyze" badge; they show
   in Invoicing's invoice lists (not in payments or AR); an order deleted with its channel leaves
   its invoice.
+
 ### Invoicing, PR 9: reports (2026-11-29)
 
 - **Invoicing → Reports** (`/o/[slug]/invoicing/reports`, in the Invoicing nav): AR aging, Sales
@@ -1384,16 +1375,17 @@ says card payments are coming); payments are recorded only with `STRIPE_CONNECT_
   isolation; not run locally).
 - **Dev:** `/dev/invoicing-reports?report=ar-aging|sales-by-customer|sales-by-item|tax-summary|customer`
   (`&empty=1`) shows the screens with made-up data. Checked at 375/390px and 1280px, light and dark.
+
 ### Invoicing, PR 10: marketing (2026-11-29)
 
-Public site only (`apps/marketing`, `packages/core/src/site`). It describes Invoicing as planned in
-`docs/INVOICING.md`, so it should go live with PRs 2–7, not before.
+Public site only (`apps/marketing`, `packages/core/src/site`). It describes the Invoicing app of
+PRs 2–9, so deploy the public site only after the app is live.
 
 - **`/invoicing`:** landing page. A live invoice in the hero (template and country pickers; draft →
   sent → viewed → paid; totals from core `computeTotals`), document kinds, the six templates, tax
   by country (bilingual Arabic), send/viewed/paid and reminders, the journal entry, AI assistants,
   Free vs Pro, FAQ. Sign-up links use `?plan=invoicing` (`INVOICING_SIGN_UP_URL`), which the app
-  reads from PR 6.
+  reads (PR 6).
 - **Feature pages:** `invoicing`, `invoice-templates`, `online-payments` (Feature `plans` and
   `free`); Amazon invoices says it's part of Invoicing; AI assistants mentions any invoice.
 - **Home** (chip, card, highlight), **Features** (Invoicing group), **Pricing** (an "Invoicing,
@@ -1408,8 +1400,8 @@ Public site only (`apps/marketing`, `packages/core/src/site`). It describes Invo
 - **Free generator** (`/tools/invoice-generator`, plus `uae-tax-invoice`, `canada-hst-invoice`,
   `freelancer-invoice`, `us-invoice`): client-side form and live preview, draft kept in the
   browser, "Download PDF" through the browser's print (A4, only the invoice prints), "Made with
-  Bookalyze" footer. It draws with its own `InvoicePaper`; switch it to core `renderDocumentHtml`
-  once PR 2 lands.
+  Bookalyze" footer. It still draws with its own `InvoicePaper` (as do the landing page's live
+  invoice); moving it to core `renderDocumentHtml` is a follow-up.
 - **Tests:** blog content, `lib/invoice` (money formatting, exact sample totals), features plans
   vs module, pricing vs `BILLING_PACKAGES`, sitemap and llms entries.
 
@@ -4180,21 +4172,24 @@ Pick from the top. Each item is roughly one PR. Tick items here as they land.
 
 ### Invoicing (docs/INVOICING.md §8)
 
+All ten PRs are built on `claude/invoicing-all`. What's left is merging, the owner actions (§7
+item 7) and deploying, app first.
+
 - [x] PR 1: foundations (core model, schema 0104, modules, packages, one invoice series).
 - [x] PR 2: rendering. Design schema, built-in templates, HTML renderer, sanitizer, Chromium PDF.
 - [x] PR 3: the Invoicing app (screens, posting, MCP/API tools) and Invoicing on for everyone.
 - [x] PR 4: email, hosted page, reminders, recurring invoices, late fees, statements.
-- [ ] PR 5: Invoicing Pro (designer, HTML templates, custom fields, emails, bulk, portal).
+- [x] PR 5: Invoicing Pro (designer, HTML templates, custom fields and labels, emails, bulk CSV,
+  portal, payment schedules).
 - [x] PR 6: billing. The $0 plan without a card, the invoicing packages sold, invoicing-only
-  sign-up. Needs the owner's Stripe prices before it ships (docs/INVOICING.md §9).
-- [ ] PR 7: Stripe Connect Pay now.
+  sign-up.
+- [x] PR 7: Stripe Connect Pay now.
 - [x] PR 8: Amazon order invoices and invoice requests in Invoicing.
-- [ ] PR 9: invoicing reports.
-- [ ] PR 8: Amazon order invoices and invoice requests in Invoicing.
 - [x] PR 9: invoicing reports (AR aging, sales by customer and item, tax summary, CSV, API).
-- [ ] PR 10: marketing. Landing page, feature pages, guides, blog, free generator.
-- [x] PR 10: marketing. Landing page, feature pages, guides, blog, free generator. (Copy describes
-  PRs 2–7; launch it with them.)
+- [x] PR 10: marketing. Landing page, feature pages, guides, blog, free generator.
+- [ ] Merge to `main`, run migrations 0104–0109 in order, deploy the app, then the public site.
+- [ ] Move the free generator and the landing page's live invoice to core `renderDocumentHtml`.
+- [ ] Drop `order_invoices` in a later release, once PR 8 has run in production.
 
 ### Phase 1: remaining slices
 1. [x] **Period locks.** Done in slice 2.
@@ -4757,13 +4752,20 @@ cases. These answers only help pick sensible defaults and test data:
    with the login used for each marketplace's Campaign Manager. If Amazon charges ads to a card,
    count that card's advertising category against the marketplace in Channel profit → Your own
    costs.
-7. **Invoicing** (`docs/INVOICING.md` §9):
-   - Before PR 6: create Stripe prices with the lookup keys `invoicing_free_month` and
-     `invoicing_free_year` ($0), `invoicing_pro_month` and `invoicing_pro_year` ($9 and $90), and
-     `books_invoicing_pro_month` and `books_invoicing_pro_year` ($15 and $150). Test mode first,
-     then live.
-   - Before PR 7: enable Stripe Connect on the platform account, then set
-     `STRIPE_CONNECT_CLIENT_ID` and the Connect webhook secret in Vercel.
-   - After PR 2 deploys to a preview: open an invoicing PDF route and check the function's size
-     (the Chromium binary is about 60 MB compressed, under Vercel's 250 MB limit) and its cold
-     start. If it's slow, raise the routes' memory in Vercel (Settings → Functions).
+7. **Invoicing** (before launch; the same list as `docs/INVOICING.md` §9, steps in
+   `docs/SETUP.md`). Test mode first, then live.
+   - [ ] Stripe prices for the six lookup keys: `invoicing_free_month` / `_year` ($0),
+     `invoicing_pro_month` / `_year` ($9 / $90), `books_invoicing_pro_month` / `_year` ($15 /
+     $150).
+   - [ ] The three products in the customer portal's plan switching (9 of its 10 products).
+   - [ ] Stripe Connect: OAuth for Standard accounts, the redirect URI
+     `https://app.bookalyze.com/api/stripe/connect/callback`, `STRIPE_CONNECT_CLIENT_ID`, the
+     Connect webhook `/api/stripe/connect/webhook` (events on Connected accounts) and its
+     `STRIPE_CONNECT_WEBHOOK_SECRET`.
+   - [ ] `CRON_SECRET` in Vercel for `/api/cron/invoicing` (hourly at :00).
+   - [ ] The `EMAIL_FROM` domain verified in Resend.
+   - [ ] On a Vercel preview: the Chromium function's size (about 60 MB compressed, under the
+     250 MB limit) and cold start; raise the PDF routes' memory if printing is slow.
+   - [ ] Migrations 0104 to 0109 run in order.
+   - [ ] Deploy the app before the public site.
+   - [ ] In a later release, drop `order_invoices`.

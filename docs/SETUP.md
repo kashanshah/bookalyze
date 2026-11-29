@@ -240,6 +240,12 @@ Test mode until the owner decides otherwise. Nothing is gated before `BILLING_ST
    `seller_reviews_year`, `seller_stock_month`, `seller_stock_year`, `seller_plus_month`,
    `seller_plus_year`, `reviews_only_month`, `reviews_only_year`. There are no add-ons: one
    package per subscription, so the customer portal can switch plans.
+
+   **Invoicing** adds three more products: Invoicing ($0), Invoicing Pro ($9 a month, $90 a year)
+   and Books + Invoicing Pro ($15, $150), with the lookup keys `invoicing_free_month`,
+   `invoicing_free_year`, `invoicing_pro_month`, `invoicing_pro_year`,
+   `books_invoicing_pro_month` and `books_invoicing_pro_year`. The free one needs real $0
+   recurring prices: Checkout then asks for no card (`payment_method_collection: if_required`).
 2. **Developers → API keys**: the test secret key (`sk_test_…`) → `STRIPE_SECRET_KEY`. A live key
    is ignored unless `STRIPE_LIVE=true`. The publishable key of the same mode (`pk_test_…` or
    `pk_live_…`) → `STRIPE_PUBLISHABLE_KEY`, so the card form shows on our own page (Stripe's
@@ -250,7 +256,9 @@ Test mode until the owner decides otherwise. Nothing is gated before `BILLING_ST
    `invoice.paid`. Its signing secret → `STRIPE_WEBHOOK_SECRET`.
 4. **Settings → Billing → Customer portal**: let customers update payment methods, see invoices,
    cancel (**at the end of the billing period**, so cancelling during the 30-day trial means no
-   charge), and **switch plans** between the six products above (monthly and yearly prices).
+   charge), and **switch plans** between the nine products above (monthly and yearly prices).
+   The portal allows at most 10 products. In test mode, check that switching from free invoicing
+   to a paid plan there asks for a card.
 
    **Sign-up asks for a card** as soon as `STRIPE_SECRET_KEY` is set: a new company's last step
    is Stripe Checkout. With a **test** key (`sk_test_…`), Checkout only accepts Stripe's test cards
@@ -279,7 +287,24 @@ Lets companies connect their own Stripe account so customers pay invoices by car
    `account.application.deauthorized`, `payout.paid` and `payout.failed`. Its signing secret →
    `STRIPE_CONNECT_WEBHOOK_SECRET` (separate from `STRIPE_WEBHOOK_SECRET`). Locally:
    `stripe listen --forward-connect-to localhost:3000/api/stripe/connect/webhook`.
-3. `STRIPE_CONNECT_URL` (optional) overrides `https://connect.stripe.com` for tests.
+3. Fill in the platform's public details and branding (Connect → Settings → Branding); Stripe
+   shows them on the consent page.
+4. `STRIPE_CONNECT_URL` (optional) overrides `https://connect.stripe.com` for tests.
+
+Set it all up in test mode first, connect a test account and pay an invoice, then repeat in live
+mode.
+
+## Invoicing PDFs (Chromium)
+
+Invoicing prints PDFs with headless Chromium: `@sparticuz/chromium` and `puppeteer-core` on
+Vercel, the local Chrome in development (`CHROME_PATH`, or the usual install paths). After the
+first deploy to a preview, open a document's PDF and check the function's size (the Chromium
+binary is about 60 MB compressed, under Vercel's 250 MB limit) and its cold start. The PDF and
+preview routes set `maxDuration = 60`; if printing is slow, raise their memory in Vercel
+(Settings → Functions).
+
+Customer emails (invoices, reminders, statements) go out from `EMAIL_FROM` as "Company via
+Bookalyze", so its domain must be verified in Resend.
 
 ## Google sign-in
 
@@ -406,7 +431,9 @@ Bank of Canada publishes its daily rates at about 16:30 Eastern. The job stores 
 of rates, so missed runs fill themselves in, then syncs bank connections.
 
 The same file schedules `/api/cron/orders` every half hour (Amazon orders and their items),
-`/api/cron/review-requests` hourly on the hour and `/api/cron/listings` at half past, all on
+`/api/cron/review-requests` and `/api/cron/invoicing` (recurring invoices, late fees, reminders
+after 8 in the morning company time, Stripe payout matching) hourly on the hour, and
+`/api/cron/listings` at half past, all on
 the same two slots so the Neon database can scale to zero between them (a job every 5 minutes
 kept it awake around the clock: about 180 compute hours a month, over the free plan's 100). Both need Vercel Pro (Hobby allows daily jobs only) and the
 same `CRON_SECRET`.

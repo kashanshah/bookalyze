@@ -68,7 +68,7 @@ export const INTRODUCING_INVOICING: Post = {
       heading: "What Pro adds, and why",
       blocks: [
         {
-          p: "The main difference between free and paid is the **template**. Free gives you six good ones. Pro lets you make your own: design one block by block in a visual designer, or upload your own HTML and CSS. Set a default per document kind and per customer.",
+          p: "The main difference between free and paid is the **template**. Free gives you six good ones. Pro lets you make your own: design one block by block in a visual designer, or write your own HTML and CSS. Set a default per document kind and per customer.",
         },
         {
           table: {
@@ -83,7 +83,8 @@ export const INTRODUCING_INVOICING: Post = {
               ["Custom fields and renamed labels", "No", "Yes"],
               ['"Made with Bookalyze" badge', "Shown", "Removed"],
               ["Platform fee on Pay now", "1%", "0%"],
-              ["Emails, reminder schedule, late fees", "Default", "Your own"],
+              ["Emails and reminder schedule", "Standard", "Your own"],
+              ["Late fees", "No", "Yes, as debit notes"],
               ["Presets", "3", "Unlimited, plus bulk invoicing from a CSV"],
               ["Customer portal", "No", "Every document for a customer on one link"],
               ["Deposits and payment schedules", "Deposit invoices", "Milestones on one invoice"],
@@ -141,7 +142,7 @@ export const INTRODUCING_INVOICING: Post = {
           p: "Sign up for free invoicing at bookalyze.com, no card needed. If you only need a quick one-off PDF, Bookalyze's free invoice generator (bookalyze.com/tools/invoice-generator) makes one without an account.",
         },
         {
-          p: "We're launching now, and some of what's above is still rolling out. The guides below walk through your first invoice, templates and online payments.",
+          p: "The guides below walk through your first invoice, templates and online payments.",
         },
       ],
     },

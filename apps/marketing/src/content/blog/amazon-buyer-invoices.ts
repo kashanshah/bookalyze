@@ -89,7 +89,7 @@ export const AMAZON_BUYER_INVOICES: Post = {
         {
           list: [
             "Home tells you how many buyers are waiting for an invoice.",
-            "The request shows on the order, beside Create invoice.",
+            "The request is listed under Invoicing → Amazon requests, and shows on the order beside Create invoice.",
             "Sending the invoice through Amazon closes the request. One you handled elsewhere can be marked answered or dismissed.",
           ],
         },
@@ -105,7 +105,7 @@ export const AMAZON_BUYER_INVOICES: Post = {
           p: "Amazon order invoices already share one numbering series with the rest of your invoices, so a number is never used twice whether the sale came from Amazon, a wholesale customer or an export order. That matters for audits: a tax authority expects one unbroken sequence.",
         },
         {
-          p: "With the launch of Bookalyze Invoicing, order invoices and invoice requests are moving into Invoicing itself. The order dialog will use the same templates (including the **Amazon order** and **Bilingual EN/AR** templates and your own if you're on Pro), and every buyer's invoice will sit in one list with the rest of your documents.",
+          p: "Order invoices and invoice requests are part of Bookalyze Invoicing. The order dialog prints with the same templates (the **Amazon order** template by default, **Bilingual EN/AR** or any built-in, and your own if you're on Pro), and every buyer's invoice sits in Invoicing → Invoices with the rest of your documents, marked as paid on Amazon. They never post to your books twice: the sale is already there through your settlements.",
         },
       ],
     },

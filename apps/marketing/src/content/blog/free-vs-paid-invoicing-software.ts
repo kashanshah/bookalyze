@@ -132,7 +132,7 @@ export const FREE_VS_PAID_INVOICING_SOFTWARE: Post = {
               ["Tax compliance", "Tax invoices per country, bilingual EN/AR", "Same"],
               [
                 "Data export",
-                "CSV export and bulk PDF download",
+                "A PDF of every document; CSV of each invoicing report",
                 "Same, plus bulk invoicing from CSV",
               ],
               ["Accounting behind it", "Posts to double-entry books", "Same"],

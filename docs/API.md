@@ -185,19 +185,26 @@ known). A change that needs Invoicing Pro (a custom template, more presets) is r
 are stored on the first download and printed again after a payment or void.
 
 `send_document` emails an issued document with its PDF and a link to its page (`/d/{token}`: view,
-download, and accept or decline a quote, no sign-in). It goes to the customer's email unless `to` is
+download, accept or decline a quote, and Pay now when the company takes card payments; no
+sign-in). It goes to the customer's email unless `to` is
 given, uses the company's words for that kind unless `subject`/`message` are given, and replies go to
 the company's billing email. `create_recurring_invoice` repeats an invoice every `every`
 week/month/quarter/year from `startsOn`, until `endAfter` invoices or `endsOn`; each run makes,
 issues, books and (unless `autoSend: false`) emails a new invoice in the company's morning.
 `customer_statement` returns the opening balance, the period's documents and payments with a running
 balance, the closing balance and aging, plus a `pdfUrl`; `send_customer_statement` emails it.
+
+**Pay now.** `payNowUrl` opens Stripe Checkout on the company's own connected Stripe account for
+what's owed, or for the next milestone when the invoice has a payment schedule. Card payments,
+Stripe's fees and refunds (negative payments) are recorded by the Connect webhook, not through
+the API, and can't be removed by hand.
+
 **Invoicing reports.** `ar_aging` (as of `date`), `sales_by_customer`, `sales_by_item` and
 `invoice_tax_summary` (for `from`–`to`, by issue date) are worked out from the documents, not the
 ledger, so they work on the free plan. Amounts are in the main currency at each document's rate,
 with a breakdown per document currency. Drafts, void documents, quotes, proformas and delivery
 notes never count; credit notes count negative. Documents made from marketplace orders are left
-out unless `includeMarketplace: true` (they're already in the books through the payouts).
+out unless `includeMarketplace: true` (they're already in the books through settlements).
 
 **Invoicing Pro.** `list_invoice_templates` lists the built-in templates and the company's own
 (not archived), with each one's `engine`. `save_invoice_template` creates or changes one: an HTML

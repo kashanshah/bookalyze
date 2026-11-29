@@ -212,7 +212,7 @@ export const FEATURES: readonly Feature[] = [
           "Issued invoices post to accounts receivable, sales and tax",
           "Payments clear them; credit notes reverse them",
           "Quotes, proformas and delivery notes never post",
-          "Bank deposits matched to the invoices they pay",
+          "Stripe payouts matched to their bank deposits",
         ],
       },
     ],
@@ -227,7 +227,7 @@ export const FEATURES: readonly Feature[] = [
       },
       {
         title: "Send it",
-        body: "By email with the PDF and a Pay now link. Reminders take it from there.",
+        body: "By email with the PDF and a link to its page, where the customer can pay. Reminders take it from there.",
       },
     ],
     faq: [
@@ -283,7 +283,7 @@ export const FEATURES: readonly Feature[] = [
         body: "Invoicing Pro is mostly about making documents yours.",
         points: [
           "A designer: header, parties, details, lines (choose the columns), totals, notes, payment details, your own text and footer",
-          "Or upload HTML and CSS with placeholders like {{invoice.number}}",
+          "Or write HTML and CSS with placeholders like {{invoice.number}}",
           "A default template per document kind and per customer",
           "Custom fields on documents, lines and customers; labels renamed or translated",
           "No “Made with Bookalyze” badge on PDFs, emails or the payment page",
@@ -310,7 +310,7 @@ export const FEATURES: readonly Feature[] = [
       },
       {
         title: "Or make your own",
-        body: "With Pro: design it block by block, or upload HTML. Preview it on a real document.",
+        body: "With Pro: design it block by block, or write it in HTML. The preview uses your company's details.",
       },
     ],
     faq: [
@@ -339,7 +339,7 @@ export const FEATURES: readonly Feature[] = [
     name: "Online payments",
     tagline: "A Pay now button on every invoice, paid by card into your own Stripe account.",
     intro:
-      "Customers pay sooner when paying is one click. Connect your own Stripe account and every invoice's page gets a Pay now button. The payment is recorded against the invoice, posted to your books and matched when Stripe pays you out. Free invoicing adds a 1% platform fee to card payments; Invoicing Pro adds none.",
+      "Customers pay sooner when paying is one click. Connect your own Stripe account and every open invoice's page gets a Pay button. The payment is recorded against the invoice, posted to your books and matched when Stripe pays you out. Free invoicing adds a 1% platform fee to card payments; Invoicing Pro adds none.",
     module: "invoicing",
     plans: ["invoicing_free", "invoicing_pro", "books_invoicing_pro", "seller_plus"],
     free: true,
@@ -350,7 +350,7 @@ export const FEATURES: readonly Feature[] = [
         body: "Every document you send has its own page, with your brand and a Pay now button.",
         points: [
           "Card payments through Stripe, on your own Stripe account",
-          "Partial payments, and deposits before the work starts",
+          "What's still owed, or the next milestone of a payment schedule (Pro)",
           "The invoice turns Paid on its own, and reminders stop",
           "Your customer gets a receipt; you get an email",
         ],
@@ -362,7 +362,7 @@ export const FEATURES: readonly Feature[] = [
           "Each payment recorded against its invoice",
           "Posted through a Stripe clearing account, then matched to the payout",
           "Payments in another currency, with the exchange difference posted",
-          "Bank transfers and cash recorded by hand, or matched from your bank",
+          "Refunds made in Stripe come back as negative payments; bank transfers and cash are recorded by hand",
         ],
       },
       {
@@ -378,11 +378,11 @@ export const FEATURES: readonly Feature[] = [
     steps: [
       {
         title: "Connect Stripe",
-        body: "In Invoicing → Settings: sign in to your Stripe account, or create one.",
+        body: "In Invoicing → Settings → Card payments: sign in to your Stripe account, or create one.",
       },
       {
         title: "Send an invoice",
-        body: "Its email and page carry a Pay now button.",
+        body: "The email links to its page, which carries a Pay button.",
       },
       {
         title: "Get paid",
@@ -400,7 +400,7 @@ export const FEATURES: readonly Feature[] = [
       },
       {
         q: "Can customers pay part of an invoice?",
-        a: "Yes. Partial payments leave the rest owing, and reminders carry on for the balance. With Pro, split an invoice into a deposit and milestones.",
+        a: "Pay now charges what's still owed. You can record a partial payment yourself (a bank transfer, say), and the rest stays owing, with reminders for the balance. With Pro, split an invoice into a deposit and milestones, and Pay now charges the next one.",
       },
     ],
     guides: ["invoicing-get-paid-online", "invoicing-reminders", "invoicing-statements"],

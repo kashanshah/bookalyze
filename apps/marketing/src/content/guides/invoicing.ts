@@ -28,12 +28,12 @@ const IN_THE_BOOKS: Block = {
 
 const HTML_EXAMPLE = [
   "<style>",
-  "  body { font-family: Inter, sans-serif; color: #1a1a1a; }",
+  '  body { font-family: "Source Serif 4", serif; color: #1a1a1a; }',
   "  .total { font-weight: 600; text-align: right; }",
   "</style>",
   "",
   "<h1>Invoice {{invoice.number}}</h1>",
-  "<p>For {{customer.name}}, due {{invoice.due_date}}</p>",
+  "<p>For {{customer.name}}, due {{invoice.dueDate}}</p>",
   "",
   "<table>",
   "  {{#lines}}",
@@ -41,7 +41,7 @@ const HTML_EXAMPLE = [
   "  {{/lines}}",
   "</table>",
   "",
-  '<p class="total">Total {{invoice.total}}</p>',
+  '<p class="total">Total {{totals.total}}</p>',
   "{{#if invoice.notes}}<p>{{invoice.notes}}</p>{{/if}}",
 ].join("\n");
 
@@ -76,7 +76,7 @@ export const INVOICING_GUIDES: readonly Guide[] = [
             steps: [
               {
                 title: "Choose the customer",
-                body: "Pick a saved customer, or type a new name and email and it's saved for next time.",
+                body: "Pick a saved customer, or type a new name and choose **Add a new customer**. It's saved for next time.",
               },
               {
                 title: "Add the lines",
@@ -84,19 +84,19 @@ export const INVOICING_GUIDES: readonly Guide[] = [
               },
               {
                 title: "Set the tax",
-                body: "Choose a tax rate on each line (a line can carry more than one). Say whether your prices include tax; the total stays exactly as you typed it.",
+                body: "Choose a tax rate on each line (a line can carry more than one). Tick **Prices already include tax** if they do; the total then stays exactly as you typed it.",
               },
               {
                 title: "Check the details",
-                body: "Currency, issue date, payment terms (Net 7 to Net 90, end of month or your own), PO number, notes and attachments. The preview beside the form updates as you type.",
+                body: "Currency, date, payment terms (due on receipt, within 7 to 90 days, end of the month or of next month, or pick a date), your reference, the customer's PO number and notes. The preview beside the form updates as you type.",
               },
               {
                 title: "Issue it",
-                body: "Issuing gives the invoice its number (INV-0001, or your own format) and posts it to the books. Until then it's a draft you can change freely.",
+                body: "**Issue invoice** gives it its number (INV-0001, or your own format) and posts it to the books. Until then it's a draft you can change freely.",
               },
               {
                 title: "Send it",
-                body: "**Send** emails the customer the PDF and a link to the invoice's own page, where they can view it, download it and pay.",
+                body: "**Send** opens the email: to, cc, subject and message, with the PDF attached. The customer gets a link to the invoice's own page, where they can view it, download it and pay.",
               },
             ],
           },
@@ -162,11 +162,11 @@ export const INVOICING_GUIDES: readonly Guide[] = [
               },
               {
                 title: "Issue and send",
-                body: "It takes the next quote number (QUO-0001, or your format) and goes to the customer by email with the PDF and a link.",
+                body: "**Issue quote** gives it the next quote number (QUO-0001, or your format). **Send** emails it to the customer with the PDF and a link.",
               },
               {
                 title: "The customer answers online",
-                body: "On the quote's page they select **Accept** or **Decline**. The quote shows their answer and when they gave it.",
+                body: "On the quote's page they choose **Accept** or **Decline** and type their name, with a note if they like. You get an email, and the quote shows their answer. A customer who answers by phone? Use **Mark accepted** or **Mark declined** in the quote's ··· menu.",
               },
             ],
           },
@@ -176,7 +176,7 @@ export const INVOICING_GUIDES: readonly Guide[] = [
         heading: "Turn it into an invoice",
         blocks: [
           {
-            p: "On an accepted quote, **Convert** makes an invoice, a proforma invoice or a deposit invoice with the same customer and lines. Check the dates and issue it. The quote keeps a link to what it became.",
+            p: "On the quote, **Turn into an invoice**, or in its ··· menu **Turn into** → Invoice, Proforma invoice or Deposit invoice. You get a draft with the same customer and lines; check the dates and issue it. The quote keeps a link to what it became.",
           },
           {
             note: "Asking for money before you start? Convert the quote to a **deposit invoice** for the deposit, then invoice the rest when the work is done.",
@@ -187,9 +187,12 @@ export const INVOICING_GUIDES: readonly Guide[] = [
       {
         heading: "Proforma invoices",
         blocks: [
-          { where: "Invoicing → Other documents → New → Proforma invoice" },
           {
-            p: "A preliminary invoice before the sale, for customs or a prepayment. It looks like an invoice but **doesn't post** and can't be paid against. When the sale happens, convert it to an invoice.",
+            where:
+              "Invoicing → Other documents → the arrow beside New sales receipt → Proforma invoice",
+          },
+          {
+            p: "A preliminary invoice before the sale, for customs or a prepayment. It looks like an invoice but **doesn't post** and can't be paid against. When the sale happens, **Turn into** → Invoice.",
           },
         ],
       },
@@ -213,34 +216,37 @@ export const INVOICING_GUIDES: readonly Guide[] = [
     category: "invoicing",
     title: "Recurring invoices",
     summary:
-      "Invoice the same customer on a schedule: weekly, monthly, yearly or anything between. Stop after a number of invoices or on a date, and let each one send itself.",
+      "Invoice the same customer on a schedule: every so many weeks, months, quarters or years. Stop after a number of invoices or on a date, and let each one email itself.",
     sections: [
       {
         heading: "Set up a schedule",
         blocks: [
-          { where: "Invoicing → Recurring → New recurring invoice" },
+          { where: "Invoicing → Recurring → Repeat on a schedule" },
+          {
+            p: "Or, on an invoice, ··· → **Repeat on a schedule…** opens it filled in.",
+          },
           {
             steps: [
               {
-                title: "Write the invoice once",
-                body: "Customer, lines, tax and payment terms. Each invoice in the series is made from this.",
+                title: "Choose the customer and what to bill",
+                body: "**Bill the same as** an invoice you've made, or a preset. Each invoice in the series is made from it.",
               },
               {
                 title: "Choose how often",
-                body: "Any frequency, such as every week, every month on the 1st, or every quarter.",
+                body: "**Every** so many weeks, months, quarters or years, from the **first invoice on** date. Later ones fall on the same day of the month, or the last day in shorter months.",
               },
               {
                 title: "Choose when it ends",
-                body: "Never, after a number of invoices, or on a date.",
+                body: "When you stop it, after a number of invoices, or on a date.",
               },
               {
-                title: "Choose send or draft",
-                body: "**Send automatically** issues and emails each invoice when it's due. Otherwise each one waits as a draft for you to check and send.",
+                title: "Choose whether it's emailed",
+                body: "With **Email each invoice to the customer** on, each one is issued and emailed. Off, it's issued and waits for you to send it.",
               },
             ],
           },
           {
-            p: "An example, made up: Cedar Bookkeeping bills a client 450.00 on the 1st of each month for 12 months, sent automatically.",
+            p: "An example, made up: Cedar Bookkeeping bills a client 450.00 on the 1st of each month for 12 months, emailed each time.",
           },
         ],
       },
@@ -249,7 +255,10 @@ export const INVOICING_GUIDES: readonly Guide[] = [
         blocks: [
           {
             list: [
-              "Each invoice is an ordinary invoice: its own number, PDF, link, reminders and posting to the books.",
+              "Each invoice is made in the morning of its day (after 8, your company's time).",
+              "Each one is an ordinary invoice: its own number, PDF, link, reminders and posting to the books.",
+              "One that can't be issued (the books are closed for that day, say) waits as a draft, with a note on its history.",
+              "Pause and resume a schedule at any time; what it would have made while paused is skipped.",
               "Changing the schedule changes future invoices only. Ones already issued stay as they are.",
             ],
           },
@@ -260,9 +269,9 @@ export const INVOICING_GUIDES: readonly Guide[] = [
         blocks: [
           {
             check: [
-              "The schedule in Invoicing → Recurring with its next date",
+              "The schedule in Invoicing → Recurring, **Running**, with its next dates",
               "A new invoice in Invoicing → Invoices on each date",
-              "The schedule marked ended after the last invoice",
+              "The schedule marked **Finished** after the last invoice",
             ],
           },
         ],
@@ -275,25 +284,25 @@ export const INVOICING_GUIDES: readonly Guide[] = [
     category: "invoicing",
     title: "Payment reminders",
     summary:
-      "Bookalyze reminds customers before and after an invoice is due, so you don't have to chase. With Invoicing Pro, set your own schedule and emails, and add late fees or early-payment discounts.",
+      "Bookalyze reminds customers before and after an invoice is due, so you don't have to chase. With Invoicing Pro, choose your own days and emails, and add late fees.",
     sections: [
       {
         heading: "The default schedule",
         blocks: [
-          { where: "Invoicing → Settings → Reminders" },
+          { where: "Invoicing → Settings → Sending and reminders" },
           {
             table: {
               head: ["When", "Reminder"],
               rows: [
-                ["3 days before the due date", "A friendly heads-up"],
-                ["1 day after", "The invoice is overdue"],
-                ["7 days after", "A second reminder"],
-                ["14 days after", "A final reminder"],
+                ["3 days before the due date", "The reminder before the due date"],
+                ["1 day after", "The reminder after the due date"],
+                ["7 days after", "The reminder after the due date, again"],
+                ["14 days after", "The reminder after the due date, once more"],
               ],
             },
           },
           {
-            p: "Each reminder links to the invoice's page, where the customer can pay. Reminders stop as soon as the invoice is paid, voided or credited in full.",
+            p: "Reminders are on for every company. They go by email, at most once a day per invoice, after 8 in the morning in your company's time zone, to customers with an email address. Each links to the invoice's page, where the customer can pay. Paid and void invoices are never chased, so reminders stop once it's paid (a credit note that clears it counts).",
           },
         ],
       },
@@ -302,10 +311,10 @@ export const INVOICING_GUIDES: readonly Guide[] = [
         blocks: [
           {
             list: [
-              "**Your own schedule:** choose when reminders go and how many.",
-              "**Your own emails:** write the email for each reminder and for each kind of document.",
-              "**Late fees:** add a fee when an invoice is late.",
-              "**Early-payment discounts:** offer a discount when it's paid early.",
+              "**Your own days:** up to 8, from 7 days before the due date to 90 days after.",
+              "**Your own emails:** saved words for each kind of document, and for the reminders before and after the due date.",
+              "**Late fees:** a percentage of what's owed or a fixed amount, a number of days after the due date, once or every 30 days while unpaid (at most 12). Each fee is its own debit note, emailed when the customer has an email, so the invoice never changes. Waive one by voiding its debit note.",
+              "**Payment schedules:** on an invoice split into a deposit and milestones, reminders follow the next unpaid milestone.",
             ],
           },
           PRO,
@@ -330,12 +339,12 @@ export const INVOICING_GUIDES: readonly Guide[] = [
     category: "invoicing",
     title: "Get paid online with Pay now",
     summary:
-      "Connect your own Stripe account and every invoice gets a **Pay now** button. Card payments land in your Stripe account and mark the invoice paid. You can also record payments yourself and match bank deposits.",
+      "Connect your own Stripe account and every open invoice's page gets a **Pay** button. Card payments land in your Stripe account, mark the invoice paid and post to your books. You can also record payments yourself.",
     sections: [
       {
         heading: "Connect Stripe",
         blocks: [
-          { where: "Invoicing → Settings → Payments → Connect Stripe" },
+          { where: "Invoicing → Settings → Card payments → Connect Stripe (owners and admins)" },
           {
             steps: [
               {
@@ -344,11 +353,11 @@ export const INVOICING_GUIDES: readonly Guide[] = [
               },
               {
                 title: "Send an invoice",
-                body: "Its page now shows **Pay now**. The customer pays by card on Stripe's checkout.",
+                body: "Its page now shows **Pay** with the amount. The customer pays by card on Stripe's checkout. Pay now charges what's still owed, or, on an invoice with a payment schedule (Pro), the next milestone.",
               },
               {
                 title: "It's marked paid",
-                body: "The payment is recorded against the invoice and posts to your books: Stripe clearing up, accounts receivable down.",
+                body: "The payment is recorded against the invoice and posts to your books: Stripe clearing up, accounts receivable down. Stripe's fee posts to Stripe fees. The customer gets a receipt and you get an email.",
               },
             ],
           },
@@ -376,7 +385,7 @@ export const INVOICING_GUIDES: readonly Guide[] = [
         heading: "Record payments yourself",
         blocks: [
           {
-            p: "Paid by bank transfer, cash or cheque? On the invoice, **Record payment** with the amount, date and account. A **partial payment** leaves the rest open, and the invoice shows what's still due.",
+            p: "Paid by bank transfer, cash or cheque? On the invoice, **Record a payment** with the amount, the date received, the bank or cash account it went into and how it was paid. A **partial payment** leaves the rest open, and the invoice shows **Partly paid**.",
           },
           {
             p: "Paid in another currency than your books? The difference in exchange rate between the invoice and the payment goes to foreign-exchange gain or loss on its own.",
@@ -384,10 +393,13 @@ export const INVOICING_GUIDES: readonly Guide[] = [
         ],
       },
       {
-        heading: "Match bank deposits",
+        heading: "Stripe payouts and refunds",
         blocks: [
           {
-            p: "When the money shows up in a connected bank account, match the deposit to the invoice instead of entering it twice. The invoice is marked paid and the bank line is accounted for.",
+            p: "When Stripe pays you out, Bookalyze finds the bank deposit of the same amount and moves it to Stripe clearing, when exactly one fits. Otherwise, use **Match deposits** under Card payments once your bank has synced; **Undo** puts a deposit back as it was.",
+          },
+          {
+            p: "Refund a card payment in your Stripe dashboard. The refund comes back to the invoice by itself, as a negative payment, and posts to your books. Payments and refunds that came through Stripe can't be removed by hand.",
           },
         ],
       },
@@ -396,8 +408,8 @@ export const INVOICING_GUIDES: readonly Guide[] = [
         blocks: [
           {
             check: [
-              "Invoicing → Settings shows Stripe as **Connected**",
-              "The invoice's page shows **Pay now**",
+              "Invoicing → Settings → Card payments shows **Taking payments**",
+              "The invoice's page shows **Pay** with the amount",
               "After paying, the invoice says **Paid** with the date",
               "A partly paid invoice shows the amount still due",
             ],
@@ -417,16 +429,16 @@ export const INVOICING_GUIDES: readonly Guide[] = [
       {
         heading: "Issue a credit note",
         blocks: [
-          { where: "Invoicing → Invoices → an invoice → Convert → Credit note" },
+          { where: "Invoicing → Invoices → an invoice → ··· → Turn into → Credit note" },
           {
             steps: [
               {
                 title: "Choose what to take back",
-                body: "Keep every line for a full credit, or lower the quantities and amounts for part of it.",
+                body: "The draft credit note has every line of the invoice. Keep them all for a full credit, or lower the quantities and amounts for part of it.",
               },
               {
                 title: "Issue it",
-                body: "It takes the next credit note number (CN-0001, or your format) and reverses that part of the invoice in your books: accounts receivable, income and tax all go down.",
+                body: "**Issue credit note** gives it the next credit note number (CN-0001, or your format) and reverses that part of the invoice in your books: accounts receivable, income and tax all go down. It comes off what the invoice still owes.",
               },
               {
                 title: "Send it",
@@ -448,7 +460,7 @@ export const INVOICING_GUIDES: readonly Guide[] = [
               rows: [
                 [
                   "**Void**",
-                  "The invoice should never have been issued, such as a duplicate or the wrong customer. Its posting is reversed and it can't be paid.",
+                  "The invoice should never have been issued, such as a duplicate or the wrong customer. ··· → **Void…** asks why, reverses its posting, and it can't be paid.",
                 ],
                 [
                   "**Credit note**",
@@ -466,16 +478,21 @@ export const INVOICING_GUIDES: readonly Guide[] = [
         heading: "Refunds",
         blocks: [
           {
-            p: "If the customer had already paid, issue the credit note, then record the money you sent back. The credit note and the refund together bring the customer's balance back to what it should be.",
+            p: "Paid by card through Pay now? Refund it in your Stripe dashboard: the refund comes back to the invoice as a negative payment and posts by itself. Issue a credit note too if the sale itself is being taken back.",
+          },
+          {
+            p: "Paid another way? Issue the credit note. Once the invoice is paid, the credit note shows as credit the customer has with you (in AR aging, as a negative amount). A refund sent back by bank transfer or cash can't be recorded in Invoicing yet.",
           },
         ],
       },
       {
         heading: "Debit notes",
         blocks: [
-          { where: "Invoicing → Other documents → New → Debit note" },
           {
-            p: "Charge more on an earlier invoice, such as extra hours or goods sent later. A debit note posts to accounts receivable like an invoice, has a due date and can be paid online.",
+            where: "Invoicing → Other documents → the arrow beside New sales receipt → Debit note",
+          },
+          {
+            p: "Charge more for an earlier sale, such as extra hours or goods sent later. A debit note posts to accounts receivable like an invoice, has a due date and can be paid online. Late fees (Pro) are debit notes too.",
           },
         ],
       },
@@ -539,11 +556,11 @@ export const INVOICING_GUIDES: readonly Guide[] = [
             steps: [
               {
                 title: "Set your default",
-                body: "In Invoicing → Templates, choose the template new documents start with.",
+                body: "In Invoicing → Templates, **Use this one** on a template, or set one for each kind of document under **Which template each document uses** (owners and admins).",
               },
               {
                 title: "Change it on one document",
-                body: "In the editor, pick another template. The preview updates at once and matches the PDF exactly.",
+                body: "In the editor, pick another under **Template**. The preview updates at once and matches the PDF.",
               },
             ],
           },
@@ -568,7 +585,7 @@ export const INVOICING_GUIDES: readonly Guide[] = [
             ],
           },
           {
-            note: "Want your own layout? With Invoicing Pro, design a template block by block or upload your own HTML.",
+            note: "Want your own layout? With Invoicing Pro, design a template block by block or write your own HTML.",
             tone: "tip",
           },
         ],
@@ -586,25 +603,25 @@ export const INVOICING_GUIDES: readonly Guide[] = [
     category: "invoicing",
     title: "Design your own invoice template (Pro)",
     summary:
-      "Build a template block by block: move the sections, choose the columns, add your own text. Set it as the default for a kind of document or for one customer. Part of Invoicing Pro.",
+      "Build a template block by block: move the sections, choose the columns, add your own text, then pick the font and colours. Set it as the default for a kind of document or for one customer. Part of Invoicing Pro.",
     sections: [
       {
         heading: "Start a design",
         blocks: [
-          { where: "Invoicing → Templates → New template → Design" },
+          { where: "Invoicing → Templates → New template, or Customise on a built-in one" },
           {
             steps: [
               {
                 title: "Start from a built-in template",
-                body: "Or from a blank page. Choose the page size, font and colours.",
+                body: "Choose it under **Start from**. Under **Style**, pick the page (A4 or US Letter), the font and the colours.",
               },
               {
                 title: "Arrange the blocks",
-                body: "Add, remove and reorder the blocks below. The live preview shows exactly what the PDF will look like.",
+                body: "Under **Blocks**, add, remove and reorder the blocks below: drag them, or use the arrows. Every document needs its lines and totals. The live preview shows what the PDF will look like.",
               },
               {
                 title: "Save it",
-                body: "Save as many templates as you like.",
+                body: "Give it a name and **Save template**. Save as many as you like.",
               },
             ],
           },
@@ -617,14 +634,14 @@ export const INVOICING_GUIDES: readonly Guide[] = [
             table: {
               head: ["Block", "What it holds"],
               rows: [
-                ["Header", "Your logo, name and the document's title"],
-                ["Parties", "Your company and the customer"],
-                ["Meta", "Number, dates, terms, PO number and reference"],
+                ["Header", "Your logo, company details and the document's title"],
+                ["Bill to and ship to", "The customer, and where the goods go"],
+                ["Document details", "Number, dates, terms, PO number and reference"],
                 ["Lines", "The items, with the columns you choose"],
-                ["Totals", "Net, discount, shipping, tax and total"],
+                ["Totals", "Subtotal, discount, shipping, tax and total"],
                 ["Notes and terms", "The document's notes and your terms"],
-                ["Payment details", "How to pay, such as bank details"],
-                ["Custom text", "Any text of your own"],
+                ["How to pay", "Your payment instructions, such as bank details"],
+                ["Your own text", "Any text of your own"],
                 ["Footer", "Your footer line"],
               ],
             },
@@ -636,8 +653,8 @@ export const INVOICING_GUIDES: readonly Guide[] = [
         blocks: [
           {
             list: [
-              "**Per kind of document:** for example one design for invoices and another for quotes.",
-              "**Per customer:** a customer who needs a particular layout always gets it.",
+              "**Per kind of document:** Invoicing → Templates → Which template each document uses. For example one design for invoices and another for quotes.",
+              "**Per customer:** Invoicing → Customers → a customer → Template. A customer who needs a particular layout always gets it.",
               "On any one document, you can still pick another template in the editor.",
             ],
           },
@@ -670,22 +687,23 @@ export const INVOICING_GUIDES: readonly Guide[] = [
   {
     slug: "invoicing-html-templates",
     category: "invoicing",
-    title: "Upload your own HTML and CSS template (Pro)",
+    title: "Write your own HTML and CSS template (Pro)",
     summary:
-      "Already have an invoice design? Upload it as HTML and CSS with placeholders such as {{invoice.number}}, and Bookalyze fills it in for every document. Part of Invoicing Pro.",
+      "Already have an invoice design? Bring it in as HTML and CSS with placeholders such as {{invoice.number}}, and Bookalyze fills it in for every document. Part of Invoicing Pro.",
     sections: [
       {
         heading: "How it works",
         blocks: [
-          { where: "Invoicing → Templates → New template → Upload HTML" },
+          { where: "Invoicing → Templates → Write it in HTML" },
           {
-            p: "Your template is plain HTML and CSS with **logic-less placeholders**. Bookalyze fills them in from the document and prints the PDF from the same HTML, so the preview and the PDF match. Right-to-left text and web fonts work.",
+            p: "Your template is plain HTML and CSS with **logic-less placeholders**. Bookalyze fills them in from the document and prints the PDF from the same HTML, so the preview and the PDF match. Arabic and right-to-left text work. Fonts from other websites don't load; use the ones that come with Bookalyze: Geist, Geist Mono, Source Serif 4 and Noto Sans Arabic.",
           },
           {
             list: [
-              "**{{invoice.number}}** prints a value.",
-              "**{{#lines}}…{{/lines}}** repeats for each line.",
-              "**{{#if …}}…{{/if}}** shows a part only when there's something to show.",
+              "**{{invoice.number}}** prints a value. Others: {{invoice.dueDate}}, {{customer.name}}, {{totals.total}}, {{totals.balance}}.",
+              "**{{#lines}}…{{/lines}}** repeats for each line, with {{description}}, {{quantity}}, {{unitPrice}} and {{amount}} inside.",
+              "**{{#if …}}…{{else}}…{{/if}}** shows a part only when there's something to show.",
+              "Custom fields (Pro): {{invoice.fields.key}}, {{customer.fields.key}}, and {{fields.key}} inside the lines.",
             ],
           },
         ],
@@ -695,7 +713,7 @@ export const INVOICING_GUIDES: readonly Guide[] = [
         blocks: [
           { code: HTML_EXAMPLE },
           {
-            note: "This example shows the shape of a template. Check the placeholder names against the list in the app before you upload.",
+            note: "The editor's **Placeholders** tab lists every one, with a search. The editor starts with a full template you can change.",
           },
         ],
       },
@@ -710,7 +728,7 @@ export const INVOICING_GUIDES: readonly Guide[] = [
             ],
           },
           {
-            note: "Put images in as **data: URIs** or as assets you upload with the template. An image linked from another website won't show.",
+            note: "Add images with the editor's **Image** button (PNG, JPEG, GIF or WebP, up to 1 MB), or as **data: URIs**. An image linked from another website won't show.",
             tone: "caution",
           },
         ],
@@ -721,8 +739,8 @@ export const INVOICING_GUIDES: readonly Guide[] = [
           {
             steps: [
               {
-                title: "Upload and preview",
-                body: "Paste or upload the HTML and CSS. The preview fills it in with a sample document.",
+                title: "Write and preview",
+                body: "Paste your HTML and CSS into the **HTML** and **CSS** tabs. **Preview** fills it in with a sample document, and **Left out when printing** lists anything the safety rules removed.",
               },
               {
                 title: "Set it as a default",
@@ -743,7 +761,7 @@ export const INVOICING_GUIDES: readonly Guide[] = [
             check: [
               "The preview with your layout and the sample's values filled in",
               "No placeholders left showing as {{…}} in the PDF",
-              "Your images showing, from data: URIs or uploaded assets",
+              "Your images showing, uploaded with the Image button or as data: URIs",
             ],
           },
         ],
@@ -772,7 +790,7 @@ export const INVOICING_GUIDES: readonly Guide[] = [
         blocks: [
           { where: "Invoicing → Customers" },
           {
-            p: "Name, email, address, tax number, currency and payment terms. A customer you type on a new invoice is saved here. Each customer's page lists their documents and what they owe.",
+            p: "Name, email, billing address and their tax number. A customer you add on a new invoice is saved here. Each customer's page shows what they owe, this year's sales, their documents and a **Statement**. With Pro it also holds the customer's own template, labels, custom fields and portal link.",
           },
         ],
       },
@@ -780,7 +798,7 @@ export const INVOICING_GUIDES: readonly Guide[] = [
         heading: "Presets",
         blocks: [
           {
-            p: "A preset is a starting point for an invoice you send often: the lines, tax, terms, notes and template. Save one from any document, then choose it on a new one.",
+            p: "A preset is a starting point for a document you send often: the customer, currency, terms and lines, with the notes, footer and template. In the editor, **Presets → Save these details as a preset…**, then pick it from **Presets** on a new one.",
           },
           {
             table: {
@@ -797,7 +815,7 @@ export const INVOICING_GUIDES: readonly Guide[] = [
         heading: "Bulk invoicing (Pro)",
         blocks: [
           {
-            p: "Make many invoices at once from a CSV, one row per line or per invoice, then send them in one batch. Useful for monthly members, tenants or wholesale customers.",
+            p: "Invoicing → Overview → **Bulk invoicing**. Upload a CSV with one row per line (rows that share an **Invoice** value become one invoice; leave it blank for one invoice per row), match the columns, check every row, then save them as drafts, issue them, or issue and email them. Useful for monthly members, tenants or wholesale customers.",
           },
           PRO,
         ],
@@ -822,33 +840,36 @@ export const INVOICING_GUIDES: readonly Guide[] = [
     category: "invoicing",
     title: "Customer statements and who owes you",
     summary:
-      "Send a customer a statement of everything they owe, see who's overdue at a glance, and report sales by customer, by item and by tax rate.",
+      "Send a customer a statement of everything they owe, see who's overdue in AR aging, and report sales by customer, by item and by tax rate.",
     sections: [
       {
         heading: "Customer statements",
         blocks: [
           { where: "Invoicing → Customers → a customer → Statement" },
           {
-            p: "Every invoice, credit note and payment for the customer over a period, with the balance. Download it as a PDF to send or keep.",
+            p: "What the customer owed at the start of a period, every document and payment in it with a running balance, what they owe at the end, and how late it is. One currency at a time. Download it as a PDF, or email it to the customer.",
           },
         ],
       },
       {
         heading: "Who owes you",
         blocks: [
-          { where: "Invoicing → Overview" },
+          { where: "Invoicing → Reports → AR aging" },
           {
-            p: "**AR aging** splits what's unpaid by how late it is, for each customer. An example, made up:",
+            p: "**AR aging** splits what's unpaid by how late it is, for each customer, as of any day. Open a customer to see their documents. An example, made up:",
           },
           {
             table: {
-              head: ["Customer", "Current", "1–30 days", "31–60 days", "Over 60"],
+              head: ["Customer", "Current", "1–30", "31–60", "61–90", "Over 90"],
               rows: [
-                ["Harbour Studio", "1,050.00", "", "", ""],
-                ["Cedar Bookkeeping", "450.00", "450.00", "", ""],
-                ["Northwind Prints", "", "", "900.00", ""],
+                ["Harbour Studio", "1,050.00", "", "", "", ""],
+                ["Cedar Bookkeeping", "450.00", "450.00", "", "", ""],
+                ["Northwind Prints", "", "", "900.00", "", ""],
               ],
             },
+          },
+          {
+            p: "The Overview shows what's owed and overdue at a glance, and each customer's page has a **How late** strip.",
           },
         ],
       },
@@ -859,7 +880,7 @@ export const INVOICING_GUIDES: readonly Guide[] = [
             list: [
               "**Sales by customer** and **sales by item** for any period.",
               "**Tax summary:** tax charged on your documents, by rate.",
-              "**CSV export** of any list or report, for your spreadsheet or accountant.",
+              "A **CSV download** and a print layout for each report, for your spreadsheet or accountant.",
             ],
           },
         ],
@@ -868,7 +889,7 @@ export const INVOICING_GUIDES: readonly Guide[] = [
         heading: "Customer portal (Pro)",
         blocks: [
           {
-            p: "One link where a customer sees every document you've sent them and pays what's open.",
+            p: "One link where a customer sees what they owe, every document you've sent them, quotes waiting for an answer and a statement, with no sign-in. Each document opens its own page, where they can pay. Make the link on the customer's page (**Portal link**); make a new one or turn it off at any time.",
           },
           PRO,
         ],
@@ -958,7 +979,7 @@ export const INVOICING_GUIDES: readonly Guide[] = [
               "“Credit 300.00 on invoice INV-0042 for the returned goods.”",
               "“Invoice Cedar Bookkeeping 450.00 on the 1st of every month for a year.” (create_recurring_invoice)",
               "“Who owes me money, and how late is it?” (ar_aging)",
-              "“Send Harbour Studio a statement for this year.” (customer_statement)",
+              "“Send Harbour Studio a statement for this year.” (customer_statement, send_customer_statement)",
             ],
           },
           {
