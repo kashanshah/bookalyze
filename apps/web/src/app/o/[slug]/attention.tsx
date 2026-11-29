@@ -336,7 +336,7 @@ async function attentionItems(tx: Transaction, ctx: OrgContext, today: string): 
         href:
           requests.count === 1 && requests.orderId
             ? `${base}/commerce/orders/${requests.orderId}`
-            : `${base}/commerce/invoice-requests`,
+            : `${base}/invoicing/amazon-requests`,
         tone: "warning",
       });
     }

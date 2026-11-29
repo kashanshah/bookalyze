@@ -9,6 +9,7 @@ import {
   formatDecimal,
   formatDocumentNumber,
   type InvoiceDocumentKind,
+  isMarketplaceSource,
   isOpen,
   type LedgerAccount,
   type LineType,
@@ -263,6 +264,18 @@ async function lockDocument(tx: Transaction, id: string): Promise<DocumentRow> {
   return row;
 }
 
+/**
+ * Marketplace order invoices never reach the books (core `documentPostsToBooks`): the sale is
+ * already there through the marketplace's settlements. Refuses anything that would post one.
+ */
+function refuseMarketplace(doc: DocumentRow, what: string): void {
+  if (isMarketplaceSource(doc.source)) {
+    throw new InvoicingError(
+      `This invoice is for a marketplace order, already paid there and in your books through its settlements, so it can't be ${what}. Correct it from the order.`,
+    );
+  }
+}
+
 async function storedLines(tx: Transaction, documentId: string) {
   return tx
     .select()
@@ -307,6 +320,7 @@ async function postDocument(
   options: { counterAccountId: string; postAs: InvoiceDocumentKind },
 ): Promise<string | null> {
   if (documentKindInfo(options.postAs).posting === "none") return null;
+  refuseMarketplace(doc, "posted");
   const income = await defaultIncomeAccount(tx, ctx.orgId);
   const itemIds = lines.map((l) => l.itemId).filter((id): id is string => Boolean(id));
   const items = itemIds.length
@@ -413,6 +427,7 @@ export type IssueResult = {
  */
 export async function issueDocument(tx: Transaction, input: IssueInput): Promise<IssueResult> {
   const doc = await lockDocument(tx, input.documentId);
+  refuseMarketplace(doc, "issued again");
   if (doc.status !== "draft") throw new InvoicingError("This document is already issued.");
   const kind = doc.kind as InvoiceDocumentKind;
   const info = documentKindInfo(kind);
@@ -651,6 +666,7 @@ async function receivableLeft(tx: Transaction, doc: DocumentRow, receivable: str
  */
 export async function recordDocumentPayment(tx: Transaction, input: PaymentInput) {
   const doc = await lockDocument(tx, input.documentId);
+  refuseMarketplace(doc, "given a payment");
   const kind = doc.kind as InvoiceDocumentKind;
   const info = documentKindInfo(kind);
   const paidFlow = info.posting === "paid";
@@ -811,6 +827,7 @@ export async function voidDocument(
   input: Ctx & { documentId: string; reason: string | null },
 ): Promise<DocumentRow> {
   const doc = await lockDocument(tx, input.documentId);
+  refuseMarketplace(doc, "voided");
   if (doc.status === "draft") throw new InvoicingError("A draft is deleted, not voided.");
   if (doc.status === "void") throw new InvoicingError("This document is already void.");
 

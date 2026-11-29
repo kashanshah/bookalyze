@@ -22,6 +22,8 @@ export type NavItem = {
   label: string;
   /** Path relative to the organization root, e.g. "/accounting/transactions". */
   href: string;
+  /** Shown only while this other module is on too (Invoicing's Amazon requests need Commerce). */
+  requiresModule?: ModuleKey;
 };
 
 export type ModuleManifest = {
@@ -89,7 +91,6 @@ export const modules: Record<ModuleKey, ModuleManifest> = {
     features: ["commerce.channels", "commerce.orders", "commerce.settlements", "commerce.listings"],
     nav: [
       { label: "Orders", href: "/commerce/orders" },
-      { label: "Invoice requests", href: "/commerce/invoice-requests" },
       { label: "Listing watch", href: "/commerce/watch" },
       { label: "Settlements", href: "/commerce/settlements" },
       { label: "Channel profit", href: "/commerce/profit" },
@@ -188,6 +189,8 @@ export const modules: Record<ModuleKey, ModuleManifest> = {
       { label: "Other documents", href: "/invoicing/documents" },
       { label: "Recurring", href: "/invoicing/recurring" },
       { label: "Customers", href: "/invoicing/customers" },
+      // Buyers asking for an invoice on a marketplace order (forwarded Amazon emails).
+      { label: "Amazon requests", href: "/invoicing/amazon-requests", requiresModule: "commerce" },
       { label: "Items", href: "/invoicing/items" },
       { label: "Templates", href: "/invoicing/templates" },
       { label: "Settings", href: "/invoicing/settings" },
@@ -219,6 +222,13 @@ export const modules: Record<ModuleKey, ModuleManifest> = {
     status: "available",
   },
 };
+
+/** A module's navigation for a company: items that need another module only while it's on. */
+export function moduleNav(key: ModuleKey, activeModules: readonly ModuleKey[]): NavItem[] {
+  return modules[key].nav.filter(
+    (item) => !item.requiresModule || activeModules.includes(item.requiresModule),
+  );
+}
 
 /** The module that owns a URL segment under the organization root (e.g. "company" → entity). */
 export function moduleForSegment(segment: string): ModuleManifest | undefined {

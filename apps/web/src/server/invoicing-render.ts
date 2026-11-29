@@ -1,5 +1,6 @@
 import "server-only";
 import {
+  BUILTIN_TEMPLATE_INFO,
   BUILTIN_TEMPLATE_NAMES,
   buildRenderModel,
   builtinDesign,
@@ -7,7 +8,12 @@ import {
   type DocumentStatus,
   INVOICING_PRO_FEATURES,
   isBuiltinTemplateName,
+  isMarketplaceSource,
   isOpen,
+  MARKETPLACE_DEFAULT_TEMPLATE,
+  marketplaceRenderParts,
+  type OrderInvoice,
+  orderInvoiceFileName,
   parseDesign,
   type RenderBrand,
   type RenderDocumentInput,
@@ -17,11 +23,13 @@ import {
   type RenderSeller,
   type RenderSettings,
   type RenderTemplate,
+  readOrderInvoiceSnapshot,
   renderDocumentHtml,
   type TaxRef,
 } from "@bookalyze/core";
 import {
   type DocumentDetail,
+  type DocumentRow,
   getContact,
   getDocument,
   getDocumentRow,
@@ -322,6 +330,7 @@ export async function renderDocument(
   return inOrg(ctx, async (tx) => {
     const doc = await getDocument(tx, documentId);
     if (!doc) return null;
+    if (isMarketplaceSource(doc.source)) return renderMarketplaceDocument(tx, ctx, doc, target);
     const related = doc.relatedDocumentId ? await getDocumentRow(tx, doc.relatedDocumentId) : null;
     return render(tx, ctx, partsOfDocument(doc, related?.numberText ?? null), target);
   });
@@ -435,4 +444,142 @@ export async function loadPreviewContext(ctx: InvoicingContext): Promise<{
       missingAddress: basics.missingAddress,
     };
   });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Marketplace order invoices (PR 8)
+
+/**
+ * Prints an order invoice's frozen figures with a template. Already paid on the marketplace, so
+ * no payment instructions or Pay now; the brand is the company's current one (as the original
+ * order invoices were). Custom labels follow Pro; the "Made with Bookalyze" badge is never
+ * forced on an order invoice.
+ */
+function renderMarketplaceSnapshot(input: {
+  snapshot: OrderInvoice;
+  status: DocumentStatus;
+  countryCode: string;
+  brand: DocumentBrand;
+  template: RenderTemplate;
+  pageSize: DocumentPageSize;
+  labels: Record<string, string> | null;
+  target: RenderTarget;
+}): RenderedDocument {
+  const parts = marketplaceRenderParts(input.snapshot, {
+    status: input.status,
+    countryCode: input.countryCode,
+  });
+  const model = buildRenderModel({
+    ...parts,
+    brand: renderBrandOf(input.brand, input.target),
+    settings: {
+      paymentInstructions: null,
+      payNow: null,
+      labels: input.labels,
+      forceBadge: false,
+    },
+  });
+  const html = renderDocumentHtml(model, input.template, {
+    fontBaseUrl: input.target === "pdf" ? PDF_FONT_BASE : BROWSER_FONT_BASE,
+  });
+  return {
+    html,
+    model,
+    fileName: orderInvoiceFileName(input.snapshot.number),
+    pageSize: input.pageSize,
+    letterhead:
+      input.target === "pdf" && input.brand.letterhead
+        ? {
+            bytes: input.brand.letterhead.bytes,
+            contentType: input.brand.letterhead.contentType,
+            pages: input.brand.letterheadPages,
+          }
+        : null,
+  };
+}
+
+async function renderMarketplaceDocument(
+  tx: Transaction,
+  ctx: InvoicingContext,
+  doc: Pick<
+    DocumentRow,
+    "kind" | "status" | "templateId" | "builtinTemplate" | "data" | "numberText"
+  >,
+  target: RenderTarget,
+): Promise<RenderedDocument | null> {
+  const snapshot = readOrderInvoiceSnapshot(doc.data);
+  if (!snapshot) return null;
+  const [settings, brand] = await Promise.all([getInvoicingSettings(tx), loadDocumentBrand(tx)]);
+  const { template, pageSize } = await resolveTemplate(
+    tx,
+    ctx,
+    {
+      kind: doc.kind,
+      status: doc.status as DocumentStatus,
+      templateId: doc.templateId,
+      builtinTemplate:
+        doc.builtinTemplate ?? (doc.templateId ? null : MARKETPLACE_DEFAULT_TEMPLATE),
+    },
+    settings,
+  );
+  return renderMarketplaceSnapshot({
+    // The number as issued wins (an old order invoice saved before numbers were printed).
+    snapshot: { ...snapshot, number: doc.numberText || snapshot.number },
+    status: doc.status as DocumentStatus,
+    countryCode: ctx.profile.countryCode,
+    brand,
+    template,
+    pageSize,
+    labels: hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customFields)
+      ? (settings?.labels ?? null)
+      : null,
+    target,
+  });
+}
+
+/** An order's invoice (a marketplace document) printed to PDF with its template. */
+export async function printMarketplaceDocument(
+  ctx: InvoicingContext,
+  doc: DocumentRow,
+): Promise<{ bytes: Uint8Array; fileName: string } | null> {
+  const rendered = await inOrg(ctx, (tx) => renderMarketplaceDocument(tx, ctx, doc, "pdf"));
+  if (!rendered) return null;
+  return { bytes: await printDocument(rendered), fileName: rendered.fileName };
+}
+
+/**
+ * A sample order invoice printed with the "Amazon order" template and unsaved brand settings,
+ * for Company → Brand. Never saved or numbered.
+ */
+export async function printOrderInvoiceSample(input: {
+  snapshot: OrderInvoice;
+  countryCode: string;
+  brand: DocumentBrand;
+}): Promise<Uint8Array> {
+  const design = builtinDesign(MARKETPLACE_DEFAULT_TEMPLATE);
+  const rendered = renderMarketplaceSnapshot({
+    snapshot: input.snapshot,
+    status: "paid",
+    countryCode: input.countryCode,
+    brand: input.brand,
+    template: { engine: "design", design },
+    pageSize: design.page.size,
+    labels: null,
+    target: "pdf",
+  });
+  return printDocument(rendered);
+}
+
+/** Which templates an order invoice can print with: built-ins, and the company's own with Pro. */
+export async function marketplaceTemplateChoices(
+  ctx: InvoicingContext,
+): Promise<{ value: string; label: string; custom: boolean }[]> {
+  const builtins = BUILTIN_TEMPLATE_NAMES.map((name) => ({
+    value: name,
+    label: BUILTIN_TEMPLATE_INFO[name].label,
+    custom: false,
+  }));
+  if (!hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customTemplates)) return builtins;
+  const own = await inOrg(ctx, (tx) => listTemplates(tx));
+  return [...builtins, ...own.map((t) => ({ value: t.id, label: t.name, custom: true }))];
 }

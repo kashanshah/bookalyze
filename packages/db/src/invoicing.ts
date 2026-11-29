@@ -657,7 +657,20 @@ export type DocumentListRow = Pick<
   | "sentAt"
   | "viewedAt"
   | "createdAt"
-> & { contactName: string | null };
+  | "source"
+> & {
+  contactName: string | null;
+  /** Marketplace order invoices: where it was paid ("Amazon.ae"). */
+  marketplace: string | null;
+};
+
+/** The customer's name, or a marketplace buyer's (marketplace documents have no contact). */
+const listContactName = sql<
+  string | null
+>`coalesce(${contacts.name}, nullif(${documents.data}->'orderInvoice'->'buyer'->>'name', ''), nullif(${documents.data}->'orderInvoice'->'buyer'->>'company', ''))`;
+const listMarketplace = sql<
+  string | null
+>`case when ${documents.source} = 'marketplace_order' then ${documents.data}->'order'->>'marketplace' end`;
 
 function listWhere(filter: DocumentListFilter): SQL | undefined {
   const where: SQL[] = [];
@@ -685,6 +698,7 @@ function listWhere(filter: DocumentListFilter): SQL | undefined {
       ilike(documents.reference, q),
       ilike(documents.poNumber, q),
       ilike(contacts.name, q),
+      sql`${documents.data}->'orderInvoice'->'buyer'->>'name' ilike ${q}`,
     );
     if (match) where.push(match);
   }
@@ -705,7 +719,7 @@ export async function listDocuments(
         numberText: documents.numberText,
         status: documents.status,
         contactId: documents.contactId,
-        contactName: contacts.name,
+        contactName: listContactName,
         currency: documents.currency,
         issueDate: documents.issueDate,
         dueDate: documents.dueDate,
@@ -715,6 +729,8 @@ export async function listDocuments(
         sentAt: documents.sentAt,
         viewedAt: documents.viewedAt,
         createdAt: documents.createdAt,
+        source: documents.source,
+        marketplace: listMarketplace,
       })
       .from(documents)
       .leftJoin(contacts, eq(contacts.id, documents.contactId))
@@ -849,7 +865,7 @@ export async function relatedDocuments(tx: Transaction, id: string): Promise<Doc
       numberText: documents.numberText,
       status: documents.status,
       contactId: documents.contactId,
-      contactName: contacts.name,
+      contactName: listContactName,
       currency: documents.currency,
       issueDate: documents.issueDate,
       dueDate: documents.dueDate,
@@ -859,6 +875,8 @@ export async function relatedDocuments(tx: Transaction, id: string): Promise<Doc
       sentAt: documents.sentAt,
       viewedAt: documents.viewedAt,
       createdAt: documents.createdAt,
+      source: documents.source,
+      marketplace: listMarketplace,
     })
     .from(documents)
     .leftJoin(contacts, eq(contacts.id, documents.contactId))

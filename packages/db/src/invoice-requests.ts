@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Database, Transaction } from "./client";
-import { invoiceInboxes, invoiceRequests, orderInvoices, orders } from "./schema/commerce";
+import { invoiceInboxes, invoiceRequests, orders } from "./schema/commerce";
+import { documents } from "./schema/invoicing";
 
 /** Invoice requests and the forwarding inbox they arrive by. Run inside `withOrg()` unless noted. */
 
@@ -132,12 +133,18 @@ export async function listInvoiceRequests(
       status: invoiceRequests.status,
       requestedAt: invoiceRequests.requestedAt,
       resolvedAt: invoiceRequests.resolvedAt,
-      invoiceId: orderInvoices.id,
-      invoiceNumber: sql<string | null>`${orderInvoices.snapshot}->>'number'`,
-      sentAt: orderInvoices.sentAt,
+      invoiceId: documents.id,
+      invoiceNumber: documents.numberText,
+      sentAt: documents.sentAt,
     })
     .from(invoiceRequests)
-    .leftJoin(orderInvoices, eq(orderInvoices.orderId, invoiceRequests.orderId))
+    .leftJoin(
+      documents,
+      and(
+        eq(documents.source, "marketplace_order"),
+        eq(documents.sourceId, sql`${invoiceRequests.orderId}::text`),
+      ),
+    )
     .where(filters.status ? eq(invoiceRequests.status, filters.status) : undefined)
     .orderBy(desc(invoiceRequests.requestedAt))
     .limit(filters.limit ?? 100);
@@ -202,17 +209,6 @@ export async function setInvoiceRequestStatus(
     )
     .returning({ id: invoiceRequests.id });
   return rows.length;
-}
-
-/** Records that the invoice went to the buyer through the marketplace. */
-export async function markOrderInvoiceSent(
-  tx: Transaction,
-  input: { id: string; userId: string | null; at?: Date },
-) {
-  await tx
-    .update(orderInvoices)
-    .set({ sentAt: input.at ?? new Date(), sentBy: input.userId })
-    .where(eq(orderInvoices.id, input.id));
 }
 
 /** Notes that a file came in on the receipts address. */

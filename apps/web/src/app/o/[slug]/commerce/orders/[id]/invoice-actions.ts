@@ -19,9 +19,11 @@ const buyerSchema = z.object({
   company: z.string().trim().max(200),
   taxNumber: z.string().trim().max(50),
   address: z.string().trim().max(500),
+  /** A built-in template's name ("amazon_order", "classic"…) or one of the company's own (Pro). */
+  template: z.string().trim().max(64).optional(),
 });
 
-function buyerOf(input: z.infer<typeof buyerSchema>): InvoiceBuyer {
+function buyerOf(input: Omit<z.infer<typeof buyerSchema>, "template">): InvoiceBuyer {
   const blank = (value: string) => value || null;
   return {
     name: blank(input.name),
@@ -76,7 +78,7 @@ export async function loadInvoiceDraftAction(
   return loadOrderInvoiceDraft(ctx, order.id);
 }
 
-/** Saves the invoice PDF. The first save assigns INV-0001; correcting it keeps that number. `orderId` is the order's id or its marketplace order number; `input` is { name, company, taxNumber, address } (empty strings for blanks), as loadInvoiceDraftAction suggests. */
+/** Saves the order's invoice (an Invoicing document, already paid on the marketplace, never posted to the books) and prints its PDF. The first save takes the next number in the invoice series; correcting it keeps that number. `orderId` is the order's id or its marketplace order number; `input` is { name, company, taxNumber, address } (empty strings for blanks) as loadInvoiceDraftAction suggests, plus an optional `template` (a built-in name such as "amazon_order", or a custom template's id with Invoicing Pro). */
 export async function saveOrderInvoiceAction(
   slug: string,
   orderId: string,
@@ -90,19 +92,22 @@ export async function saveOrderInvoiceAction(
   if (!parsed.success) {
     return { ok: false, message: "Check the buyer's details and try again." };
   }
-  const buyer = buyerOf(parsed.data);
-  const result = await issueOrderInvoice(ctx, order.id, buyer);
+  const { template, ...fields } = parsed.data;
+  const buyer = buyerOf(fields);
+  const result = await issueOrderInvoice(ctx, order.id, buyer, template ?? null);
   if (!result.ok) return result;
   await inOrg(ctx, (tx) =>
     audit(tx, {
       orgId: ctx.org.id,
       actorUserId: ctx.session.user.id,
       action: result.created ? "order_invoice.created" : "order_invoice.corrected",
-      entityType: "order_invoice",
+      entityType: "document",
       entityId: result.id,
       // Which buyer details changed, not the details: audit rows can never be erased.
       after: {
         number: result.number,
+        source: "marketplace_order",
+        template: template ?? null,
         changed: (Object.keys(buyer) as (keyof typeof buyer)[]).filter(
           (k) => (result.before?.[k] ?? null) !== (buyer[k] ?? null),
         ),
@@ -110,6 +115,7 @@ export async function saveOrderInvoiceAction(
     }),
   );
   revalidatePath(`/o/${slug}/commerce/orders`, "layout");
+  revalidatePath(`/o/${slug}/invoicing`, "layout");
   return { ok: true, id: result.id, number: result.number };
 }
 
@@ -135,6 +141,7 @@ export async function sendInvoiceToAmazonAction(
     }),
   );
   revalidatePath(`/o/${slug}/commerce`, "layout");
+  revalidatePath(`/o/${slug}/invoicing`, "layout");
   revalidatePath(`/o/${slug}`);
   return result;
 }
@@ -155,6 +162,7 @@ export async function setInvoiceRequestStatusAction(
   );
   if (!changed) return { ok: false, message: "This request is no longer here." };
   revalidatePath(`/o/${slug}/commerce`, "layout");
+  revalidatePath(`/o/${slug}/invoicing`, "layout");
   revalidatePath(`/o/${slug}`);
   return { ok: true };
 }

@@ -1,4 +1,4 @@
-import { modules } from "@bookalyze/core";
+import { moduleNav, modules } from "@bookalyze/core";
 import { Blocks, CreditCard, Home, LifeBuoy, Settings2, Sparkles, Users } from "lucide-react";
 import Link from "next/link";
 import { Brand } from "@/components/brand";
@@ -41,6 +41,7 @@ export function SidebarContent({ ctx, orgs }: { ctx: OrgContext; orgs: OrgItem[]
               .filter((key) => modules[key].nav.length > 0)
               .map((key) => {
                 const m = modules[key];
+                const nav = moduleNav(key, ctx.activeModules);
                 const Icon = MODULE_ICONS[key];
                 return (
                   <div key={key} className="grid gap-0.5">
@@ -48,9 +49,9 @@ export function SidebarContent({ ctx, orgs }: { ctx: OrgContext; orgs: OrgItem[]
                       <Icon />
                       <span className="flex-1">{m.label}</span>
                     </NavLink>
-                    {m.nav.length > 1 ? (
+                    {nav.length > 1 ? (
                       <div className="ms-[22px] grid gap-0.5 border-s ps-2">
-                        {m.nav.map((item) => (
+                        {nav.map((item) => (
                           <NavLink
                             key={item.href}
                             href={`${base}${item.href}`}

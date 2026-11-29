@@ -25,6 +25,9 @@ sending (PR 4): emailing documents
 with the PDF, the customer's hosted page (view, PDF, accept or decline a quote), payment
 reminders, recurring invoices, late fees as debit notes, customer statements, and three more MCP
 operations. Before that, the same day, the Invoicing app (PR 3): screens, the editor
+_Last updated: 2026-11-29, Amazon in Invoicing (PR 8 of docs/INVOICING.md): order invoices are
+documents that never post, printed with templates, invoice requests under Invoicing. Before that,
+the Invoicing app (PR 3 of docs/INVOICING.md): screens, the editor
 with live preview, posting to the books, payments, void and convert, items, templates and
 settings, eleven API and MCP operations, and Invoicing switched on for every company. Before that,
 the same day, Invoicing rendering (PR 2): the template design
@@ -886,8 +889,8 @@ steps and its column names; adding software is a data change in `IMPORT_SOURCES`
   lists the invoice message (core `messagingAllowsInvoice`), uploads the saved PDF through the
   Uploads API (`uploadDestinations/messaging/v1/orders/{id}/messages/invoice`, Content-MD5),
   then `POST /messaging/v1/orders/{id}/messages/invoice` with it attached (server `amazon.ts`
-  `canSendInvoice` / `sendInvoice`, Buyer Communication role). `order_invoices.sent_at` /
-  `sent_by` record it, the order's invoice request closes, and it's audited
+  `canSendInvoice` / `sendInvoice`, Buyer Communication role). `documents.sent_at` (`order_invoices.sent_at` /
+  `sent_by` before PR 8) record it, the order's invoice request closes, and it's audited
   (`order_invoice.sent`). Downloading for Seller Central stays available.
 - **By order number (API/MCP):** `loadInvoiceDraftAction`, `saveOrderInvoiceAction` and
   `sendInvoiceToAmazonAction` take the order's id or its marketplace order number
@@ -904,7 +907,7 @@ steps and its column names; adding software is a data change in `IMPORT_SOURCES`
   security-definer `invoice_inbox_org()`. Core `parseInvoiceRequestEmail` reads "Invoice request
   from Amazon customer <name> (Order: <id>)". One row per order: the same email again changes
   nothing, a newer one reopens it. Any other email's subject is kept, so Gmail's forwarding
-  confirmation code shows on Commerce → Invoice requests, with the setup steps. Home's Needs your
+  confirmation code shows on Invoicing → Amazon requests (Commerce until PR 8), with the setup steps. Home's Needs your
   attention shows "N buyers are waiting for an invoice". The order page shows the request, with
   Answered / Dismiss for one handled elsewhere. The PDF uses standard fonts, so a name
   outside Latin-1 is left off the file (the dialog still shows what was typed).
@@ -1247,6 +1250,52 @@ says card payments are coming); payments are recorded only with `STRIPE_CONNECT_
   marketing `pricing.test.ts` checks every sold package is on the site or waiting for PR 10; e2e
   "free invoicing: signs up with no card…" (the Stripe stand-in now has the invoicing prices,
   shows "No card needed" for `if_required` at $0, and cancels subscriptions).
+### Invoicing, PR 8: Amazon in Invoicing (2026-11-29)
+
+- **Order invoices are documents.** An order's customer invoice is a `documents` row with
+  `source = 'marketplace_order'` and `source_id` = the order's id (one per order:
+  `documents_marketplace_order_key`). It's an invoice issued already **paid**, with the order's
+  own figures (Amazon's total is the total) and the printed order invoice frozen in
+  `data.orderInvoice` (core `marketplaceDocumentFields`, `marketplaceRenderParts`).
+- **Never posts.** The sale is already in the books through settlements. Core
+  `documentPostsToBooks({ kind, source })` is false for any marketplace document; db
+  `issueDocument`, `recordDocumentPayment`, `voidDocument` and posting refuse one ("Correct it
+  from the order"); duplicate and convert refuse it too (a credit note would reverse a booked
+  sale); and the database checks `documents_marketplace_never_posts` (no journal entry, ever).
+  Lists and the document page say **Paid on Amazon.ae**; the document page only offers the PDF
+  and Open the order.
+- **Issuing** (`server/order-invoices.ts`): the order dialog creates or corrects the document,
+  with a **template** picker: every built-in (default **Amazon order**) and, with Invoicing Pro,
+  the company's own; an invoice already printing with a custom template keeps it after Pro ends.
+  A new invoice takes the next number of the shared invoice series and prints it with the
+  series' prefix and suffix (Invoicing → Settings, seeded from Brand). Correcting keeps the id,
+  number and date. The PDF is printed with the template engine and Chromium straight away and
+  kept (`storeOrderInvoicePdf`); a print failure only means it's printed on the first download.
+- **Send to Amazon** is unchanged: same Messaging checks and upload, same file name
+  (`orderInvoiceFileName`: "INV-0001.pdf"), now the stored template PDF (printed first if there
+  isn't one). It sets `documents.sent_at` and adds a "Sent to the buyer through Amazon" event.
+- **Data migration** (`0107_amazon_invoicing`): `move_order_invoices_to_documents(p_order uuid
+  default null)` copies each `order_invoices` row with its **id**, number, printed number, stored
+  file (storage key and file name) and sent date, plus issued/sent events. Idempotent (skips an
+  order that has its document, an id or a number already used); the migration runs it once for
+  everyone, and the app runs it for one order (as the caller, under RLS) when it meets an invoice
+  an older app version saved while the deploy was going out (`getMarketplaceDocument`, the
+  download route). `order_invoices` stays, untouched and marked deprecated, for a rollback; the
+  series keeps counting past its highest number. Old download links
+  (`/api/o/[slug]/invoices/[id]`) keep working because ids are kept.
+- **Amazon requests** moved to Invoicing (`/invoicing/amazon-requests`). The nav item has
+  `requiresModule: "commerce"` (core `moduleNav`), so it only shows with Commerce on. Commerce →
+  Orders links to it, Home's attention item points there, and `/commerce/invoice-requests`
+  redirects permanently.
+- **Retired:** `server/invoice-pdf.ts` (pdf-lib). Company → Brand's preview prints a sample with
+  the Amazon order template (`printOrderInvoiceSample`). pdf-lib stays only for drawing the
+  letterhead under Chromium PDFs (`pdf-render.ts`).
+- **Tests:** core `invoicing-marketplace.test.ts` (mapping, never posts, every built-in prints
+  it); db `marketplace-documents.test.ts` (migration mapping, re-run, late adoption, series,
+  correction, never posts, lists and requests).
+- **Not decided (owner):** order invoices never carry the "Made with Bookalyze" badge; they show
+  in Invoicing's invoice lists (not in payments or AR); an order deleted with its channel leaves
+  its invoice.
 
 ### Phase 3, slice 3: Amazon review requests
 
@@ -4023,7 +4072,7 @@ Pick from the top. Each item is roughly one PR. Tick items here as they land.
 - [x] PR 6: billing. The $0 plan without a card, the invoicing packages sold, invoicing-only
   sign-up. Needs the owner's Stripe prices before it ships (docs/INVOICING.md §9).
 - [ ] PR 7: Stripe Connect Pay now.
-- [ ] PR 8: Amazon order invoices and invoice requests in Invoicing.
+- [x] PR 8: Amazon order invoices and invoice requests in Invoicing.
 - [ ] PR 9: invoicing reports.
 - [ ] PR 10: marketing. Landing page, feature pages, guides, blog, free generator.
 

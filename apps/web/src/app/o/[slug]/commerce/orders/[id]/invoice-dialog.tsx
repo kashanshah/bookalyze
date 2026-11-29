@@ -6,6 +6,7 @@ import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Amount } from "@/components/accounting/amount";
 import { Button } from "@/components/ui/button";
+import { Combobox } from "@/components/ui/combobox";
 import {
   Dialog,
   DialogContent,
@@ -77,6 +78,7 @@ function InvoiceForm({
     taxNumber: "",
     address: "",
   });
+  const [template, setTemplate] = useState("amazon_order");
   const [loadError, setLoadError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -87,6 +89,7 @@ function InvoiceForm({
       if (result.ok) {
         setDraft(result.draft);
         setBuyer(result.draft.buyer);
+        setTemplate(result.draft.template);
       } else {
         setLoadError(result.message);
       }
@@ -130,7 +133,7 @@ function InvoiceForm({
       onSubmit={(event) => {
         event.preventDefault();
         startTransition(async () => {
-          const result = await saveOrderInvoiceAction(slug, orderId, buyer);
+          const result = await saveOrderInvoiceAction(slug, orderId, { ...buyer, template });
           if (result.ok) {
             toast.success(
               mode === "create"
@@ -149,7 +152,7 @@ function InvoiceForm({
         <DialogDescription>
           {draft.existingNumber
             ? "Correcting this keeps the same invoice number."
-            : "A number is assigned when you save. Amazon has already collected the payment."}
+            : "A number from your invoice series is assigned when you save. Amazon has already collected the payment, so it isn't posted to your books again."}
         </DialogDescription>
       </DialogHeader>
 
@@ -233,6 +236,24 @@ function InvoiceForm({
             autoComplete="off"
             rows={2}
             maxLength={500}
+          />
+        </Field>
+
+        <Field
+          label="Template"
+          htmlFor="invoice-template"
+          hint="How the PDF looks. Amazon order shows the order number, marketplace and date."
+        >
+          <Combobox
+            id="invoice-template"
+            options={draft.templates.map((t) => ({
+              value: t.value,
+              label: t.label,
+              group: t.custom ? "Your templates" : "Built in",
+            }))}
+            value={template}
+            onChange={setTemplate}
+            searchable={draft.templates.length > 8}
           />
         </Field>
 

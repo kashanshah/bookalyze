@@ -4,8 +4,14 @@ import { brandSchema } from "@/lib/validation/brand";
 import { inOrg } from "@/server/accounting";
 import { documentBrandFrom } from "@/server/brand";
 import { getEntityContext } from "@/server/compliance";
-import { renderOrderInvoicePdf } from "@/server/invoice-pdf";
+import { printOrderInvoiceSample } from "@/server/invoicing-render";
+import { logError } from "@/server/log";
 import { sampleInvoice } from "@/server/order-invoices";
+import { PdfRenderError } from "@/server/pdf-render";
+
+// Printed with Chromium (the "Amazon order" template): Node only, time for a cold start.
+export const runtime = "nodejs";
+export const maxDuration = 60;
 
 /** A brand file for the preview, if it's this company's and of a usable type. */
 async function assetOf(tx: Transaction, id: string | null, types: readonly string[]) {
@@ -42,7 +48,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
       brand: await documentBrandFrom({ ...settings, logo, letterhead, saved: false }),
     };
   });
-  const bytes = await renderOrderInvoicePdf(invoice, brand);
+  let bytes: Uint8Array;
+  try {
+    bytes = await printOrderInvoiceSample({
+      snapshot: invoice,
+      countryCode: ctx.profile.countryCode,
+      brand,
+    });
+  } catch (error) {
+    if (!(error instanceof PdfRenderError)) throw error;
+    logError("brand.preview_failed", error, { orgId: ctx.org.id });
+    return new Response("The preview couldn't be made. Try again in a moment.", { status: 503 });
+  }
   return new Response(new Uint8Array(bytes), {
     headers: {
       "Content-Type": "application/pdf",
