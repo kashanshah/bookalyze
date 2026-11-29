@@ -34,6 +34,8 @@ let orgId: string;
 let customerId: string;
 let gstId: string;
 const code: Record<string, string> = {};
+/** Account id → its code (or system key when it has no code), for reading entries back. */
+const codeById: Record<string, string> = {};
 let usdBank: string;
 let tokenSeq = 0;
 
@@ -96,9 +98,12 @@ async function issue(id: string, fxRate = "1") {
 /** Signed base amounts per account code for one entry. */
 async function entryLines(entryId: string) {
   const lines = await scoped((tx) => tx.select().from(schema.journalLines).where(eqEntry(entryId)));
-  const byId = Object.fromEntries(Object.entries(code).map(([k, v]) => [v, k]));
+  // Accounts made on demand (exchange gains, Stripe clearing…) aren't in the map yet.
+  for (const a of await scoped((tx) => tx.select().from(schema.accounts))) {
+    codeById[a.id] = a.code ?? a.systemKey ?? a.id;
+  }
   return lines.map((l) => ({
-    account: byId[l.accountId] ?? l.accountId,
+    account: codeById[l.accountId] ?? l.accountId,
     currency: l.currency,
     amount: l.amount,
     base: l.baseAmount,
@@ -145,9 +150,9 @@ beforeAll(async () => {
   });
   await scoped((tx) => createDefaultChart(tx, { orgId, baseCurrency: "CAD" }));
   for (const a of await scoped((tx) => tx.select().from(schema.accounts))) {
-    // System key first, so entryLines() reports the account code when both exist.
     if (a.systemKey) code[a.systemKey] = a.id;
     if (a.code) code[a.code] = a.id;
+    codeById[a.id] = a.code ?? a.systemKey ?? a.id;
   }
   const [gstAccount] = await scoped((tx) =>
     tx
