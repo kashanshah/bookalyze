@@ -17,7 +17,9 @@ Cursor, Copilot…).
     security@amazon.com within 24 hours): [`docs/SECURITY.md`](SECURITY.md).
   - The public site, pricing, billing and support tickets (in progress): [`docs/GROWTH-PLAN.md`](GROWTH-PLAN.md).
 
-_Last updated: 2026-11-29, Invoicing (PRs 1–10 of docs/INVOICING.md, built on the
+_Last updated: 2026-11-29, Invoicing follow-up (branch `claude/invoicing-gaps`, not merged):
+attachments on documents, bank deposits matched to invoices, refunds outside Stripe, CSV and PDF
+zip exports of the lists, and early-payment discounts (Pro). Before that, Invoicing (PRs 1–10 of docs/INVOICING.md, built on the
 `claude/invoicing-all` branch, not yet merged or deployed): a free invoicing product with every
 document kind, the editor with live preview, Chromium PDFs, posting to the books, email, the
 hosted page, reminders, recurring invoices, late fees and statements; Invoicing Pro (designer,
@@ -1407,6 +1409,40 @@ PRs 2–9, so deploy the public site only after the app is live.
   only for the template gallery and feature-page pictures.
 - **Tests:** blog content, `lib/invoice` (money formatting, exact sample totals), features plans
   vs module, pricing vs `BILLING_PACKAGES`, sitemap and llms entries.
+
+### Invoicing follow-up: what PRs 1–10 left out (2026-11-29)
+
+Branch `claude/invoicing-gaps`. Migration `0111_invoicing_gaps`: `document_attachments` (RLS),
+the `sales_discounts` system account (4050; in the chart template, created on first use for
+existing companies), and payment columns for
+refunds and matched deposits. Server code in `server/invoicing-money.ts`, screen actions in
+`invoicing/money-actions.ts`.
+
+- **Early-payment discounts (Pro):** Settings → Early-payment discount (company default), editor
+  section per document (default / none / its own). Terms frozen in `data.earlyDiscount` on issue.
+  "Pay by … and save …" on the PDF and hosted page; Pay now charges `documentEarlyPayAmount` (core)
+  inside the window. Paying the rest in time adds a `discount` payment (Dr Sales discounts / Cr AR)
+  before the cash payment. Free sees the setting with an upgrade prompt; a free company's custom
+  discount is refused with needsPro.
+- **Bank deposits → invoices:** Banking shows "Looks like payment for INV-…" on a matching
+  deposit and "Record as invoice payment…" in the row menu; the invoice page has "Match a bank
+  deposit". Reuses the settlements path (`moveDepositToClearing`/`restoreDeposit`) with AR as the
+  clearing account, so the cash is never posted twice. Voiding the payment puts the deposit back.
+- **Refunds outside Stripe:** "Record a refund" on a paid invoice or a credit note with unused
+  credit. Negative `document_payments` row (Dr AR / Cr bank). Statement and reports include it.
+- **Attachments:** upload through `POST /api/o/[slug]/invoicing/documents/[id]/attachments`
+  (server actions cap bodies at 1 MB). 4 MB, 10 per document, PDF/PNG/JPEG/GIF/WebP sniffed from
+  the bytes. Per file: send with the email (send dialog), show on the hosted page.
+- **Exports:** `/api/o/[slug]/invoicing/export/[scope]/csv` and `/pdfs` from the list's menu, with
+  its filters. The zip (core `storedZip`) takes the first 50 and stops printing at 240 s
+  (`maxDuration` 300, needs Vercel fluid compute), listing anything left out in
+  `not-included.txt`.
+- **MCP/API:** `record_invoice_refund`, `list_refund_options`, `bank_deposit_suggestions`,
+  `match_bank_deposit`, `list_document_attachments`.
+- **Dev previews:** `/dev/invoice-money?view=document|deposit|refund|credit|banking|settings`
+  (`&pro=0`), `/dev/hosted-document` (`?files=0`, `?early=0`).
+- **Not verified against a database:** uploads, matching, refunds and the zip end to end; the new
+  db test file only typechecks here.
 
 ### Phase 3, slice 3: Amazon review requests
 
@@ -4190,7 +4226,10 @@ item 7) and deploying, app first.
 - [x] PR 8: Amazon order invoices and invoice requests in Invoicing.
 - [x] PR 9: invoicing reports (AR aging, sales by customer and item, tax summary, CSV, API).
 - [x] PR 10: marketing. Landing page, feature pages, guides, blog, free generator.
-- [ ] Merge to `main`, run migrations 0104–0109 in order, deploy the app, then the public site.
+- [x] Follow-up (`claude/invoicing-gaps`): attachments, deposit matching, refunds outside
+  Stripe, list exports, early-payment discounts.
+- [ ] Merge to `main`, run migrations 0104–0109 then 0111 in order, deploy the app, then the
+  public site.
 - [x] Move the free generator and the landing page's live invoice to core `renderDocumentHtml`.
 - [ ] Drop `order_invoices` in a later release, once PR 8 has run in production.
 
