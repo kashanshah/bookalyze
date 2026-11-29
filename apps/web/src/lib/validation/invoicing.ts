@@ -61,6 +61,26 @@ export const scheduleSchema = z
   .nullish()
   .transform((v) => v ?? []);
 
+/**
+ * The early-payment discount on one document (Invoicing Pro): the company's default, none, or
+ * its own terms. Percent and days are checked on the server against the limits in core.
+ */
+export const earlyDiscountInputSchema = z
+  .object({
+    mode: z.enum(["default", "off", "custom"]),
+    percent: z.string().trim().max(10).default(""),
+    days: z.string().trim().max(5).default(""),
+  })
+  .nullish()
+  .transform((v) => v ?? { mode: "default" as const, percent: "", days: "" });
+
+/** The company's default early-payment discount (Settings, Invoicing Pro); off when not enabled. */
+export const earlyDiscountSettingsSchema = z.object({
+  enabled: z.boolean(),
+  percent: z.string().trim().max(10).default(""),
+  days: z.string().trim().max(5).default(""),
+});
+
 export const documentLineSchema = z.object({
   type: z.enum(LINE_TYPES),
   itemId: optionalUuid,
@@ -132,6 +152,7 @@ export const documentInputSchema = z
     templateId: optionalUuid,
     customFields: customFieldValues,
     schedule: scheduleSchema,
+    earlyDiscount: earlyDiscountInputSchema,
     lines: z.array(documentLineSchema).max(500, "At most 500 lines."),
   })
   .superRefine((value, ctx) => {
@@ -174,6 +195,20 @@ export const paymentInputSchema = z.object({
 });
 
 export type PaymentInput = z.input<typeof paymentInputSchema>;
+
+/** Money paid back outside Stripe: a payment refunded, or a credit note's unused credit. */
+export const refundInputSchema = z.object({
+  /** The payment refunded (invoices); left out for a credit note's credit. */
+  paymentId: optionalUuid,
+  amount: positive,
+  paidOn: isoDate,
+  method: z.enum(["bank_transfer", "card", "cash", "cheque", "other"]),
+  accountId: z.uuid("Choose the bank or cash account the money left."),
+  reference: text(200),
+  notes: text(1000),
+});
+
+export type RefundInput = z.input<typeof refundInputSchema>;
 
 export const issueOptionsSchema = z.object({
   fxRate: z
@@ -323,6 +358,8 @@ export const sendDocumentSchema = z.object({
     .min(1, "Write a short message.")
     .max(5000, "Keep it under 5,000 characters."),
   attachPdf: z.boolean().default(true),
+  /** Files on the document to attach as well (its attachments). */
+  attachmentIds: z.array(z.uuid()).max(10).default([]),
   copyMe: z.boolean().default(false),
 });
 export type SendDocumentInput = z.input<typeof sendDocumentSchema>;

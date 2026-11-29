@@ -176,3 +176,38 @@ export function earlyPayAmount(input: {
 export function earlyDiscountSummary(terms: EarlyDiscountTerms): string {
   return `${trimPercent(terms.percent)}% off if paid within ${terms.days} ${terms.days === 1 ? "day" : "days"}`;
 }
+
+/**
+ * What Pay now asks for on a document today when its early-payment window is open: its frozen
+ * offer (`data.earlyDiscount`) applied to what's left. Null when there's no open offer, it was
+ * taken already (`payments` holds a `discount` row not removed), or a payment schedule decides
+ * the amount instead.
+ */
+export function documentEarlyPayAmount(input: {
+  data: unknown;
+  total: string;
+  amountPaid: string;
+  currency: string;
+  issueDate: string;
+  today: string;
+  payments?: readonly { method: string; voidedAt?: Date | string | null }[];
+}): string | null {
+  const data = isObj(input.data) ? input.data : {};
+  if (Array.isArray(data.schedule) && data.schedule.length) return null;
+  const terms = readDocumentEarlyDiscount(data);
+  if (!terms || terms === "off") return null;
+  const offer = earlyDiscountOffer({
+    terms,
+    total: input.total,
+    currency: input.currency,
+    issueDate: input.issueDate,
+  });
+  const taken = (input.payments ?? []).some((p) => p.method === "discount" && !p.voidedAt);
+  return earlyPayAmount({
+    offer,
+    total: input.total,
+    amountPaid: input.amountPaid,
+    today: input.today,
+    taken,
+  });
+}

@@ -11,7 +11,10 @@ import {
   contactOptions,
   countNeedsAccount,
   countOpenDuplicates,
+  depositInvoiceSuggestions,
   formatEntryNumber,
+  type InvoiceSuggestion,
+  invoicePaymentsForEntries,
   listDuplicateSuggestions,
   listTaxRates,
   listTransactions,
@@ -100,6 +103,7 @@ export default async function TransactionsPage({
   // A link to one transaction (from its journal entry or a purchase order) shows just that one.
   const entry = sp.entry && UUID.test(sp.entry) ? sp.entry : "";
 
+  const invoicingOn = can(ctx.plan, ctx.enabledModules, "invoicing.documents");
   const {
     result,
     hasAny,
@@ -114,6 +118,8 @@ export default async function TransactionsPage({
     partners,
     matched,
     ruleSuggestionCount,
+    invoicePaid,
+    invoiceSuggestions,
   } = await inOrg(ctx, async (tx) => {
     const contacts = await contactOptions(tx, { includeArchived: true });
     const taxRates = await listTaxRates(tx, { includeArchived: true });
@@ -159,6 +165,22 @@ export default async function TransactionsPage({
           .rows
       : [];
     const matched = await matchedTransferIds(tx, [...onPage]);
+    // Invoicing: deposits already recorded against an invoice, and invoices others could pay.
+    const invoicePaid = invoicingOn ? await invoicePaymentsForEntries(tx, [...onPage]) : new Map();
+    const deposits = invoicingOn
+      ? result.rows
+          .filter((r) => r.view.kind === "deposit" && !invoicePaid.has(r.id))
+          .map((r) => ({
+            entryId: r.id,
+            amount: r.view.amount,
+            currency: r.currency,
+            date: r.date,
+            description: r.memo,
+          }))
+      : [];
+    const invoiceSuggestions = deposits.length
+      ? await depositInvoiceSuggestions(tx, deposits)
+      : new Map<string, InvoiceSuggestion[]>();
     const ruleSuggestionCount = can(ctx.plan, ctx.enabledModules, "banking.rules")
       ? (await suggestedRules(tx)).length
       : 0;
@@ -176,6 +198,8 @@ export default async function TransactionsPage({
       partners,
       matched,
       ruleSuggestionCount,
+      invoicePaid,
+      invoiceSuggestions,
     };
   });
   const flagOf = new Map(flags.map((f) => [f.entryId, f]));
@@ -210,6 +234,7 @@ export default async function TransactionsPage({
       isArchived: r.isArchived,
     })),
     canMakeRules: can(ctx.plan, ctx.enabledModules, "banking.rules"),
+    invoicingOn,
   };
 
   const rows: TxRow[] = result.rows.map((r) => {
@@ -236,6 +261,7 @@ export default async function TransactionsPage({
       ...(r.view.needsAccount ? { needsAccount: true } : {}),
       ...(matched.has(r.id) ? { matchedTransfer: true } : {}),
       ...transferSuggestion(r.id),
+      ...invoiceLinks(r.id),
       splits: r.view.splits.map((s) => ({
         accountId: s.accountId,
         amount: s.amount,
@@ -259,6 +285,21 @@ export default async function TransactionsPage({
         : {}),
     };
   });
+
+  function invoiceLinks(id: string): Pick<TxRow, "invoicePayment" | "invoiceSuggestions"> {
+    const paid = invoicePaid.get(id);
+    if (paid) return { invoicePayment: paid };
+    const fits = invoiceSuggestions.get(id);
+    return fits?.length
+      ? {
+          invoiceSuggestions: fits.map((f) => ({
+            documentId: f.documentId,
+            numberText: f.numberText,
+            contactName: f.contactName,
+          })),
+        }
+      : {};
+  }
 
   function transferSuggestion(id: string): Pick<TxRow, "transfer"> {
     const pair = pairOf.get(id);

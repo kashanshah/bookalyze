@@ -8,6 +8,7 @@ import {
   Info,
   Lock,
   Mail,
+  Paperclip,
   Phone,
   XCircle,
 } from "lucide-react";
@@ -201,6 +202,26 @@ export function HostedDocumentView({
               Download PDF
             </a>
           </Button>
+
+          {view.files?.length ? (
+            <div className="grid gap-2">
+              <h2 className="font-medium text-sm">Attached files</h2>
+              <ul className="grid gap-1.5">
+                {view.files.map((f) => (
+                  <li key={f.id}>
+                    <a
+                      href={`${f.url}?download=1`}
+                      className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors hover:bg-muted/50"
+                    >
+                      <Paperclip className="size-4 shrink-0 text-muted-foreground" />
+                      <span className="min-w-0 flex-1 truncate">{f.name}</span>
+                      <span className="shrink-0 text-muted-foreground text-xs">{f.size}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
 
           <Contact company={view.company} />
         </section>

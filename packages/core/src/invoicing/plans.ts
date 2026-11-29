@@ -84,4 +84,9 @@ export const INVOICING_PRO_POINTS: readonly {
     title: "Deposits and payment schedules",
     body: "Split one invoice into a deposit and milestones, each with its own due date.",
   },
+  {
+    feature: INVOICING_PRO_FEATURES.earlyDiscounts,
+    title: "Early-payment discounts",
+    body: "Offer 2% off for paying within 10 days. Pay now charges the lower amount and the discount is booked for you.",
+  },
 ];

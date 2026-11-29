@@ -27,9 +27,12 @@ import { formatDate, nowIn } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { inOrg } from "@/server/accounting";
 import { getInvoicingContext } from "@/server/invoicing";
+import { loadAttachments } from "@/server/invoicing-money";
 import { renderDocument } from "@/server/invoicing-render";
 import { hostedUrl, sendDefaults } from "@/server/invoicing-send";
 import { DocumentActions } from "../../_components/document-actions";
+import { DocumentFiles } from "../../_components/document-files";
+import { DocumentMoney } from "../../_components/document-money";
 import { eventLabel } from "../../_components/events";
 import { PaymentList } from "../../_components/payment-list";
 import { PreviewFrame } from "../../_components/preview-frame";
@@ -60,9 +63,10 @@ export default async function DocumentPage({
   });
   if (!loaded) notFound();
   const { doc, related, parent, accounts } = loaded;
-  const [rendered, defaults] = await Promise.all([
+  const [rendered, defaults, files] = await Promise.all([
     renderDocument(ctx, id, "screen"),
     doc.status === "draft" ? Promise.resolve(null) : sendDefaults(ctx, id),
+    loadAttachments(ctx, id),
   ]);
 
   const kind = doc.kind as InvoiceDocumentKind;
@@ -81,6 +85,17 @@ export default async function DocumentPage({
   const orderId = order && typeof doc.data.orderId === "string" ? doc.data.orderId : null;
   const orderHref = orderId ? `/o/${slug}/commerce/orders/${orderId}` : null;
   const buyer = order ? order.buyer.name || order.buyer.company : null;
+  // Money beside the document: a bank deposit as its payment, refunds paid outside Stripe.
+  const canMatchDeposit = !order && info.payable && isOpen(status) && status !== "draft";
+  const canRefund =
+    !order &&
+    status !== "draft" &&
+    status !== "void" &&
+    (kind === "credit_note" ||
+      payments.some(
+        (p) =>
+          parseDecimal(String(p.amount)) > 0n && p.method !== "discount" && !p.creditDocumentId,
+      ));
 
   return (
     <div className="grid gap-6">
@@ -149,7 +164,9 @@ export default async function DocumentPage({
           actions={actions}
           moneyAccounts={accounts.money}
           hasSent={Boolean(doc.sentAt)}
-          sendDefaults={defaults}
+          sendDefaults={
+            defaults ? { ...defaults, files: files.map((f) => ({ id: f.id, name: f.name })) } : null
+          }
           hostedUrl={doc.shareToken && doc.status !== "draft" ? hostedUrl(doc.shareToken) : null}
           myEmail={ctx.session.user.email ?? null}
           marketplace={order ? { orderHref } : null}
@@ -241,9 +258,33 @@ export default async function DocumentPage({
                   method: p.method,
                   reference: p.reference,
                   fromCredit: Boolean(p.creditDocumentId),
+                  isRefund: parseDecimal(String(p.amount)) < 0n,
+                  fromDeposit: Boolean(p.depositOriginalEntryId),
                 }))}
               />
             </section>
+          ) : null}
+
+          <DocumentMoney
+            slug={slug}
+            documentId={doc.id}
+            numberText={title}
+            currency={doc.currency}
+            locale={locale}
+            today={today}
+            moneyAccounts={accounts.money}
+            canMatchDeposit={canMatchDeposit}
+            canRefund={canRefund}
+            isCreditNote={kind === "credit_note"}
+          />
+
+          {!order ? (
+            <DocumentFiles
+              slug={slug}
+              documentId={doc.id}
+              files={files}
+              canAdd={status !== "void"}
+            />
           ) : null}
 
           {parent || related.length > 0 ? (

@@ -17,6 +17,7 @@ import {
   orderInvoiceFileName,
   parseCustomFieldDefs,
   parseDesign,
+  parseEarlyDiscount,
   type RenderBrand,
   type RenderDocumentInput,
   type RenderInput,
@@ -215,6 +216,10 @@ async function renderBasics(tx: Transaction, ctx: InvoicingContext, target: Rend
     customFieldDefs: hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customFields)
       ? parseCustomFieldDefs(settings?.customFields)
       : [],
+    // The company's default early-payment discount, for drafts; issued documents print theirs.
+    earlyDiscount: hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.earlyDiscounts)
+      ? parseEarlyDiscount(settings?.earlyDiscount)
+      : null,
     today: nowIn(ctx.profile.timezone).date,
   };
   return {

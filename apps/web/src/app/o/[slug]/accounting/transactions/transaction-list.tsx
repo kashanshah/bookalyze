@@ -34,6 +34,7 @@ import { formatDate } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { deleteTransactionAction, setReviewedAction } from "./actions";
 import { DuplicateReviewDialog, SelectionBar } from "./duplicate-dialogs";
+import { InvoicePaymentDialog } from "./invoice-payment-dialog";
 import { type DialogState, TransactionDialog } from "./transaction-dialog";
 import { ROW_GRID, TransactionRow } from "./transaction-row";
 import { TransferReviewDialog } from "./transfer-dialogs";
@@ -112,6 +113,7 @@ export function TransactionList({
   const [removing, setRemoving] = useState<TxRow | null>(null);
   const [reviewing, setReviewing] = useState<TxRow | null>(null);
   const [transferring, setTransferring] = useState<TxRow | null>(null);
+  const [invoicing, setInvoicing] = useState<TxRow | null>(null);
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
   const togglePicked = (id: string) =>
     setPicked((current) => {
@@ -430,6 +432,7 @@ export function TransactionList({
                 onToggleReviewed={() => toggleReviewed(row)}
                 onReviewDuplicate={() => setReviewing(row)}
                 onReviewTransfer={() => setTransferring(row)}
+                onRecordInvoicePayment={() => setInvoicing(row)}
                 onCategoryCreated={addCategory}
               />
             ))}
@@ -441,6 +444,9 @@ export function TransactionList({
 
       <DuplicateReviewDialog row={reviewing} ctx={ctx} onClose={() => setReviewing(null)} />
       <TransferReviewDialog row={transferring} ctx={ctx} onClose={() => setTransferring(null)} />
+      {ctx.invoicingOn ? (
+        <InvoicePaymentDialog row={invoicing} ctx={ctx} onClose={() => setInvoicing(null)} />
+      ) : null}
       <SelectionBar
         selected={optimisticRows.filter((r) => picked.has(r.id))}
         ctx={ctx}

@@ -12,6 +12,7 @@ import {
   FileX2,
   Lock,
   Pencil,
+  ReceiptText,
   StickyNote,
   Trash2,
   Wand2,
@@ -55,6 +56,7 @@ export function TransactionRow({
   onToggleReviewed,
   onReviewDuplicate,
   onReviewTransfer,
+  onRecordInvoicePayment,
   onCategoryCreated,
 }: {
   row: TxRow;
@@ -72,6 +74,8 @@ export function TransactionRow({
   onToggleReviewed: () => void;
   onReviewDuplicate: () => void;
   onReviewTransfer: () => void;
+  /** Invoicing: record this deposit as an open invoice's payment. */
+  onRecordInvoicePayment?: () => void;
   onCategoryCreated: (category: NewCategory) => void;
 }) {
   // What was just changed on the list, shown until the saved transaction replaces this row.
@@ -433,6 +437,11 @@ export function TransactionRow({
           onEdit={open}
           onCopy={onCopy}
           onRemove={onRemove}
+          onRecordInvoicePayment={
+            ctx.invoicingOn && row.kind === "deposit" && !row.invoicePayment && !readOnly
+              ? onRecordInvoicePayment
+              : undefined
+          }
         />
       </div>
 
@@ -454,6 +463,40 @@ export function TransactionRow({
             </span>
           </span>
           <span className="shrink-0 font-medium text-primary">Review</span>
+        </button>
+      ) : null}
+      {row.invoicePayment ? (
+        <Link
+          href={`/o/${ctx.slug}/invoicing/documents/${row.invoicePayment.documentId}`}
+          className="flex w-full min-w-0 basis-full items-center gap-2 rounded-lg bg-success/10 px-3 py-2 text-start text-sm transition-colors hover:bg-success/15 lg:col-span-full lg:col-start-2"
+        >
+          <ReceiptText className="size-4 shrink-0 text-success" />
+          <span className="min-w-0 flex-1 truncate">
+            Payment for {row.invoicePayment.numberText ?? "an invoice"}
+          </span>
+          <span className="shrink-0 font-medium text-primary">Open</span>
+        </Link>
+      ) : row.invoiceSuggestions?.[0] && !readOnly && onRecordInvoicePayment ? (
+        <button
+          type="button"
+          onClick={onRecordInvoicePayment}
+          className="flex w-full min-w-0 basis-full items-center gap-2 rounded-lg bg-primary/10 px-3 py-2 text-start text-sm transition-colors hover:bg-primary/15 lg:col-span-full lg:col-start-2"
+        >
+          <ReceiptText className="size-4 shrink-0 text-primary" />
+          <span className="min-w-0 flex-1 truncate">
+            <span className="font-medium">
+              Looks like payment for {row.invoiceSuggestions[0].numberText}
+            </span>
+            <span className="text-muted-foreground">
+              {row.invoiceSuggestions[0].contactName
+                ? ` · ${row.invoiceSuggestions[0].contactName}`
+                : ""}
+              {row.invoiceSuggestions.length > 1
+                ? ` · ${row.invoiceSuggestions.length - 1} more`
+                : ""}
+            </span>
+          </span>
+          <span className="shrink-0 font-medium text-primary">Record</span>
         </button>
       ) : null}
       {row.duplicate ? (
@@ -486,6 +529,7 @@ function RowMenu({
   onEdit,
   onCopy,
   onRemove,
+  onRecordInvoicePayment,
 }: {
   row: TxRow;
   ctx: TxFormContext;
@@ -493,6 +537,7 @@ function RowMenu({
   onEdit: () => void;
   onCopy: () => void;
   onRemove: () => void;
+  onRecordInvoicePayment?: (() => void) | undefined;
 }) {
   const ruleCategory =
     ctx.canMakeRules && row.kind !== "transfer" && row.splits.length === 1
@@ -521,6 +566,12 @@ function RowMenu({
             Journal entry {row.number}
           </Link>
         </DropdownMenuItem>
+        {onRecordInvoicePayment ? (
+          <DropdownMenuItem onSelect={onRecordInvoicePayment}>
+            <ReceiptText />
+            Record as invoice payment…
+          </DropdownMenuItem>
+        ) : null}
         {ruleCategory ? (
           <DropdownMenuItem asChild>
             <Link
