@@ -53,6 +53,8 @@ export const DOCUMENT_LABELS = {
   void: { en: "Void", ar: "ملغاة" },
   paidStamp: { en: "Paid", ar: "مدفوعة" },
   paymentSchedule: { en: "Payment schedule", ar: "جدول الدفعات" },
+  payBy: { en: "Pay by", ar: "ادفع قبل" },
+  andSave: { en: "and save", ar: "ووفّر" },
   milestone: { en: "Payment", ar: "الدفعة" },
   partlyPaid: { en: "Partly paid", ar: "مدفوعة جزئياً" },
   overdue: { en: "Overdue", ar: "متأخرة" },

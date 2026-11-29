@@ -274,9 +274,10 @@
 }
 
 /*
- * An invoice on paper (components/invoice-paper.tsx): the landing page, the template gallery and
- * the free generator. Paper stays white in dark mode, like the PDF it stands for. Sizes are in em,
- * so one drawing scales from a thumbnail to a printed A4 page by its font size.
+ * An invoice on paper (components/invoice-paper.tsx): the template gallery and the feature
+ * pictures (the free generator and the /invoicing hero use the app's renderer instead). Paper
+ * stays white in dark mode, like the PDF it stands for. Sizes are in em, so one drawing scales
+ * from a thumbnail to a full page by its font size.
  */
 :root {
   --paper: oklch(1 0 0);
@@ -509,49 +510,5 @@
     border-radius: 0.4em;
     background: var(--paper-faint);
     font-size: 0.85em;
-  }
-}
-
-/* The free generator prints its invoice and nothing else ("Download PDF" → Save as PDF). */
-@media print {
-  @page {
-    size: A4;
-    margin: 0;
-  }
-  body * {
-    visibility: hidden;
-  }
-  .print-area,
-  .print-area * {
-    visibility: visible;
-  }
-  /* Fixed, not absolute: the preview sits inside a sticky column. */
-  .print-area {
-    position: fixed;
-    inset: 0;
-    padding: 0;
-    background: var(--paper);
-    box-shadow: none;
-    border: 0;
-    border-radius: 0;
-  }
-  .print-area .paper {
-    font-size: 11pt;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-  }
-  .print-area .paper .p-foot {
-    margin-top: auto;
-  }
-  .print-area .paper .p-totals {
-    align-self: flex-end;
-  }
-}
-
-/* The landing page's invoice lines arrive one by one each time the invoice redraws. */
-@media (prefers-reduced-motion: no-preference) {
-  .paper-line-in {
-    animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) var(--delay, 0s) backwards;
   }
 }

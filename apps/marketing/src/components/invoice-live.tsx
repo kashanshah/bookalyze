@@ -1,24 +1,27 @@
 "use client";
 
 import { Check, CreditCard, Eye, Send } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { SAMPLES, TEMPLATES, type TemplateId } from "@/content/invoicing";
 import { sampleDocument } from "@/lib/invoice";
+import { renderPaperHtml } from "@/lib/invoice-render";
 import { cn } from "@/lib/site";
-import { InvoicePaper } from "./invoice-paper";
-import { timing } from "./previews";
+import { InvoiceFrame } from "./invoice-frame";
 
 const STAGES = [
-  { label: "Draft", icon: null },
-  { label: "Sent", icon: Send },
-  { label: "Viewed", icon: Eye },
-  { label: "Paid", icon: Check },
+  { label: "Draft", status: "draft", icon: null },
+  { label: "Sent", status: "sent", icon: Send },
+  { label: "Viewed", status: "viewed", icon: Eye },
+  { label: "Paid", status: "paid", icon: Check },
 ] as const;
+
+const ORDER = { id: "406-2281943-7710326", marketplace: "Amazon.ae" };
 
 /**
  * The landing page's live invoice: pick a template and a country and the same invoice redraws,
- * with the country's tax and currency, while it goes from draft to paid. The totals are core's
- * exact maths. Without script it shows the UAE tax invoice in Classic, paid.
+ * with the country's tax and currency, while it goes from draft to paid. It's drawn by the app's
+ * own renderer (core `renderDocumentHtml`), with core's exact maths. Before script runs it shows
+ * the UAE tax invoice in Classic, paid.
  */
 export function InvoiceLive({ compact }: { compact?: boolean }) {
   const [template, setTemplate] = useState<TemplateId>("classic");
@@ -34,9 +37,20 @@ export function InvoiceLive({ compact }: { compact?: boolean }) {
     return () => clearInterval(id);
   }, []);
 
-  if (!sample) return null;
   const current = STAGES[stage] ?? STAGES[3];
-  const doc = sampleDocument(sample, current.label === "Draft" ? undefined : current.label);
+  const html = useMemo(
+    () =>
+      sample
+        ? renderPaperHtml(sampleDocument(sample), {
+            template,
+            status: current.status,
+            order: template === "amazon" ? ORDER : undefined,
+          })
+        : "",
+    [sample, template, current.status],
+  );
+  if (!sample) return null;
+  const doc = sampleDocument(sample);
   const pick = (t: TemplateId) => {
     // Bilingual is for Arabic: show it on the UAE invoice.
     if (t === "bilingual") setSampleId("uae");
@@ -72,19 +86,10 @@ export function InvoiceLive({ compact }: { compact?: boolean }) {
             </ol>
           </div>
           <div className="bg-muted/60 p-3 sm:p-5">
-            <InvoicePaper
-              key={`${template}-${sampleId}`}
-              doc={doc}
-              template={template}
-              order={
-                template === "amazon"
-                  ? { id: "406-2281943-7710326", marketplace: "Amazon.ae" }
-                  : undefined
-              }
-              className="fade-in-0 animate-in rounded-lg shadow-sm duration-500"
-              style={{ fontSize: compact ? 9 : "clamp(7.5px, 2.15vw, 11.5px)" }}
-              lineClassName="paper-line-in"
-              lineStyle={(i) => timing(0.15 + i * 0.12)}
+            <InvoiceFrame
+              html={html}
+              title={`${sample.title} ${doc.number}`}
+              className="rounded-lg shadow-sm"
             />
           </div>
         </div>

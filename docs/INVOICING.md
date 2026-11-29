@@ -72,7 +72,11 @@ after a number of invoices or on a date, and can send themselves automatically.
 and {MM}. A number is never used twice.
 
 **Details on a document:** PO number, reference, payment terms (Net 7 to 90, end of month,
-custom), notes and footer. (Attachments aren't built yet; §10.)
+custom), notes and footer.
+
+**Files on a document** (`document_attachments`, migration `0111_invoicing_gaps`): PDF, PNG,
+JPEG, GIF or WebP, up to 4 MB each and 10 per document. The type is checked from the file's first
+bytes. Each file can go with the email and show on the hosted page (`/d/{token}/files/{id}`).
 
 **Saved items** (products and services, linked to Inventory products when stock is tracked),
 customers, and **presets**. Free invoicing keeps 3 presets.
@@ -87,15 +91,21 @@ the Brand page's logo, accent colour, letterhead and footer.
 - Reminders on the default schedule: 3 days before the due date, then 1, 7 and 14 days after.
 
 **Getting paid:** recorded payments, partial payments, Pay now (1% platform fee), customer
-statements, and Stripe payouts matched to their bank deposits. (Matching any other bank deposit
-to an invoice isn't built yet; §10.)
+statements, and Stripe payouts matched to their bank deposits.
+- **Bank deposits:** Banking suggests the open invoice a deposit pays ("Looks like payment for
+  INV-…") and offers "Record as invoice payment…"; the invoice page offers "Match a bank deposit".
+  Nothing new is posted for the money: what the deposit was categorized as moves to Accounts
+  receivable (the payout-matching path), so it's never counted twice. Same currency only.
+- **Refunds outside Stripe:** on a paid invoice, or from a credit note's unused credit. A negative
+  payment: Dr Accounts receivable, Cr the bank or cash account. The invoice owes again (a credit
+  note's refund uses up its credit). Statements and reports include it.
 
 **In the books:** posted automatically (§6).
 
 **Reports:** AR aging, sales by customer and by item, and a tax summary.
 
-**Other:** API and MCP tools, CSV of each report, and duplicating documents. (CSV export of the
-lists and bulk PDF download aren't built yet; §10.)
+**Other:** API and MCP tools, CSV of each report, duplicating documents, and from each document
+list (with its filters) a CSV export (up to 5,000 rows) or a zip of the PDFs (the first 50).
 
 ## 3. Invoicing Pro
 
@@ -108,10 +118,16 @@ Pro features are on the `invoicing_pro` module (core `invoicing/plans.ts`,
 3. **No "Made with Bookalyze" badge** on PDFs, emails or the hosted page.
 4. **0% platform fee** on Pay now.
 5. **Your own emails** for each document kind and each reminder, your own reminder schedule,
-   and **late fees** (as debit notes). Early-payment discounts aren't built yet (§10).
+   and **late fees** (as debit notes).
 6. **Unlimited presets**, and **bulk invoicing** from a CSV with batch send.
 7. **Customer portal:** every document for a customer on one link.
 8. **Deposits and payment schedules:** milestones on one invoice.
+9. **Early-payment discounts:** a company default ("2% off if paid within 10 days") in Settings,
+   and per document the default, none, or its own. The terms are frozen on the document when it's
+   issued. The PDF and hosted page say "Pay by … and save …", and Pay now charges the discounted
+   amount inside the window. When the rest is paid in time, a `discount` payment books Dr Sales
+   discounts (`sales_discounts`, 4050) / Cr Accounts receivable, and the invoice is paid in full.
+   Free shows the setting with an upgrade prompt.
 
 **Losing Pro** (the independence rule): the company keeps its templates and issued documents. New
 documents fall back to a built-in template, and Pro settings stop applying.
@@ -171,6 +187,9 @@ Kinds that post (`postsToBooks`), using `prepareJournalEntry`, `postJournalEntry
 | Stripe fee | Dr Stripe fees (`stripe_fees`, the processing-fee account), Cr Stripe clearing |
 | Stripe refund | A negative payment: Dr Accounts receivable, Cr Stripe clearing, at the payment's rate |
 | Stripe payout | The bank deposit is moved from income to Stripe clearing when matched |
+| Bank deposit matched to an invoice | The deposit's category line moves to Accounts receivable (nothing new for the cash) |
+| Early-payment discount | Dr Sales discounts (`sales_discounts`), Cr Accounts receivable |
+| Refund outside Stripe | Dr Accounts receivable, Cr the bank or cash account |
 
 - Journal sources `invoice` and `invoice_payment` (migration 0104).
 - Amazon order invoices never post: the sale is already in the books through settlements (PR 8).
@@ -194,6 +213,8 @@ REST (`/api/v1/invoicing/*`):
   `save_invoice_template`, `bulk_create_invoices`
 - `create_recurring_invoice`, `customer_statement`, `send_customer_statement`
 - `ar_aging`, `sales_by_customer`, `sales_by_item`, `invoice_tax_summary`
+- `record_invoice_refund`, `list_refund_options`, `bank_deposit_suggestions`,
+  `match_bank_deposit`, `list_document_attachments`
 
 Rules:
 - Every screen action is also in `call_app_action` (`gen-action-catalog`, area `invoicing`).
@@ -202,10 +223,13 @@ Rules:
 
 ## 8. Order of work (one PR each)
 
-All ten are built (2026-11-29). `docs/STATUS.md` §2 has the details of each.
+All ten are built (2026-11-29), plus a follow-up (branch `claude/invoicing-gaps`) for what they
+left out: attachments, bank-deposit matching, refunds outside Stripe, list exports and
+early-payment discounts. `docs/STATUS.md` §2 has the details of each.
 
 **Migrations** run in this order: `0104_invoicing`, `0105_invoicing_app`,
-`0106_invoicing_sending`, `0107_amazon_invoicing`, `0108_invoicing_pro`, `0109_invoicing_connect`.
+`0106_invoicing_sending`, `0107_amazon_invoicing`, `0108_invoicing_pro`, `0109_invoicing_connect`,
+then `0111_invoicing_gaps` (attachments, the `sales_discounts` account, refund and deposit columns).
 The integration branch reordered the journal so they do.
 
 1. **Foundations.**
@@ -277,7 +301,8 @@ The integration branch reordered the journal so they do.
     - an Invoicing guides category with 12 guides;
     - a blog with six posts;
     - a free invoice generator (`/tools/invoice-generator`) with SEO template pages. It draws with
-      its own `InvoicePaper`; moving it to core `renderDocumentHtml` is a follow-up.
+      the app's renderer (core `buildRenderModel` + `renderDocumentHtml`, built-in designs) in a
+      sandboxed iframe, as does the `/invoicing` hero's live invoice.
 
 ## 9. Owner actions
 
@@ -307,19 +332,16 @@ Before launch, test mode first, then live (steps in `docs/SETUP.md`):
 - [ ] **Resend:** the `EMAIL_FROM` domain verified, since customer emails go out from it.
 - [ ] **Vercel:** on a preview, check the Chromium function's size and cold start. The PDF and
   preview routes set `maxDuration = 60`; raise their memory if printing is slow.
-- [ ] **Migrations:** run 0104 to 0109 in order (above).
+- [ ] **Migrations:** run 0104 to 0109, then 0111, in order (above).
 - [ ] **Deploy the app before the public site.** The site's copy describes the app.
 - [ ] **Later release:** drop `order_invoices` once PR 8 has run in production.
 
 ## 10. Later
 
-Planned above but not built in PRs 1–10:
-- Attachments on documents.
-- Matching a bank deposit (other than a Stripe payout) to an invoice.
-- Recording a refund paid back outside Stripe.
-- CSV export of the document lists, and bulk PDF download.
-- Early-payment discounts (core `INVOICING_PRO_POINTS` still names them; the site no longer
-  does).
+Left out of the follow-up:
+- Matching a deposit in another currency (record it as a payment by hand).
+- Picking rows for the PDF zip (it takes the list's filters, first 50).
+- `{{earlyDiscount}}` placeholders for uploaded HTML templates.
 
 After that:
 - E-invoicing: UAE Peppol (PINT AE), Saudi ZATCA and India IRN.

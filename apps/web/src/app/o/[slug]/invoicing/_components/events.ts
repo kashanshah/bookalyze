@@ -38,9 +38,15 @@ export function eventLabel(
     case "viewed":
       return d.first === false ? "Opened again by the customer" : "Opened by the customer";
     case "paid":
-      return d.amount ? `Payment of ${money(d.amount)} recorded, now paid in full` : "Paid in full";
+      return d.amount
+        ? `Payment of ${money(d.amount)} recorded${paidHow(d, money)}, now paid in full`
+        : "Paid in full";
     case "payment":
-      return d.amount ? `Payment of ${money(d.amount)} recorded` : "Payment recorded";
+      return d.amount
+        ? `Payment of ${money(d.amount)} recorded${paidHow(d, money)}`
+        : "Payment recorded";
+    case "refunded":
+      return d.amount ? `Refund of ${money(d.amount)} paid back` : "Refund paid back";
     case "payment_removed":
       return d.amount ? `Payment of ${money(d.amount)} removed` : "Payment removed";
     case "credited":
@@ -82,4 +88,14 @@ export function eventLabel(
     default:
       return event.type.replaceAll("_", " ");
   }
+}
+
+/** " from bank deposit JE-0042, with an early-payment discount of $46.00". */
+function paidHow(d: Record<string, unknown>, money: (value: unknown) => string): string {
+  const parts: string[] = [];
+  if (typeof d.deposit === "string") parts.push(` from bank deposit ${d.deposit}`);
+  if (typeof d.earlyDiscount === "string") {
+    parts.push(` with an early-payment discount of ${money(d.earlyDiscount)}`);
+  }
+  return parts.join(",");
 }

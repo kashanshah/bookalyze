@@ -59,6 +59,14 @@ export function editorTemplate(values: EditorValues, data: EditorData): RenderTe
   };
 }
 
+/** The document's own early-payment discount as stored; nothing for the company's default. */
+function previewEarlyDiscount(values: EditorValues): { earlyDiscount?: unknown } {
+  const e = values.earlyDiscount;
+  if (e.mode === "off") return { earlyDiscount: { off: true } };
+  if (e.mode === "custom") return { earlyDiscount: { percent: e.percent, days: Number(e.days) } };
+  return {};
+}
+
 /** The schedule as it will print, when it adds up; nothing while it's still being typed. */
 function previewSchedule(values: EditorValues, data: EditorData): { schedule?: unknown } {
   if (!values.schedule.length) return {};
@@ -107,6 +115,7 @@ export function editorPreviewHtml(
           ...(values.exportDetails ? { export: values.exportDetails } : {}),
           customFieldValues: values.customFields,
           ...previewSchedule(values, data),
+          ...previewEarlyDiscount(values),
         },
       },
       lines: values.lines.map((l) => ({

@@ -26,6 +26,8 @@ export type SendDefaults = {
   attachPdf: boolean;
   copyMe: boolean;
   replyTo: string | null;
+  /** Files on the document that can go with the email (none ticked to start with). */
+  files?: { id: string; name: string }[];
 };
 
 /** "a@x.com, b@y.com; c@z.com" → three addresses. */
@@ -72,6 +74,7 @@ export function SendDialog({
     message: defaults.message,
     attachPdf: defaults.attachPdf,
     copyMe: defaults.copyMe,
+    attachmentIds: [] as string[],
   });
   const [showCc, setShowCc] = useState(false);
   const set = <K extends keyof typeof values>(key: K, value: (typeof values)[K]) =>
@@ -182,6 +185,30 @@ export function SendDialog({
               }
               hint={errors.attachPdf}
             />
+            {(defaults.files ?? []).map((f) => (
+              <Toggle
+                key={f.id}
+                id={`send-file-${f.id}`}
+                checked={values.attachmentIds.includes(f.id)}
+                onChange={(v) =>
+                  set(
+                    "attachmentIds",
+                    v
+                      ? [...values.attachmentIds, f.id]
+                      : values.attachmentIds.filter((x) => x !== f.id),
+                  )
+                }
+                label={
+                  <span className="inline-flex min-w-0 items-center gap-1.5">
+                    <Paperclip className="size-3.5 shrink-0 text-muted-foreground" />
+                    <span className="truncate">Attach {f.name}</span>
+                  </span>
+                }
+              />
+            ))}
+            {errors.attachmentIds ? (
+              <p className="text-destructive text-xs">{errors.attachmentIds}</p>
+            ) : null}
             {myEmail ? (
               <Toggle
                 id="send-copy"

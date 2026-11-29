@@ -205,6 +205,16 @@ export const ON_DEMAND_SYSTEM_ACCOUNTS: readonly (ChartTemplateAccount & {
     systemKey: "stripe_fees",
     adoptSubtype: "payment_processing_fee",
   },
+  {
+    code: "4050",
+    name: "Sales discounts",
+    type: "income",
+    subtype: "discount",
+    description:
+      "Early-payment discounts customers took. It lowers your sales (a negative income account).",
+    systemKey: "sales_discounts",
+    adoptSubtype: "discount",
+  },
 ];
 
 /** The template for a system account: the starting chart's, or an on-demand one. */

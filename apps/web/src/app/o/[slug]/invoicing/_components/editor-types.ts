@@ -71,6 +71,8 @@ export type EditorValues = {
   customFields: Record<string, string>;
   /** Deposits and milestones (Invoicing Pro); empty for none. */
   schedule: EditorMilestone[];
+  /** Early-payment discount (Invoicing Pro): the company's default, none, or its own terms. */
+  earlyDiscount: { mode: "default" | "off" | "custom"; percent: string; days: string };
   lines: EditorLine[];
   /** Sales receipts: the bank or cash account it was paid into, and how. */
   paidIntoAccountId: string;
@@ -125,6 +127,10 @@ export type EditorData = {
   customFieldDefs: CustomFieldDef[];
   /** Whether a payment schedule can be added (Invoicing Pro). */
   schedulesAllowed: boolean;
+  /** Whether an early-payment discount can be set (Invoicing Pro). */
+  earlyDiscountAllowed: boolean;
+  /** The company's default, for the hint ("2% off if paid within 10 days"); null when none. */
+  earlyDiscountDefault: { percent: string; days: number } | null;
   /** Where uploaded template images load from, for the preview. */
   assetPrefixes: string[];
   preview: {
@@ -162,6 +168,7 @@ export function toDocumentInput(v: EditorValues): DocumentInput {
     templateId: v.template && !builtin ? v.template : null,
     customFields: v.customFields,
     schedule: v.schedule.length ? v.schedule : [],
+    earlyDiscount: v.earlyDiscount,
     lines: v.lines.map((l) => ({
       type: l.type,
       itemId: l.itemId || null,

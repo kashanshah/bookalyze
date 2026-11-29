@@ -90,6 +90,7 @@ import {
   today,
   validId,
 } from "./invoicing";
+import { emailAttachmentsFor } from "./invoicing-money";
 import { documentPdfBytes } from "./invoicing-pdf";
 import { renderBrandOf } from "./invoicing-render";
 import { logError, logWarn } from "./log";
@@ -327,6 +328,8 @@ async function deliver(
     subject: string;
     message: string;
     attachPdf: boolean;
+    /** Files on the document to attach too (chosen in the Send dialog). */
+    attachmentIds?: string[];
     /** A reminder still goes out when the PDF can't be printed; a send by hand says so instead. */
     pdfOptional?: boolean;
   },
@@ -360,6 +363,12 @@ async function deliver(
         );
       }
     }
+  }
+
+  if (input.attachmentIds?.length) {
+    const files = await emailAttachmentsFor(ctx, doc.id, input.attachmentIds);
+    if (!files.ok) return fail(files.message, "attachmentIds");
+    attachments.push(...files.attachments);
   }
 
   const Component = InvoicingEmailSet[input.emailKind] as FC<DocumentEmailProps>;
@@ -417,6 +426,7 @@ export async function sendDocumentEmail(
     subject: v.subject,
     message: v.message,
     attachPdf: v.attachPdf,
+    attachmentIds: v.attachmentIds,
   });
   if (!sent.ok) return sent;
   await inOrg(ctx, async (tx) => {

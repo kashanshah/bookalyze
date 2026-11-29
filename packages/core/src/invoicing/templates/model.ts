@@ -7,6 +7,12 @@ import {
   readCustomFieldValues,
   readPrintedCustomFields,
 } from "../custom-fields";
+import {
+  type EarlyDiscountTerms,
+  earlyDiscountOffer,
+  effectiveEarlyDiscount,
+  readDocumentEarlyDiscount,
+} from "../early-discount";
 import { documentKindInfo, type InvoiceDocumentKind } from "../kinds";
 import { applyPaymentsToSchedule, type MilestoneState, readSchedule } from "../schedules";
 import type { DocumentStatus } from "../status";
@@ -148,6 +154,11 @@ export type RenderSettings = {
   customFieldDefs?: readonly CustomFieldDef[] | null;
   /** The company's today, for overdue milestones. Without it no milestone shows as overdue. */
   today?: string | null;
+  /**
+   * Pro: the company's early-payment discount, for drafts that don't set their own. Issued
+   * documents print the terms frozen on them (`data.earlyDiscount`).
+   */
+  earlyDiscount?: EarlyDiscountTerms | null;
 };
 
 /**
@@ -301,6 +312,13 @@ export type RenderModel = {
   exportDetails: { label: LabelPair; value: string }[];
   /** Printed document custom fields (also among `meta`). */
   customFields: PrintedCustomField[];
+  /** "Pay by 12 Dec 2026 and save AED 20.00": shown while the document is open or a draft. */
+  earlyDiscount: {
+    percent: string;
+    deadline: string;
+    amount: string;
+    discountedTotal: string;
+  } | null;
   /** Deposits and milestones, with what's been paid applied in order. */
   schedule: {
     label: string;
@@ -643,6 +661,26 @@ export function buildRenderModel(input: RenderInput): RenderModel {
         }),
       )
     : [];
+  const offer =
+    info.payable && !["paid", "void"].includes(document.status)
+      ? earlyDiscountOffer({
+          terms: effectiveEarlyDiscount(
+            readDocumentEarlyDiscount(document.data),
+            document.status === "draft" ? (settings.earlyDiscount ?? null) : null,
+          ),
+          total: totals.total,
+          currency,
+          issueDate: document.issueDate,
+        })
+      : null;
+  const earlyDiscount = offer
+    ? {
+        percent: formatPercent(offer.percent),
+        deadline: formatDocumentDate(offer.deadline),
+        amount: money(offer.amount),
+        discountedTotal: money(offer.discountedTotal),
+      }
+    : null;
   const shipTo = data.shipTo
     ? { name: data.shipTo.name, addressLines: linesOf(data.shipTo.address) }
     : null;
@@ -719,6 +757,7 @@ export function buildRenderModel(input: RenderInput): RenderModel {
     },
     exportDetails,
     customFields: documentFields,
+    earlyDiscount,
     schedule,
     notes: str(document.notes),
     documentFooter: str(document.footer),

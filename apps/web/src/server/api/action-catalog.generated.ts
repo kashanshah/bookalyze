@@ -30,9 +30,10 @@ import * as m25 from "@/app/o/[slug]/inventory/stock/actions";
 import * as m26 from "@/app/o/[slug]/invoicing/actions";
 import * as m27 from "@/app/o/[slug]/invoicing/bulk/actions";
 import * as m28 from "@/app/o/[slug]/invoicing/customers/[id]/actions";
-import * as m29 from "@/app/o/[slug]/invoicing/settings/payment-actions";
-import * as m30 from "@/app/o/[slug]/invoicing/templates/actions";
-import * as m31 from "@/app/o/[slug]/reviews/actions";
+import * as m29 from "@/app/o/[slug]/invoicing/money-actions";
+import * as m30 from "@/app/o/[slug]/invoicing/settings/payment-actions";
+import * as m31 from "@/app/o/[slug]/invoicing/templates/actions";
+import * as m32 from "@/app/o/[slug]/reviews/actions";
 
 export type ActionFn = (slug: string, ...args: unknown[]) => Promise<unknown>;
 
@@ -1913,12 +1914,84 @@ export const ACTION_CATALOG: CatalogAction[] = [
     fn: m28.setCustomerPortalLink as unknown as ActionFn,
   },
   {
+    name: "saveEarlyDiscountSettingsAction",
+    area: "invoicing",
+    module: "invoicing",
+    params: ["input: unknown"],
+    doc: "Saves the company's default early-payment discount (Invoicing Pro): `{ enabled, percent, days }`, e.g. 2% if paid within 10 days. Documents issued after this take it unless they set their own; documents already issued keep theirs.",
+    fn: m29.saveEarlyDiscountSettingsAction as unknown as ActionFn,
+  },
+  {
+    name: "refundOptionsAction",
+    area: "invoicing",
+    module: "invoicing",
+    params: ["documentId: string"],
+    doc: "What can be refunded on a document outside Stripe: its payments with what's left on each (invoices), the unused credit (credit notes), or why nothing can be.",
+    fn: m29.refundOptionsAction as unknown as ActionFn,
+  },
+  {
+    name: "recordRefundAction",
+    area: "invoicing",
+    module: "invoicing",
+    params: ["documentId: string","input: unknown"],
+    doc: "Records money paid back to the customer outside Stripe: `{ paymentId?, amount, paidOn, method, accountId, reference?, notes? }`. On an invoice name the payment refunded; on a credit note leave it out to pay out unused credit. Posts Dr Accounts receivable, Cr the bank account.",
+    fn: m29.recordRefundAction as unknown as ActionFn,
+  },
+  {
+    name: "depositCandidatesAction",
+    area: "invoicing",
+    module: "invoicing",
+    params: ["documentId: string","anyAmount?: boolean"],
+    doc: "Bank deposits that could pay an open invoice: exact fits for what's owed (or what's owed less an early-payment discount still open). `anyAmount` adds smaller deposits (part payments).",
+    fn: m29.depositCandidatesAction as unknown as ActionFn,
+  },
+  {
+    name: "invoicesForDepositAction",
+    area: "invoicing",
+    module: "invoicing",
+    params: ["entryId: string"],
+    doc: "Open invoices a bank deposit could pay, best fits first (from Banking).",
+    fn: m29.invoicesForDepositAction as unknown as ActionFn,
+  },
+  {
+    name: "matchDepositAction",
+    area: "invoicing",
+    module: "invoicing",
+    params: ["documentId: string","entryId: string"],
+    doc: "Records a bank deposit (its journal entry) as the payment on an open invoice, without a second entry: the deposit's category moves to Accounts receivable. Within an early-payment window, a deposit that settles the rest books the discount too. Removing the payment undoes it.",
+    fn: m29.matchDepositAction as unknown as ActionFn,
+  },
+  {
+    name: "listAttachmentsAction",
+    area: "invoicing",
+    module: "invoicing",
+    params: ["documentId: string"],
+    doc: "Files attached to a document (name, type, size, whether the customer's page shows it).",
+    fn: m29.listAttachmentsAction as unknown as ActionFn,
+  },
+  {
+    name: "removeAttachmentAction",
+    area: "invoicing",
+    module: "invoicing",
+    params: ["documentId: string","id: string"],
+    doc: "Removes a file from a document.",
+    fn: m29.removeAttachmentAction as unknown as ActionFn,
+  },
+  {
+    name: "setAttachmentHostedAction",
+    area: "invoicing",
+    module: "invoicing",
+    params: ["documentId: string","id: string","onHostedPage: boolean"],
+    doc: "Shows or hides a file on the customer's page for the document.",
+    fn: m29.setAttachmentHostedAction as unknown as ActionFn,
+  },
+  {
     name: "refreshStripeAccountAction",
     area: "invoicing/settings",
     module: "invoicing",
     params: [],
     doc: "Reads the connected Stripe account's status again (charges, payouts, what's still due).",
-    fn: m29.refreshStripeAccountAction as unknown as ActionFn,
+    fn: m30.refreshStripeAccountAction as unknown as ActionFn,
   },
   {
     name: "disconnectStripeAction",
@@ -1926,7 +1999,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: [],
     doc: "Disconnects the company's Stripe account: Pay now stops; payments already taken stay.",
-    fn: m29.disconnectStripeAction as unknown as ActionFn,
+    fn: m30.disconnectStripeAction as unknown as ActionFn,
   },
   {
     name: "matchStripePayoutsAction",
@@ -1934,7 +2007,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: [],
     doc: "Matches Stripe payouts to their bank deposits where exactly one deposit fits.",
-    fn: m29.matchStripePayoutsAction as unknown as ActionFn,
+    fn: m30.matchStripePayoutsAction as unknown as ActionFn,
   },
   {
     name: "unmatchStripePayoutAction",
@@ -1942,7 +2015,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["payoutId: string"],
     doc: "Undoes a payout's match: the bank deposit goes back to how it was.",
-    fn: m29.unmatchStripePayoutAction as unknown as ActionFn,
+    fn: m30.unmatchStripePayoutAction as unknown as ActionFn,
   },
   {
     name: "saveInvoiceTemplateAction",
@@ -1950,7 +2023,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["input: unknown"],
     doc: "Creates a custom template (Invoicing Pro), or saves changes to one (`id`). `engine` is \"design\" (a `design` from the template designer) or \"html\" (`html` and optional `css` with {{placeholders}}). Answers with the template's id and `problems`: notes on what was tidied or will be removed when printing.",
-    fn: m30.saveInvoiceTemplateAction as unknown as ActionFn,
+    fn: m31.saveInvoiceTemplateAction as unknown as ActionFn,
   },
   {
     name: "duplicateInvoiceTemplateAction",
@@ -1958,7 +2031,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["id: string"],
     doc: "Makes a copy of a custom template, named \"… (copy)\" (Invoicing Pro).",
-    fn: m30.duplicateInvoiceTemplateAction as unknown as ActionFn,
+    fn: m31.duplicateInvoiceTemplateAction as unknown as ActionFn,
   },
   {
     name: "setInvoiceTemplateArchivedAction",
@@ -1966,7 +2039,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["id: string","archived: boolean"],
     doc: "Archives a custom template (`archived: true`) or restores it. Documents that use it keep their look; it stops being the default for any kind of document.",
-    fn: m30.setInvoiceTemplateArchivedAction as unknown as ActionFn,
+    fn: m31.setInvoiceTemplateArchivedAction as unknown as ActionFn,
   },
   {
     name: "askReviewsAction",
@@ -1974,7 +2047,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "reviews",
     params: ["input: z.input<typeof askSchema>"],
     doc: "Sends Amazon's \"Request a Review\" now, for the given orders or (with `all`) for orders whose window is open. Amazon allows about one a second, so a call handles what fits in ~45 seconds: call again while `more` is true.",
-    fn: m31.askReviewsAction as unknown as ActionFn,
+    fn: m32.askReviewsAction as unknown as ActionFn,
   },
   {
     name: "checkReviewEligibilityAction",
@@ -1982,7 +2055,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "reviews",
     params: ["orderId: string"],
     doc: "Asks Amazon whether it takes a review request for the order now (nothing is sent), and keeps the answer on the order. Anyone who can see review requests may check.",
-    fn: m31.checkReviewEligibilityAction as unknown as ActionFn,
+    fn: m32.checkReviewEligibilityAction as unknown as ActionFn,
   },
   {
     name: "skipReviewsAction",
@@ -1990,7 +2063,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "reviews",
     params: ["ids: string[]"],
     doc: "\"Don't ask\": leaves the orders out of automatic and bulk requests.",
-    fn: m31.skipReviewsAction as unknown as ActionFn,
+    fn: m32.skipReviewsAction as unknown as ActionFn,
   },
   {
     name: "restoreReviewsAction",
@@ -1998,7 +2071,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "reviews",
     params: ["ids: string[]"],
     doc: "Puts orders back among those to ask (undoes \"Don't ask\", or after a failure).",
-    fn: m31.restoreReviewsAction as unknown as ActionFn,
+    fn: m32.restoreReviewsAction as unknown as ActionFn,
   },
   {
     name: "saveReviewSettingsAction",
@@ -2006,6 +2079,6 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "reviews",
     params: ["input: ReviewSettings"],
     doc: "Saves the automatic request settings, then plans requests under them straight away.",
-    fn: m31.saveReviewSettingsAction as unknown as ActionFn,
+    fn: m32.saveReviewSettingsAction as unknown as ActionFn,
   },
 ];

@@ -146,6 +146,9 @@ export default async function InvoiceEditorDevPage({
           ],
       paidIntoAccountId: "",
       paidMethod: "card",
+      earlyDiscount: pro
+        ? { mode: "custom", percent: "2", days: "10" }
+        : { mode: "default", percent: "", days: "" },
     },
     customers: [
       {
@@ -206,6 +209,8 @@ export default async function InvoiceEditorDevPage({
     customTemplatesAllowed: pro,
     customFieldDefs: defs,
     schedulesAllowed: pro,
+    earlyDiscountAllowed: pro,
+    earlyDiscountDefault: pro ? { percent: "2", days: 10 } : null,
     assetPrefixes: [],
     preview: {
       seller: sample.seller,

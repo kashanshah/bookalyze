@@ -57,6 +57,10 @@ export type TxRow = {
       currency: string;
     };
   };
+  /** Open invoices this deposit fits exactly (Invoicing), best first. */
+  invoiceSuggestions?: { documentId: string; numberText: string; contactName: string | null }[];
+  /** Already recorded as the payment for this invoice. */
+  invoicePayment?: { documentId: string; numberText: string | null };
   /** The words of the rule that categorized it, if one did. */
   rule?: string;
   /** Flagged as possibly a copy of a transaction already in the books. */
@@ -89,4 +93,6 @@ export type TxFormContext = {
   taxRates: TaxRateOption[];
   /** Banking rules are available, so a transaction can become a rule. */
   canMakeRules: boolean;
+  /** Invoicing is on: deposits can be recorded as invoice payments. */
+  invoicingOn?: boolean;
 };

@@ -55,6 +55,8 @@ export const PAYMENT_METHODS = [
   "stripe",
   "credit",
   "other",
+  /** An early-payment discount taken off what's owed (Dr Sales discounts, Cr receivable). */
+  "discount",
 ] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
@@ -98,6 +100,8 @@ export const invoicingSettings = pgTable(
       .default({ enabled: true, days: [-3, 1, 7, 14] }),
     /** Pro: { kind: "percent" | "amount", value, afterDays, repeatDays? } or null. */
     lateFee: jsonb("late_fee").$type<Record<string, unknown> | null>(),
+    /** Pro: an early-payment discount, { percent: "2", days: 10 } (core `parseEarlyDiscount`). */
+    earlyDiscount: jsonb("early_discount").$type<{ percent: string; days: number } | null>(),
     /** Pro: email subject and body per document kind and reminder. */
     emailTemplates: jsonb("email_templates")
       .$type<Record<string, { subject: string; body: string }>>()
@@ -589,6 +593,17 @@ export const documentPayments = pgTable(
     feeEntryId: uuid("fee_entry_id"),
     /** A refund (a negative amount) of this earlier payment, e.g. a Stripe refund. */
     refundOfPaymentId: uuid("refund_of_payment_id"),
+    /**
+     * Money paid back to the customer (a negative amount): a payment refunded outside Stripe, or
+     * unused credit on a credit note paid out.
+     */
+    isRefund: boolean("is_refund").notNull().default(false),
+    /**
+     * A bank deposit matched to this document: the deposit's entry as it was before matching
+     * moved it from its category to receivable (`journal_entry_id` is the entry now). Removing
+     * the payment puts the deposit back as it was.
+     */
+    depositOriginalEntryId: uuid("deposit_original_entry_id"),
     voidedAt: timestamp("voided_at", { withTimezone: true }),
     createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -629,17 +644,68 @@ export const documentPayments = pgTable(
       columns: [t.organizationId, t.refundOfPaymentId],
       foreignColumns: [t.organizationId, t.id],
     }),
+    foreignKey({
+      name: "document_payments_deposit_original_fk",
+      columns: [t.organizationId, t.depositOriginalEntryId],
+      foreignColumns: [journalEntries.organizationId, journalEntries.id],
+    }),
+    index("document_payments_deposit_original_idx")
+      .on(t.depositOriginalEntryId)
+      .where(sql`${t.depositOriginalEntryId} is not null`),
+    index("document_payments_journal_entry_idx")
+      .on(t.journalEntryId)
+      .where(sql`${t.journalEntryId} is not null`),
     index("document_payments_refund_of_idx")
       .on(t.refundOfPaymentId)
       .where(sql`${t.refundOfPaymentId} is not null`),
     // Money in is positive; only a refund of an earlier payment goes below zero.
     check(
       "document_payments_amount_valid",
-      sql`${t.amount} > 0 or (${t.amount} < 0 and ${t.refundOfPaymentId} is not null)`,
+      sql`${t.amount} > 0 or (${t.amount} < 0 and (${t.refundOfPaymentId} is not null or ${t.isRefund}))`,
     ),
     check("document_payments_method_valid", sql`${t.method} in (${inList(PAYMENT_METHODS)})`),
     check("document_payments_fx_rate_positive", sql`${t.fxRate} is null or ${t.fxRate} > 0`),
     tenantIsolationPolicy("document_payments", t.organizationId),
+  ],
+);
+
+/**
+ * Files attached to a document (a timesheet, a contract, photos of the work): PDF or images, kept
+ * in storage under the company. `on_hosted_page` shows a download link on the customer's page;
+ * the send dialog can attach them to the email.
+ */
+export const documentAttachments = pgTable(
+  "document_attachments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    documentId: uuid("document_id").notNull(),
+    storageKey: text("storage_key").notNull(),
+    fileName: text("file_name").notNull(),
+    contentType: text("content_type").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    onHostedPage: boolean("on_hosted_page").notNull().default(true),
+    createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("document_attachments_org_id_key").on(t.organizationId, t.id),
+    uniqueIndex("document_attachments_storage_key").on(t.storageKey),
+    index("document_attachments_document_idx").on(t.organizationId, t.documentId, t.createdAt),
+    foreignKey({
+      name: "document_attachments_document_fk",
+      columns: [t.organizationId, t.documentId],
+      foreignColumns: [documents.organizationId, documents.id],
+    }).onDelete("cascade"),
+    check("document_attachments_name_present", sql`length(trim(${t.fileName})) between 1 and 200`),
+    check(
+      "document_attachments_type_valid",
+      sql`${t.contentType} in ('application/pdf', 'image/png', 'image/jpeg', 'image/gif', 'image/webp')`,
+    ),
+    check("document_attachments_size_valid", sql`${t.sizeBytes} > 0 and ${t.sizeBytes} <= 4194304`),
+    tenantIsolationPolicy("document_attachments", t.organizationId),
   ],
 );
 

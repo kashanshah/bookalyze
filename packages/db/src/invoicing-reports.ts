@@ -1,10 +1,12 @@
 import {
   type AgingDocumentInput,
   computeTotals,
+  formatDecimal,
   type InvoiceDocumentKind,
   isMarketplaceSource,
   type LineType,
   MARKETPLACE_DOCUMENT_SOURCE,
+  parseDecimal,
   RECEIVABLE_DOCUMENT_KINDS,
   SALES_DOCUMENT_KINDS,
   type SalesDocumentInput,
@@ -139,10 +141,13 @@ export async function agingDocuments(
     dueDate: r.dueDate,
     total: r.total,
     // A marketplace order invoice was paid on the marketplace (it never takes payments here),
-    // so it's settled in full and never shows as owed.
+    // so it's settled in full and never shows as owed. A credit note's credit is used up by
+    // invoices it paid and by refunds (stored negative).
     settled: isMarketplaceSource(r.source)
       ? r.total
-      : ((r.kind === "credit_note" ? r.used : r.paid) ?? "0"),
+      : r.kind === "credit_note"
+        ? formatDecimal(parseDecimal(r.used ?? "0") - parseDecimal(r.paid ?? "0"))
+        : (r.paid ?? "0"),
   }));
 }
 

@@ -50,6 +50,7 @@ import {
   suggestInvoiceRateAction,
 } from "../actions";
 import { CustomerDialog } from "./customer-dialog";
+import { EarlyDiscountField } from "./early-discount-field";
 import { EditorLines, newLine } from "./editor-lines";
 import { DocumentCustomFields, ScheduleEditor } from "./editor-pro";
 import {
@@ -771,6 +772,34 @@ export function DocumentEditor({ slug, data }: { slug: string; data: EditorData 
                   <span className="font-medium">Upgrade · {PRO_PRICE}</span>
                 </button>
               )}
+            </section>
+          ) : null}
+
+          {/* Early-payment discount (Invoicing Pro) */}
+          {info.payable && info.showsPrices ? (
+            <section className="grid gap-3 border-t pt-6" aria-labelledby="early-heading">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 id="early-heading" className="font-medium text-sm">
+                  Early-payment discount
+                </h2>
+                {!data.earlyDiscountAllowed ? (
+                  <span className="text-muted-foreground text-xs">Invoicing Pro</span>
+                ) : null}
+              </div>
+              <EarlyDiscountField
+                value={values.earlyDiscount}
+                onChange={(v) => set("earlyDiscount", v)}
+                allowed={data.earlyDiscountAllowed}
+                companyDefault={data.earlyDiscountDefault}
+                errors={errors}
+                onUpsell={() =>
+                  setUpsell({
+                    message:
+                      "Offer a discount for paying early, like 2% off within 10 days. Bookalyze shows it on the invoice, charges the lower amount on Pay now, and books the discount for you.",
+                    url: proUpgradeHref(slug),
+                  })
+                }
+              />
             </section>
           ) : null}
 

@@ -12,6 +12,7 @@ export const INVOICING_PRO_FEATURES = {
   noPlatformFee: "invoicing.no_platform_fee",
   customEmails: "invoicing.custom_emails",
   lateFees: "invoicing.late_fees",
+  earlyDiscounts: "invoicing.early_discounts",
   unlimitedPresets: "invoicing.unlimited_presets",
   bulk: "invoicing.bulk",
   portal: "invoicing.portal",
@@ -82,5 +83,10 @@ export const INVOICING_PRO_POINTS: readonly {
     feature: INVOICING_PRO_FEATURES.schedules,
     title: "Deposits and payment schedules",
     body: "Split one invoice into a deposit and milestones, each with its own due date.",
+  },
+  {
+    feature: INVOICING_PRO_FEATURES.earlyDiscounts,
+    title: "Early-payment discounts",
+    body: "Offer 2% off for paying within 10 days. Pay now charges the lower amount and the discount is booked for you.",
   },
 ];

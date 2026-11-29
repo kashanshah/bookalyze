@@ -28,7 +28,14 @@ type Sample = (typeof STATES)[number];
 export default async function HostedDocumentPreview({
   searchParams,
 }: {
-  searchParams: Promise<{ state?: string; badge?: string; pay?: string; return?: string }>;
+  searchParams: Promise<{
+    state?: string;
+    badge?: string;
+    pay?: string;
+    return?: string;
+    files?: string;
+    early?: string;
+  }>;
 }) {
   if (process.env.NODE_ENV === "production" && process.env.EMAIL_DEV_LOG !== "true") notFound();
   const sp = await searchParams;
@@ -41,6 +48,15 @@ export default async function HostedDocumentPreview({
     currency: "CAD",
     countryCode: "CA",
   });
+  // An open invoice offers an early-payment discount (Invoicing Pro), unless ?early=0.
+  const early = sample === "open" && sp.early !== "0";
+  if (early) {
+    input.document = {
+      ...input.document,
+      issueDate: "2026-11-25",
+      data: { ...(input.document.data ?? {}), earlyDiscount: { percent: "2", days: 10 } },
+    };
+  }
   const model = buildRenderModel(input);
   const html = renderDocumentHtml(
     model,
@@ -76,6 +92,14 @@ export default async function HostedDocumentPreview({
             value: sample === "overdue" ? "15 Nov 2026 (14 days late)" : "1 Dec 2026",
             ...(sample === "overdue" ? { tone: "warning" as const } : {}),
           },
+      ...(early && model.earlyDiscount
+        ? [
+            {
+              label: "Pay early",
+              value: `${model.earlyDiscount.discountedTotal} by ${model.earlyDiscount.deadline}`,
+            },
+          ]
+        : []),
     ],
     daysLate: sample === "overdue" ? 14 : 0,
     company: {
@@ -108,6 +132,15 @@ export default async function HostedDocumentPreview({
       : null,
     badge: sp.badge !== "0",
     pdfUrl: "#",
+    ...(early && model.earlyDiscount ? { payAmount: model.earlyDiscount.discountedTotal } : {}),
+    // Files the company attached (?files=0 for none).
+    files:
+      sp.files === "0"
+        ? []
+        : [
+            { id: "f1", name: "Signed contract.pdf", size: "240 KB", url: "#" },
+            { id: "f2", name: "Site photo, before.jpg", size: "1.2 MB", url: "#" },
+          ],
   };
   const payReturn: PayReturn =
     (["paid", "cancelled", "unavailable", "busy"] as const).find((r) => r === sp.return) ?? null;

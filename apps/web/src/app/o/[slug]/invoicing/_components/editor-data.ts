@@ -13,7 +13,9 @@ import {
   isPaymentTerms,
   type LineType,
   parseCustomFieldDefs,
+  parseEarlyDiscount,
   readCustomFieldValues,
+  readDocumentEarlyDiscount,
   readSchedule,
 } from "@bookalyze/core";
 import {
@@ -75,6 +77,7 @@ export function valuesOfDocument(doc: DocumentDetail): EditorValues {
       value: trimZeros(value),
       dueDate,
     })),
+    earlyDiscount: editorEarlyDiscount(data),
     paidIntoAccountId: "",
     paidMethod: "card",
     lines: doc.lines.map((l) => {
@@ -164,6 +167,7 @@ export async function loadEditorData(
         template: "",
         customFields: {},
         schedule: [],
+        earlyDiscount: { mode: "default", percent: "", days: "" },
         lines: [],
         paidIntoAccountId: "",
         paidMethod: "card",
@@ -226,6 +230,10 @@ export async function loadEditorData(
       ? parseCustomFieldDefs(settings?.customFields)
       : [],
     schedulesAllowed: hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.schedules),
+    earlyDiscountAllowed: hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.earlyDiscounts),
+    earlyDiscountDefault: hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.earlyDiscounts)
+      ? parseEarlyDiscount(settings?.earlyDiscount)
+      : null,
     assetPrefixes: preview.assetPrefixes,
     preview: {
       seller: preview.seller,
@@ -235,4 +243,12 @@ export async function loadEditorData(
     },
     missingAddress: preview.missingAddress,
   };
+}
+
+/** A document's early-payment discount as the editor shows it. */
+export function editorEarlyDiscount(data: unknown): EditorValues["earlyDiscount"] {
+  const own = readDocumentEarlyDiscount(data);
+  if (own === "off") return { mode: "off", percent: "", days: "" };
+  if (own) return { mode: "custom", percent: own.percent, days: String(own.days) };
+  return { mode: "default", percent: "", days: "" };
 }

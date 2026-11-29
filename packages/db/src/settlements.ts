@@ -839,6 +839,9 @@ export async function depositCandidates(
         where x.deposit_original_entry_id = e.id and x.deposit_entry_id is not null)
       and not exists (select 1 from stripe_payouts x
         where x.deposit_original_entry_id = e.id and x.deposit_entry_id is not null)
+      -- Money already recorded against an invoice (a payment, or a deposit matched to one).
+      and not exists (select 1 from document_payments x where x.voided_at is null
+        and (x.journal_entry_id = e.id or x.deposit_original_entry_id = e.id))
       ${input.onlyEntryId ? sql`and e.id = ${input.onlyEntryId}` : sql``}
     order by abs(e.date - ${anchor}::date), e.date, e.entry_number
     limit 300`);

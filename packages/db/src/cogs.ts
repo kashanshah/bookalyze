@@ -61,6 +61,7 @@ type InventoryKey = Extract<
   | "uncategorized_income"
   | "stripe_clearing"
   | "stripe_fees"
+  | "sales_discounts"
 >;
 
 /**

@@ -7,7 +7,7 @@ import {
   parseDecimal,
   readPaging,
 } from "@bookalyze/core";
-import { type DocumentListFilter, documentStatusCounts, listDocuments } from "@bookalyze/db";
+import { documentStatusCounts, listDocuments } from "@bookalyze/db";
 import { Search } from "lucide-react";
 import Link from "next/link";
 import { Amount } from "@/components/accounting/amount";
@@ -18,138 +18,10 @@ import { formatDate, nowIn } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { inOrg } from "@/server/accounting";
 import { getInvoicingContext } from "@/server/invoicing";
+import { documentListQuery, type ListScope, OPEN } from "./document-list-scopes";
+import { ListExportMenu } from "./list-export-menu";
 import { NewDocumentMenu } from "./new-document-menu";
 import { DocumentStatusBadge } from "./status-badge";
-
-export type ListScope = "invoices" | "quotes" | "documents";
-
-type Tab = {
-  key: string;
-  label: string;
-  filter: (today: string) => DocumentListFilter;
-  /** Which count from `documentStatusCounts` to show beside it. */
-  count?: (counts: Record<string, number>) => number;
-};
-
-const OPEN: DocumentStatus[] = ["issued", "sent", "viewed", "partly_paid"];
-const sum = (counts: Record<string, number>, keys: string[]) =>
-  keys.reduce((n, k) => n + (counts[k] ?? 0), 0);
-
-const SCOPES: Record<
-  ListScope,
-  {
-    title: string;
-    description: string;
-    kinds: InvoiceDocumentKind[];
-    primary: InvoiceDocumentKind;
-    noun: readonly [string, string];
-    tabs: Tab[];
-    empty: { title: string; body: string };
-  }
-> = {
-  invoices: {
-    title: "Invoices",
-    description:
-      "Everything you've billed. Unpaid invoices count toward what customers owe you; record a payment when the money arrives.",
-    kinds: ["invoice", "deposit_invoice", "commercial_invoice"],
-    primary: "invoice",
-    noun: ["invoice", "invoices"],
-    tabs: [
-      { key: "all", label: "All", filter: () => ({}) },
-      {
-        key: "unpaid",
-        label: "Unpaid",
-        filter: () => ({ statuses: OPEN }),
-        count: (c) => sum(c, OPEN),
-      },
-      {
-        key: "overdue",
-        label: "Overdue",
-        filter: (today) => ({ overdueOn: today }),
-        count: (c) => c.overdue ?? 0,
-      },
-      {
-        key: "draft",
-        label: "Drafts",
-        filter: () => ({ statuses: ["draft"] }),
-        count: (c) => c.draft ?? 0,
-      },
-      { key: "paid", label: "Paid", filter: () => ({ statuses: ["paid"] }) },
-      { key: "void", label: "Void", filter: () => ({ statuses: ["void"] }) },
-    ],
-    empty: {
-      title: "No invoices yet",
-      body: "Create your first invoice: pick a customer, add what you sold, and issue it. It goes into your books as money owed to you.",
-    },
-  },
-  quotes: {
-    title: "Quotes",
-    description:
-      "Price offers to customers. Nothing goes into your books until a quote becomes an invoice, which takes one click.",
-    kinds: ["quote"],
-    primary: "quote",
-    noun: ["quote", "quotes"],
-    tabs: [
-      { key: "all", label: "All", filter: () => ({}) },
-      {
-        key: "open",
-        label: "Waiting",
-        filter: (today) => ({ statuses: ["issued", "sent", "viewed"], notExpiredOn: today }),
-      },
-      {
-        key: "expired",
-        label: "Expired",
-        filter: (today) => ({ expiredOn: today }),
-        count: (c) => c.expired ?? 0,
-      },
-      {
-        key: "draft",
-        label: "Drafts",
-        filter: () => ({ statuses: ["draft"] }),
-        count: (c) => c.draft ?? 0,
-      },
-      {
-        key: "accepted",
-        label: "Accepted",
-        filter: () => ({ statuses: ["accepted", "converted"] }),
-      },
-      { key: "declined", label: "Declined", filter: () => ({ statuses: ["declined"] }) },
-    ],
-    empty: {
-      title: "No quotes yet",
-      body: "Send a quote when a customer wants a price first. When they say yes, turn it into an invoice without typing it again.",
-    },
-  },
-  documents: {
-    title: "Other documents",
-    description:
-      "Credit notes, sales receipts, proformas, delivery notes and the rest. Credit notes and receipts go into your books; the others are paperwork only.",
-    kinds: ["credit_note", "sales_receipt", "debit_note", "proforma", "delivery_note"],
-    primary: "sales_receipt",
-    noun: ["document", "documents"],
-    tabs: [
-      { key: "all", label: "All", filter: () => ({}) },
-      {
-        key: "draft",
-        label: "Drafts",
-        filter: () => ({ statuses: ["draft"] }),
-        count: (c) => c.draft ?? 0,
-      },
-      {
-        key: "issued",
-        label: "Issued",
-        filter: () => ({
-          statuses: ["issued", "sent", "viewed", "partly_paid", "paid", "accepted", "converted"],
-        }),
-      },
-      { key: "void", label: "Void", filter: () => ({ statuses: ["void"] }) },
-    ],
-    empty: {
-      title: "Nothing here yet",
-      body: "Make a credit note from an invoice to refund or correct it, or record a sale paid on the spot with a sales receipt.",
-    },
-  },
-};
 
 /** One of the three document lists (Invoices, Quotes, Other documents). */
 export async function DocumentListPage({
@@ -161,27 +33,20 @@ export async function DocumentListPage({
   scope: ListScope;
   searchParams: Record<string, string | string[] | undefined>;
 }) {
-  const config = SCOPES[scope];
-  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
-  const tab = config.tabs.find((t) => t.key === one(searchParams.status)) ?? config.tabs[0];
-  if (!tab) throw new Error("A list needs tabs.");
-  const q = one(searchParams.q).trim().slice(0, 100);
-  const kindParam = one(searchParams.kind);
-  const kind = config.kinds.includes(kindParam as InvoiceDocumentKind)
-    ? (kindParam as InvoiceDocumentKind)
-    : null;
   const paging = readPaging(searchParams, 50);
 
   const ctx = await getInvoicingContext(slug);
   const { locale, timezone } = ctx.profile;
   const today = nowIn(timezone).date;
-  const kinds = kind ? [kind] : config.kinds;
+  const { config, tab, q, kind, kinds, filter, query } = documentListQuery(
+    scope,
+    searchParams,
+    today,
+  );
   const { rows, total, counts } = await inOrg(ctx, async (tx) => {
     const [list, counts] = await Promise.all([
       listDocuments(tx, {
-        kinds,
-        ...tab.filter(today),
-        ...(q ? { search: q } : {}),
+        ...filter,
         limit: paging.perPage,
         offset: paging.offset,
       }),
@@ -191,11 +56,6 @@ export async function DocumentListPage({
   });
 
   const base = `/o/${slug}/invoicing/${scope}`;
-  const query = {
-    ...(tab.key !== "all" ? { status: tab.key } : {}),
-    ...(q ? { q } : {}),
-    ...(kind ? { kind } : {}),
-  };
   const href = (patch: Record<string, string | null>) => {
     const p = new URLSearchParams(query);
     for (const [k, v] of Object.entries(patch)) {
@@ -213,11 +73,16 @@ export async function DocumentListPage({
         title={config.title}
         description={config.description}
         actions={
-          <NewDocumentMenu
-            slug={slug}
-            primary={config.primary}
-            {...(scope === "documents" ? { kinds: config.kinds } : {})}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            {nothingAtAll ? null : (
+              <ListExportMenu slug={slug} scope={scope} query={query} total={total} />
+            )}
+            <NewDocumentMenu
+              slug={slug}
+              primary={config.primary}
+              {...(scope === "documents" ? { kinds: config.kinds } : {})}
+            />
+          </div>
         }
       />
 

@@ -138,12 +138,13 @@ export function buildStatement(input: {
 }): CustomerStatement {
   const { from, to } = input;
   const counted = new Map(input.documents.filter((d) => signOf(d) !== 0n).map((d) => [d.id, d]));
-  const payments = input.payments.filter(
-    (p) =>
-      !p.creditDocumentId &&
-      counted.has(p.documentId) &&
-      signOf(counted.get(p.documentId) as StatementDocument) === 1n,
-  );
+  // Payments on what was billed, and money paid back (refunds, stored negative) on anything:
+  // a refunded payment or credit paid out from a credit note raises the balance again.
+  const payments = input.payments.filter((p) => {
+    if (p.creditDocumentId || !counted.has(p.documentId)) return false;
+    const sign = signOf(counted.get(p.documentId) as StatementDocument);
+    return sign === 1n || (sign === -1n && parseDecimal(p.amount) < 0n);
+  });
 
   let opening = 0n;
   for (const d of counted.values()) {
@@ -196,7 +197,7 @@ export function buildStatement(input: {
         date: p.paidOn,
         type: refund ? "refund" : "payment",
         kind: null,
-        description: `${refund ? "Refund" : "Payment"}${about}`,
+        description: `${refund ? "Refund" : p.method === "discount" ? "Early-payment discount" : "Payment"}${about}`,
         charge: formatDecimal(refund ? size : 0n),
         credit: formatDecimal(refund ? 0n : size),
         documentId: p.documentId,

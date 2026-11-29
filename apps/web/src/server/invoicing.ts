@@ -8,11 +8,13 @@ import {
   can,
   canConvert,
   checkCustomFieldValues,
+  checkEarlyDiscount,
   conversionDefaults,
   DEFAULT_QUOTE_VALID_DAYS,
   type DocumentStatus,
   documentKindInfo,
   dueDateFor,
+  effectiveEarlyDiscount,
   FREE_PRESET_LIMIT,
   INVOICING_PRO_FEATURES,
   type InvoiceDocumentKind,
@@ -23,9 +25,11 @@ import {
   LABEL_MAX_LENGTH,
   type LineType,
   parseCustomFieldDefs,
+  parseEarlyDiscount,
   parseLabelOverrides,
   printedCustomFields,
   readCustomFieldValues,
+  readDocumentEarlyDiscount,
   readSchedule,
   resolveSchedule,
   type ScheduleMilestoneInput,
@@ -369,7 +373,48 @@ function applyProExtras(
       else return fail(resolved.message, resolved.field ?? "schedule");
     } else data.schedule = resolved.milestones;
   } else delete data.schedule;
+  const earlyProblem = applyEarlyDiscount(ctx, data, values, info.payable);
+  if (earlyProblem) return earlyProblem;
   write.data = data;
+  return null;
+}
+
+/**
+ * A draft's early-payment discount (`data.earlyDiscount`): its own terms, `{ off: true }`, or
+ * nothing (the company's default applies when it's issued). Without Invoicing Pro, what's on the
+ * draft stays as it is and new terms are refused.
+ */
+function applyEarlyDiscount(
+  ctx: InvoicingContext,
+  data: Record<string, unknown>,
+  values: DocumentValues,
+  payable: boolean,
+): InvoicingFail | null {
+  const wanted = values.earlyDiscount;
+  const pro = hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.earlyDiscounts);
+  if (!pro) {
+    if (wanted.mode === "custom") {
+      return needsPro(ctx, "An early-payment discount", "earlyDiscount");
+    }
+    return null;
+  }
+  if (!payable || wanted.mode === "default") {
+    delete data.earlyDiscount;
+    return null;
+  }
+  if (wanted.mode === "off") {
+    data.earlyDiscount = { off: true };
+    return null;
+  }
+  const checked = checkEarlyDiscount({ percent: wanted.percent, days: wanted.days });
+  if (!checked.ok) {
+    return {
+      ok: false,
+      message: checked.message,
+      errors: { [`earlyDiscount.${checked.field}`]: checked.message },
+    };
+  }
+  data.earlyDiscount = checked.terms;
   return null;
 }
 
@@ -557,6 +602,23 @@ async function rateFor(
 }
 
 /**
+ * The early-payment discount a document is issued with: its own terms, else the company's
+ * default (with Invoicing Pro), frozen so later changes to Settings don't touch it. Only for
+ * kinds the customer pays.
+ */
+function frozenEarlyDiscount(
+  ctx: InvoicingContext,
+  head: { kind: string; data: Record<string, unknown> },
+  companyDefault: unknown,
+): { earlyDiscount?: unknown } {
+  if (!documentKindInfo(head.kind as InvoiceDocumentKind).payable) return {};
+  const own = readDocumentEarlyDiscount(head.data);
+  const pro = hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.earlyDiscounts);
+  const terms = effectiveEarlyDiscount(own, pro ? parseEarlyDiscount(companyDefault) : null);
+  return { earlyDiscount: terms ?? { off: true } };
+}
+
+/**
  * Issues a draft: numbers it, freezes what it prints (the company, the customer, the brand, the
  * template), posts it to the books when its kind does, and records it. A sales receipt is paid at
  * once into `paidInto`. The PDF is printed and stored the first time someone opens it.
@@ -630,6 +692,7 @@ export async function issueDocumentNow(
           footer: brand.footer,
           nameArabic: brand.nameArabic,
         },
+        ...frozenEarlyDiscount(ctx, head, settings?.earlyDiscount),
       };
       const issued = await issueDocument(tx, {
         ...actor(ctx),
@@ -877,6 +940,7 @@ export async function copyOf(
     templateId: kind ? null : doc.templateId,
     customFields: readCustomFieldValues(data.customFieldValues),
     schedule: [],
+    earlyDiscount: { mode: "default", percent: "", days: "" },
     lines: lines.map((l) => ({
       type: l.type as LineType,
       itemId: l.itemId,

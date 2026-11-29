@@ -141,5 +141,6 @@ export const SYSTEM_ACCOUNT_KEYS = [
   "supplier_deposits",
   "stripe_clearing",
   "stripe_fees",
+  "sales_discounts",
 ] as const;
 export type SystemAccountKey = (typeof SYSTEM_ACCOUNT_KEYS)[number];

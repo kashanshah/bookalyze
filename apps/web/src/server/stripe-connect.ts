@@ -9,6 +9,7 @@ import {
   connectEventAction,
   connectStatus,
   decodeConnectState,
+  documentEarlyPayAmount,
   documentKindInfo,
   encodeConnectState,
   formatDecimal,
@@ -403,7 +404,18 @@ export async function startPayNow(
   if (!doc || !settings?.stripeAccountId || !payNowOpen(doc, settings)) {
     return { ok: false, message: "This can't be paid online right now." };
   }
-  const amount = payNowCharge(doc);
+  // Within an early-payment window, Pay now asks for what's left less the discount; the webhook's
+  // payment then settles the invoice and books the discount.
+  const amount =
+    documentEarlyPayAmount({
+      data: doc.data,
+      total: String(doc.total),
+      amountPaid: String(doc.amountPaid),
+      currency: doc.currency,
+      issueDate: doc.issueDate,
+      today: nowIn(ctx.profile.timezone).date,
+      payments: doc.payments,
+    }) ?? payNowCharge(doc);
   const amountMinor = toStripeAmount(amount, doc.currency);
   if (amountMinor === null) return { ok: false, message: "This can't be paid online right now." };
   const fee = platformFeeAmount(

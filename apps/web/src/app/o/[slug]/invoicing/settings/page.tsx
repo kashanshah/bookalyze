@@ -6,6 +6,7 @@ import {
   INVOICING_PRO_FEATURES,
   LABEL_MAX_LENGTH,
   parseCustomFieldDefs,
+  parseEarlyDiscount,
   parseLabelOverrides,
   parseLateFeeRule,
   printedLabelTexts,
@@ -19,6 +20,7 @@ import { inOrg } from "@/server/accounting";
 import { getInvoicingContext, hasInvoicingPro } from "@/server/invoicing";
 import { isOrgAdmin } from "@/server/org";
 import { loadPaymentsPanel } from "@/server/stripe-connect";
+import { EarlyDiscountSettings } from "../_components/early-discount-settings";
 import { PaymentsSettings } from "../_components/payments-settings";
 import { paymentsView } from "../_components/payments-view";
 import { CustomFieldsEditor, LabelsEditor } from "../_components/pro-settings";
@@ -45,6 +47,7 @@ export default async function InvoicingSettingsPage({
   const payments = await loadPaymentsPanel(ctx);
   const fieldsPro = hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customFields);
   const labelsPro = hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customTemplates);
+  const earlyPro = hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.earlyDiscounts);
   const { settings, accounts, series } = await inOrg(ctx, async (tx) => ({
     settings: await getInvoicingSettings(tx),
     accounts: await invoicingAccountOptions(tx),
@@ -109,6 +112,24 @@ export default async function InvoicingSettingsPage({
           canManage={canManage}
           view={paymentsView(payments, query.stripe, query.message)}
         />
+      </section>
+
+      <section id="early-discount" className="grid scroll-mt-24 gap-6 border-t pt-10">
+        <div>
+          <h2 className="font-semibold text-lg">Early-payment discount</h2>
+          <p className="mt-1 max-w-2xl text-muted-foreground text-sm">
+            Get paid sooner: offer a small discount when an invoice is paid within a few days.
+          </p>
+        </div>
+        {earlyPro ? (
+          <EarlyDiscountSettings
+            slug={slug}
+            canManage={canManage}
+            initial={parseEarlyDiscount(settings?.earlyDiscount)}
+          />
+        ) : (
+          <ProUpgrade slug={slug} feature={INVOICING_PRO_FEATURES.earlyDiscounts} />
+        )}
       </section>
 
       <section id="custom-fields" className="grid scroll-mt-24 gap-6 border-t pt-10">

@@ -1,8 +1,10 @@
 import "server-only";
 import {
+  addDaysToDate,
   type DocumentStatus,
   daysOverdue,
   displayStatus,
+  documentEarlyPayAmount,
   documentKindInfo,
   formatDecimal,
   formatDocumentDate,
@@ -12,6 +14,7 @@ import {
   isOpen,
   nextMilestoneDue,
   parseDecimal,
+  readDocumentEarlyDiscount,
   readSchedule,
 } from "@bookalyze/core";
 import {
@@ -19,8 +22,10 @@ import {
   documentByToken,
   getDb,
   getDocument,
+  getDocumentAttachment,
   getDocumentRow,
   getInvoicingSettings,
+  listDocumentAttachments,
   recordDocumentViewed,
 } from "@bookalyze/db";
 import { cache, createElement } from "react";
@@ -95,6 +100,10 @@ export type HostedView = {
   } | null;
   badge: boolean;
   pdfUrl: string;
+  /** What Pay now charges when it isn't the amount shown (an early-payment discount). */
+  payAmount?: string;
+  /** Files the company attached and chose to show here (`/d/<token>/files/<id>`). */
+  files?: { id: string; name: string; size: string; url: string }[];
 };
 
 const TOKEN = /^[A-Za-z0-9_-]{32,64}$/;
@@ -121,13 +130,17 @@ export const loadHostedDocument = cache(async (token: string): Promise<HostedVie
   const loaded = await inOrg(ctx, async (tx) => {
     const doc = await getDocument(tx, documentId);
     if (!doc || doc.status === "draft") return null;
-    const [settings, brand] = await Promise.all([getInvoicingSettings(tx), loadDocumentBrand(tx)]);
-    return { doc, settings, brand };
+    const [settings, brand, files] = await Promise.all([
+      getInvoicingSettings(tx),
+      loadDocumentBrand(tx),
+      doc.status === "void" ? [] : listDocumentAttachments(tx, documentId, { hostedOnly: true }),
+    ]);
+    return { doc, settings, brand, files };
   });
   if (!loaded) return null;
   const rendered = await renderDocument(ctx, documentId, "screen");
   if (!rendered) return null;
-  const { doc, settings, brand } = loaded;
+  const { doc, settings, brand, files } = loaded;
   const today = nowIn(ctx.profile.timezone).date;
   const kind = doc.kind as InvoiceDocumentKind;
   const status = doc.status as DocumentStatus;
@@ -181,6 +194,11 @@ export const loadHostedDocument = cache(async (token: string): Promise<HostedVie
       ...(next.dueDate < today ? { tone: "warning" as const } : {}),
     });
   }
+  // An early-payment discount still open today (Invoicing Pro, frozen when it was issued).
+  const early = info.payable && isOpen(status) ? hostedEarlyDiscount(doc, today) : null;
+  if (early) {
+    dateLines.push({ label: "Pay early", value: `${money(early.pay)} by ${early.deadline}` });
+  }
   if (info.hasExpiry && doc.expiryDate) {
     dateLines.push({
       label: "Valid until",
@@ -230,6 +248,7 @@ export const loadHostedDocument = cache(async (token: string): Promise<HostedVie
     paymentInstructions:
       info.payable && isOpen(status) ? (settings?.paymentInstructions ?? null) : null,
     payNow: payNowOpen(doc, settings) ? { url: `/d/${token}/pay` } : null,
+    ...(early ? { payAmount: money(early.pay) } : {}),
     quote:
       kind === "quote"
         ? {
@@ -245,8 +264,60 @@ export const loadHostedDocument = cache(async (token: string): Promise<HostedVie
         : null,
     badge: !hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.noBadge),
     pdfUrl: `/d/${token}/pdf`,
+    files: files.map((f) => ({
+      id: f.id,
+      name: f.fileName,
+      size: fileSizeText(f.sizeBytes),
+      url: `/d/${token}/files/${f.id}`,
+    })),
   };
 });
+
+/** "Pay 4,321.00 by 9 Dec 2026" while the document's early-payment window is open. */
+function hostedEarlyDiscount(
+  doc: {
+    data: unknown;
+    total: string | number;
+    amountPaid: string | number;
+    currency: string;
+    issueDate: string;
+    payments: { method: string; voidedAt: Date | null }[];
+  },
+  today: string,
+): { pay: string; deadline: string } | null {
+  const pay = documentEarlyPayAmount({
+    data: doc.data,
+    total: String(doc.total),
+    amountPaid: String(doc.amountPaid),
+    currency: doc.currency,
+    issueDate: doc.issueDate,
+    payments: doc.payments,
+    today,
+  });
+  const terms = readDocumentEarlyDiscount(doc.data);
+  if (!pay || !terms || terms === "off") return null;
+  return { pay, deadline: formatDocumentDate(addDaysToDate(doc.issueDate, terms.days)) };
+}
+
+/** "240 KB", "1.2 MB". */
+export function fileSizeText(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** A file attached to a hosted document, for its download link. */
+export async function hostedDocumentFile(token: string, fileId: string) {
+  const found = await find(token);
+  if (!found) return null;
+  return inOrg(found.ctx, async (tx) => {
+    const row = await getDocumentRow(tx, found.documentId);
+    if (!row || row.status === "draft" || row.status === "void") return null;
+    const file = await getDocumentAttachment(tx, fileId);
+    if (!file || file.documentId !== row.id || !file.onHostedPage) return null;
+    return file;
+  });
+}
 
 /** The context and document for the PDF download. */
 export async function hostedDocumentForPdf(token: string) {
