@@ -168,6 +168,7 @@ except `/me`, `/companies` and `/actions`.
 | Reconciliation | `GET bank-accounts/{id}/reconciliation`, `POST bank-accounts/{id}/reconciliations` (start), `PATCH reconciliations/{id}` (statement), `POST reconciliations/{id}/cleared`, `…/finish`, `…/cancel`, `…/undo` |
 | Reports | `GET reports/profit-and-loss`, `balance-sheet`, `trial-balance`, `general-ledger`, `sales-tax`, `your-stake`, `transactions` |
 | Purchasing | `GET purchase-orders`, `GET purchase-orders/{id}`, `POST purchase-orders/{id}/payments` |
+| Invoicing | `GET/POST invoicing/documents` (create from names; `issue: true` to issue at once), `GET invoicing/documents/{id}` (with `pdfUrl`), `POST invoicing/documents/{id}/issue`, `…/payments`, `…/void`, `…/convert`, `GET/POST invoicing/items`, `GET invoicing/presets`, `GET invoicing/templates` |
 | Everything else | `GET /actions`, `POST /companies/{company}/actions/{action}` (see below) |
 
 **Owner money.** A contribution is a deposit categorised to 3000 Owner contributions. A drawing is a
@@ -175,6 +176,13 @@ withdrawal to 3100 Owner drawings and dividends. A loan from the owner goes to t
 `due_to_owners` liability. A transfer between money accounts in different currencies takes
 `receivedAmount`. `fxRate` is main-currency units per unit of the account's currency
 (`suggest_exchange_rate` suggests one).
+
+**Invoicing.** `create_invoice` takes names, not IDs: the customer by name or email (added when
+new), lines from saved items by name or as free text, tax rates, presets and templates by name. A
+refusal names the field (`issueDate` when the books are closed for that day, `fxRate` when no rate is
+known). A change that needs Invoicing Pro (a custom template, more presets) is refused with
+`details.upgradeUrl`. `pdfUrl` downloads with the same `Authorization: Bearer` key; issued documents
+are stored on the first download and printed again after a payment or void.
 
 ### App actions (everything the browser does)
 

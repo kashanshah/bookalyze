@@ -4281,6 +4281,40 @@ test("purchase orders: type the cost of one, the line total or the order total",
   ).toContainText("$1,499.99");
 });
 
+test("invoicing: an invoice made, issued, paid in full, and in the books", async ({ page }) => {
+  await signIn(page, owner.email, owner.password);
+  await expect(page).toHaveURL(/\/o\//);
+  const base = page.url().replace(/(\/o\/[^/]+).*/, "$1");
+  await page.goto(`${base}/invoicing/new?kind=invoice`);
+
+  // A customer from Accounting, one free-text line, then Issue: it's numbered and posted.
+  await choose(page.locator("#contact"), "Northwind Traders");
+  await page.getByLabel("Line 1 description", { exact: true }).fill("Bookkeeping, October");
+  await page.getByLabel("Line 1 quantity", { exact: true }).fill("2");
+  await page.getByLabel("Line 1 price", { exact: true }).fill("400");
+  await expect(page.getByText("$800.00").first()).toBeVisible();
+  await page.getByRole("button", { name: "Issue invoice" }).first().click();
+  await expect(page.getByText(/INV-\d+ issued/)).toBeVisible();
+  await expect(page).toHaveURL(/\/invoicing\/documents\/[0-9a-f-]{36}$/);
+  const number = (await page.getByRole("heading", { level: 1 }).textContent())?.match(
+    /INV-\d+/,
+  )?.[0];
+  expect(number).toBeTruthy();
+
+  // Paid in full into the bank: the amount starts at what's owed.
+  await page.getByRole("button", { name: "Record a payment" }).click();
+  await choose(page.locator("#pay-account"), "RBC Chequing");
+  await page.getByRole("button", { name: "Record payment" }).click();
+  await expect(page.getByText(`${number} is paid`)).toBeVisible();
+  await expect(page.getByText("Paid", { exact: true }).first()).toBeVisible();
+
+  // On the invoices list as paid, and nothing left to chase.
+  await page.goto(`${base}/invoicing/invoices`);
+  await expect(page.getByRole("link", { name: new RegExp(`${number}`) }).first()).toBeVisible();
+  await page.goto(`${base}/invoicing`);
+  await expect(page.getByText(number as string).first()).toBeVisible();
+});
+
 test("the privacy policy is public and linked from sign-in", async ({ browser }) => {
   const page = await browser.newPage();
   await page.goto("/sign-in");
