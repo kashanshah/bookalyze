@@ -175,7 +175,7 @@ describe("documents", () => {
   it("can't be issued without a number, and is found by its link once issued", async () => {
     await expect(
       owner.db.execute(`update documents set status = 'issued' where id = '${id}'`),
-    ).rejects.toThrow(/documents_numbered_when_issued/);
+    ).rejects.toMatchObject({ cause: { constraint: "documents_numbered_when_issued" } });
     expect(await documentByToken(app.db, TOKEN)).toBeNull();
     await scoped(async (tx) => {
       const n = await nextDocumentNumber(tx, orgId, "invoice");
