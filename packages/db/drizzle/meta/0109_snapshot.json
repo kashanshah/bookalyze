@@ -1,6 +1,6 @@
 {
   "id": "d8169cbf-09ac-4e55-9950-3c08063b602e",
-  "prevId": "5984752e-2254-4420-a4f6-c54b028a894a",
+  "prevId": "4548da91-aca2-4cf6-b04b-77983d23cd45",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -16707,6 +16707,28 @@
           "method": "btree",
           "with": {}
         },
+        "documents_marketplace_order_key": {
+          "name": "documents_marketplace_order_key",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"documents\".\"source\" = 'marketplace_order'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "documents_org_kind_status_idx": {
           "name": "documents_org_kind_status_idx",
           "columns": [
@@ -16994,6 +17016,10 @@
         "documents_paid_valid": {
           "name": "documents_paid_valid",
           "value": "\"documents\".\"amount_paid\" >= 0"
+        },
+        "documents_marketplace_never_posts": {
+          "name": "documents_marketplace_never_posts",
+          "value": "\"documents\".\"source\" <> 'marketplace_order' or \"documents\".\"journal_entry_id\" is null"
         },
         "documents_due_after_issue": {
           "name": "documents_due_after_issue",
@@ -17392,6 +17418,188 @@
         "invoice_templates_css_size": {
           "name": "invoice_templates_css_size",
           "value": "\"invoice_templates\".\"css\" is null or length(\"invoice_templates\".\"css\") <= 100000"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.invoicing_customers": {
+      "name": "invoicing_customers",
+      "schema": "",
+      "columns": {
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "contact_id": {
+          "name": "contact_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "builtin_template": {
+          "name": "builtin_template",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "template_id": {
+          "name": "template_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "labels": {
+          "name": "labels",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "custom_fields": {
+          "name": "custom_fields",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "portal_token": {
+          "name": "portal_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "portal_token_created_at": {
+          "name": "portal_token_created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "invoicing_customers_portal_token_key": {
+          "name": "invoicing_customers_portal_token_key",
+          "columns": [
+            {
+              "expression": "portal_token",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"invoicing_customers\".\"portal_token\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "invoicing_customers_organization_id_organization_id_fk": {
+          "name": "invoicing_customers_organization_id_organization_id_fk",
+          "tableFrom": "invoicing_customers",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "invoicing_customers_updated_by_user_id_fk": {
+          "name": "invoicing_customers_updated_by_user_id_fk",
+          "tableFrom": "invoicing_customers",
+          "tableTo": "user",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "invoicing_customers_contact_fk": {
+          "name": "invoicing_customers_contact_fk",
+          "tableFrom": "invoicing_customers",
+          "tableTo": "contacts",
+          "columnsFrom": [
+            "organization_id",
+            "contact_id"
+          ],
+          "columnsTo": [
+            "organization_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "invoicing_customers_template_fk": {
+          "name": "invoicing_customers_template_fk",
+          "tableFrom": "invoicing_customers",
+          "tableTo": "invoice_templates",
+          "columnsFrom": [
+            "organization_id",
+            "template_id"
+          ],
+          "columnsTo": [
+            "organization_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "invoicing_customers_organization_id_contact_id_pk": {
+          "name": "invoicing_customers_organization_id_contact_id_pk",
+          "columns": [
+            "organization_id",
+            "contact_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "invoicing_customers_tenant_isolation": {
+          "name": "invoicing_customers_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"invoicing_customers\".\"organization_id\" = nullif(current_setting('app.org_id', true), '')::uuid",
+          "withCheck": "\"invoicing_customers\".\"organization_id\" = nullif(current_setting('app.org_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "invoicing_customers_one_template": {
+          "name": "invoicing_customers_one_template",
+          "value": "\"invoicing_customers\".\"builtin_template\" is null or \"invoicing_customers\".\"template_id\" is null"
+        },
+        "invoicing_customers_builtin_template_valid": {
+          "name": "invoicing_customers_builtin_template_valid",
+          "value": "\"invoicing_customers\".\"builtin_template\" is null or \"invoicing_customers\".\"builtin_template\" in ('classic', 'modern', 'minimal', 'bold', 'bilingual', 'amazon_order')"
+        },
+        "invoicing_customers_portal_token_format": {
+          "name": "invoicing_customers_portal_token_format",
+          "value": "\"invoicing_customers\".\"portal_token\" is null or \"invoicing_customers\".\"portal_token\" ~ '^[A-Za-z0-9_-]{32,64}$'"
         }
       },
       "isRLSEnabled": false
@@ -18823,6 +19031,267 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.stripe_connect_events": {
+      "name": "stripe_connect_events",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "result": {
+          "name": "result",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "stripe_connect_events_organization_id_organization_id_fk": {
+          "name": "stripe_connect_events_organization_id_organization_id_fk",
+          "tableFrom": "stripe_connect_events",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "stripe_connect_events_event_key": {
+          "name": "stripe_connect_events_event_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "event_id"
+          ]
+        }
+      },
+      "policies": {
+        "stripe_connect_events_tenant_isolation": {
+          "name": "stripe_connect_events_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"stripe_connect_events\".\"organization_id\" = nullif(current_setting('app.org_id', true), '')::uuid",
+          "withCheck": "\"stripe_connect_events\".\"organization_id\" = nullif(current_setting('app.org_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "stripe_connect_events_event_id_format": {
+          "name": "stripe_connect_events_event_id_format",
+          "value": "\"stripe_connect_events\".\"event_id\" ~ '^evt_[A-Za-z0-9]+$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.stripe_payouts": {
+      "name": "stripe_payouts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stripe_account_id": {
+          "name": "stripe_account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payout_id": {
+          "name": "payout_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
+          "type": "char(3)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "numeric(20, 4)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "arrival_date": {
+          "name": "arrival_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "deposit_entry_id": {
+          "name": "deposit_entry_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "deposit_original_entry_id": {
+          "name": "deposit_original_entry_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "auto_match": {
+          "name": "auto_match",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "stripe_payouts_organization_id_organization_id_fk": {
+          "name": "stripe_payouts_organization_id_organization_id_fk",
+          "tableFrom": "stripe_payouts",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "stripe_payouts_deposit_entry_fk": {
+          "name": "stripe_payouts_deposit_entry_fk",
+          "tableFrom": "stripe_payouts",
+          "tableTo": "journal_entries",
+          "columnsFrom": [
+            "organization_id",
+            "deposit_entry_id"
+          ],
+          "columnsTo": [
+            "organization_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "stripe_payouts_deposit_original_entry_fk": {
+          "name": "stripe_payouts_deposit_original_entry_fk",
+          "tableFrom": "stripe_payouts",
+          "tableTo": "journal_entries",
+          "columnsFrom": [
+            "organization_id",
+            "deposit_original_entry_id"
+          ],
+          "columnsTo": [
+            "organization_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "stripe_payouts_org_id_key": {
+          "name": "stripe_payouts_org_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "organization_id",
+            "id"
+          ]
+        },
+        "stripe_payouts_payout_key": {
+          "name": "stripe_payouts_payout_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "organization_id",
+            "payout_id"
+          ]
+        }
+      },
+      "policies": {
+        "stripe_payouts_tenant_isolation": {
+          "name": "stripe_payouts_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"stripe_payouts\".\"organization_id\" = nullif(current_setting('app.org_id', true), '')::uuid",
+          "withCheck": "\"stripe_payouts\".\"organization_id\" = nullif(current_setting('app.org_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "stripe_payouts_status_valid": {
+          "name": "stripe_payouts_status_valid",
+          "value": "\"stripe_payouts\".\"status\" in ('paid', 'failed', 'canceled')"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.support_messages": {
       "name": "support_messages",
       "schema": "",
@@ -19579,267 +20048,6 @@
         "tax_registrations_authority_present": {
           "name": "tax_registrations_authority_present",
           "value": "length(trim(\"tax_registrations\".\"authority\")) > 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.stripe_connect_events": {
-      "name": "stripe_connect_events",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "event_id": {
-          "name": "event_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "type": {
-          "name": "type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "result": {
-          "name": "result",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "received_at": {
-          "name": "received_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "stripe_connect_events_organization_id_organization_id_fk": {
-          "name": "stripe_connect_events_organization_id_organization_id_fk",
-          "tableFrom": "stripe_connect_events",
-          "tableTo": "organization",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "stripe_connect_events_event_key": {
-          "name": "stripe_connect_events_event_key",
-          "nullsNotDistinct": false,
-          "columns": [
-            "event_id"
-          ]
-        }
-      },
-      "policies": {
-        "stripe_connect_events_tenant_isolation": {
-          "name": "stripe_connect_events_tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"stripe_connect_events\".\"organization_id\" = nullif(current_setting('app.org_id', true), '')::uuid",
-          "withCheck": "\"stripe_connect_events\".\"organization_id\" = nullif(current_setting('app.org_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "stripe_connect_events_event_id_format": {
-          "name": "stripe_connect_events_event_id_format",
-          "value": "\"stripe_connect_events\".\"event_id\" ~ '^evt_[A-Za-z0-9]+$'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.stripe_payouts": {
-      "name": "stripe_payouts",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "stripe_account_id": {
-          "name": "stripe_account_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "payout_id": {
-          "name": "payout_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "currency": {
-          "name": "currency",
-          "type": "char(3)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "amount": {
-          "name": "amount",
-          "type": "numeric(20, 4)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "arrival_date": {
-          "name": "arrival_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "deposit_entry_id": {
-          "name": "deposit_entry_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "deposit_original_entry_id": {
-          "name": "deposit_original_entry_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "auto_match": {
-          "name": "auto_match",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "stripe_payouts_organization_id_organization_id_fk": {
-          "name": "stripe_payouts_organization_id_organization_id_fk",
-          "tableFrom": "stripe_payouts",
-          "tableTo": "organization",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "stripe_payouts_deposit_entry_fk": {
-          "name": "stripe_payouts_deposit_entry_fk",
-          "tableFrom": "stripe_payouts",
-          "tableTo": "journal_entries",
-          "columnsFrom": [
-            "organization_id",
-            "deposit_entry_id"
-          ],
-          "columnsTo": [
-            "organization_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "stripe_payouts_deposit_original_entry_fk": {
-          "name": "stripe_payouts_deposit_original_entry_fk",
-          "tableFrom": "stripe_payouts",
-          "tableTo": "journal_entries",
-          "columnsFrom": [
-            "organization_id",
-            "deposit_original_entry_id"
-          ],
-          "columnsTo": [
-            "organization_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "stripe_payouts_org_id_key": {
-          "name": "stripe_payouts_org_id_key",
-          "nullsNotDistinct": false,
-          "columns": [
-            "organization_id",
-            "id"
-          ]
-        },
-        "stripe_payouts_payout_key": {
-          "name": "stripe_payouts_payout_key",
-          "nullsNotDistinct": false,
-          "columns": [
-            "organization_id",
-            "payout_id"
-          ]
-        }
-      },
-      "policies": {
-        "stripe_payouts_tenant_isolation": {
-          "name": "stripe_payouts_tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"stripe_payouts\".\"organization_id\" = nullif(current_setting('app.org_id', true), '')::uuid",
-          "withCheck": "\"stripe_payouts\".\"organization_id\" = nullif(current_setting('app.org_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "stripe_payouts_status_valid": {
-          "name": "stripe_payouts_status_valid",
-          "value": "\"stripe_payouts\".\"status\" in ('paid', 'failed', 'canceled')"
         }
       },
       "isRLSEnabled": false
