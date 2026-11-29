@@ -278,7 +278,7 @@ export function DocumentEditor({ slug, data }: { slug: string; data: EditorData 
     : `/o/${slug}/invoicing/${values.kind === "quote" ? "quotes" : values.kind === "invoice" ? "invoices" : "documents"}`;
 
   return (
-    <div className="grid gap-5 pb-24 xl:pb-0">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 pb-24 xl:pb-0">
       {/* The bar: what it is, what it will be numbered, and the two ways to finish. */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
@@ -395,8 +395,13 @@ export function DocumentEditor({ slug, data }: { slug: string; data: EditorData 
         ))}
       </div>
 
-      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)]">
-        <div className={cn("grid content-start gap-8", tab === "preview" && "hidden xl:grid")}>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)]">
+        <div
+          className={cn(
+            "grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-8",
+            tab === "preview" && "hidden xl:grid",
+          )}
+        >
           {data.missingAddress ? (
             <p className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
               Your company address isn&apos;t set, so it won&apos;t print.{" "}

@@ -109,8 +109,8 @@ export function EditorLines({
   const exportFields = values.kind === "commercial_invoice";
 
   return (
-    <section className="grid gap-3" aria-label="Lines">
-      <div className="hidden grid-cols-[minmax(0,1fr)_5rem_7.5rem_9rem_7rem_2.25rem] gap-3 px-1 text-muted-foreground text-xs md:grid">
+    <section className="@container grid grid-cols-[minmax(0,1fr)] gap-3" aria-label="Lines">
+      <div className="@3xl:grid hidden grid-cols-[minmax(0,1fr)_5rem_7.5rem_9rem_7rem_2.25rem] gap-3 px-1 text-muted-foreground text-xs">
         <span>Description</span>
         <span className="text-end">Qty</span>
         {showPrices ? <span className="text-end">Price</span> : <span />}
@@ -127,7 +127,7 @@ export function EditorLines({
           Add the first line: what you&apos;re billing for
         </button>
       ) : (
-        <ol className="grid gap-2">
+        <ol className="grid grid-cols-[minmax(0,1fr)] gap-2">
           {values.lines.map((line, index) => (
             <LineRow
               key={line.key}
@@ -352,9 +352,9 @@ function LineRow({
   }
 
   return (
-    <li className="grid gap-2 rounded-xl border p-3 md:rounded-none md:border-0 md:p-0">
-      <div className="grid grid-cols-[minmax(0,1fr)_2.25rem] gap-2 md:grid-cols-[minmax(0,1fr)_5rem_7.5rem_9rem_7rem_2.25rem] md:items-start md:gap-3">
-        <div className="md:col-auto">
+    <li className="grid grid-cols-[minmax(0,1fr)] gap-2 @3xl:rounded-none rounded-xl border @3xl:border-0 @3xl:p-0 p-3">
+      <div className="grid @3xl:grid-cols-[minmax(0,1fr)_5rem_7.5rem_9rem_7rem_2.25rem] grid-cols-[minmax(0,1fr)_2.25rem] @3xl:items-start @3xl:gap-3 gap-2">
+        <div className="@3xl:col-auto">
           <ItemSuggest
             value={line.description}
             items={items}
@@ -370,10 +370,10 @@ function LineRow({
             <p className="mt-1 text-destructive text-xs">{err("description")}</p>
           ) : null}
         </div>
-        <div className="row-span-1 md:hidden">{menu}</div>
-        <div className="col-span-2 grid grid-cols-3 gap-2 md:contents">
-          <div className="grid gap-1 md:block">
-            <span className="text-muted-foreground text-xs md:sr-only">Qty</span>
+        <div className="row-span-1 @3xl:hidden">{menu}</div>
+        <div className="col-span-2 grid @3xl:contents grid-cols-3 gap-2">
+          <div className="@3xl:block grid grid-cols-[minmax(0,1fr)] gap-1">
+            <span className="@3xl:sr-only text-muted-foreground text-xs">Qty</span>
             <Input
               inputMode="decimal"
               value={line.quantity}
@@ -384,8 +384,8 @@ function LineRow({
             />
           </div>
           {showPrices ? (
-            <div className="grid gap-1 md:block">
-              <span className="text-muted-foreground text-xs md:sr-only">Price</span>
+            <div className="@3xl:block grid grid-cols-[minmax(0,1fr)] gap-1">
+              <span className="@3xl:sr-only text-muted-foreground text-xs">Price</span>
               <Input
                 inputMode="decimal"
                 value={line.unitPrice}
@@ -397,11 +397,11 @@ function LineRow({
               />
             </div>
           ) : (
-            <span className="hidden md:block" />
+            <span className="@3xl:block hidden" />
           )}
           {showPrices ? (
-            <div className="col-span-3 row-start-2 md:col-auto md:row-auto">
-              <span className="mb-1 block text-muted-foreground text-xs md:sr-only">Tax</span>
+            <div className="@3xl:col-auto col-span-3 @3xl:row-auto row-start-2">
+              <span className="@3xl:sr-only mb-1 block text-muted-foreground text-xs">Tax</span>
               <MultiCombobox
                 aria-label={`Line ${index + 1} taxes`}
                 options={taxOptions}
@@ -413,23 +413,23 @@ function LineRow({
               />
             </div>
           ) : (
-            <span className="hidden md:block" />
+            <span className="@3xl:block hidden" />
           )}
           {showPrices ? (
-            <div className="grid gap-1 md:block md:pt-2.5 md:text-end">
-              <span className="text-muted-foreground text-xs md:sr-only">Amount</span>
+            <div className="@3xl:block grid grid-cols-[minmax(0,1fr)] gap-1 @3xl:pt-2.5 @3xl:text-end">
+              <span className="@3xl:sr-only text-muted-foreground text-xs">Amount</span>
               <Amount
                 value={amount?.amount ?? "0"}
                 currency={currency}
                 locale={locale}
-                className="pt-2 text-end text-sm md:pt-0"
+                className="@3xl:pt-0 pt-2 text-end text-sm"
               />
             </div>
           ) : (
-            <span className="hidden md:block" />
+            <span className="@3xl:block hidden" />
           )}
         </div>
-        <div className="hidden md:block">{menu}</div>
+        <div className="@3xl:block hidden">{menu}</div>
       </div>
       {err("quantity") || err("unitPrice") || err("taxRateIds") ? (
         <p className="text-destructive text-xs">
@@ -437,8 +437,8 @@ function LineRow({
         </p>
       ) : null}
       {more && priced ? (
-        <div className="grid gap-3 rounded-lg bg-muted/40 p-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="grid gap-1">
+        <div className="grid @3xl:grid-cols-4 @md:grid-cols-2 grid-cols-[minmax(0,1fr)] gap-3 rounded-lg bg-muted/40 p-3">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-1">
             <span className="text-muted-foreground text-xs">Unit</span>
             <Input
               aria-label="Unit"
@@ -448,7 +448,7 @@ function LineRow({
             />
           </div>
           {line.type !== "discount" ? (
-            <div className="grid gap-1">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-1">
               <span className="text-muted-foreground text-xs">Discount on this line</span>
               <div className="flex gap-2">
                 <Input
@@ -485,7 +485,7 @@ function LineRow({
               </div>
             </div>
           ) : null}
-          <div className="grid gap-1 sm:col-span-2">
+          <div className="@md:col-span-2 grid grid-cols-[minmax(0,1fr)] gap-1">
             <span className="text-muted-foreground text-xs">Income account</span>
             <Combobox
               aria-label="Income account"
@@ -502,7 +502,7 @@ function LineRow({
           </div>
           {exportFields ? (
             <>
-              <div className="grid gap-1">
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-1">
                 <span className="text-muted-foreground text-xs">HS code</span>
                 <Input
                   aria-label="HS code"
@@ -510,7 +510,7 @@ function LineRow({
                   onChange={(e) => onChange({ hsCode: e.target.value })}
                 />
               </div>
-              <div className="grid gap-1">
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-1">
                 <span className="text-muted-foreground text-xs">Made in</span>
                 <Input
                   aria-label="Made in"
@@ -518,7 +518,7 @@ function LineRow({
                   onChange={(e) => onChange({ origin: e.target.value })}
                 />
               </div>
-              <div className="grid gap-1">
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-1">
                 <span className="text-muted-foreground text-xs">Weight</span>
                 <Input
                   aria-label="Weight"
@@ -526,7 +526,7 @@ function LineRow({
                   onChange={(e) => onChange({ weight: e.target.value })}
                 />
               </div>
-              <div className="grid gap-1">
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-1">
                 <span className="text-muted-foreground text-xs">SKU</span>
                 <Input
                   aria-label="SKU"
@@ -593,7 +593,7 @@ function ItemSuggest({
         rows={Math.min(4, Math.max(1, value.split("\n").length))}
         value={value}
         placeholder={placeholder}
-        className="min-h-10 resize-none py-2"
+        className="field-sizing-content min-h-10 resize-none py-2"
         onFocus={() => setOpen(true)}
         onBlur={() => {
           blurTimer.current = setTimeout(() => setOpen(false), 120);
