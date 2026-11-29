@@ -168,7 +168,7 @@ except `/me`, `/companies` and `/actions`.
 | Reconciliation | `GET bank-accounts/{id}/reconciliation`, `POST bank-accounts/{id}/reconciliations` (start), `PATCH reconciliations/{id}` (statement), `POST reconciliations/{id}/cleared`, `…/finish`, `…/cancel`, `…/undo` |
 | Reports | `GET reports/profit-and-loss`, `balance-sheet`, `trial-balance`, `general-ledger`, `sales-tax`, `your-stake`, `transactions` |
 | Purchasing | `GET purchase-orders`, `GET purchase-orders/{id}`, `POST purchase-orders/{id}/payments` |
-| Invoicing | `GET/POST invoicing/documents` (create from names; `issue: true` to issue at once), `GET invoicing/documents/{id}` (with `pdfUrl`, and `payNowUrl` when the company takes card payments through Stripe), `POST invoicing/documents/{id}/issue`, `…/payments`, `…/void`, `…/convert`, `POST …/send` (email with the PDF), `POST invoicing/recurring` (repeat an invoice on a schedule), `GET invoicing/customers/{id}/statement`, `POST …/statement/send`, `GET/POST invoicing/items`, `GET invoicing/presets`, `GET/POST invoicing/templates` (save your own, Invoicing Pro), `POST invoicing/documents/bulk` (up to 50 at once, Invoicing Pro), `GET invoicing/reports/ar-aging`, `…/sales-by-customer`, `…/sales-by-item`, `…/tax-summary` |
+| Invoicing | `GET/POST invoicing/documents` (create from names; `issue: true` to issue at once), `GET invoicing/documents/{id}` (with `pdfUrl`, and `payNowUrl` when the company takes card payments through Stripe), `POST invoicing/documents/{id}/issue`, `…/payments`, `…/void`, `…/convert`, `POST …/send` (email with the PDF), `POST invoicing/recurring` (repeat an invoice on a schedule), `GET invoicing/customers/{id}/statement`, `POST …/statement/send`, `GET/POST invoicing/items`, `GET invoicing/presets`, `GET/POST invoicing/templates` (save your own, Invoicing Pro), `POST invoicing/documents/bulk` (up to 50 at once, Invoicing Pro), `GET invoicing/reports/ar-aging`, `…/sales-by-customer`, `…/sales-by-item`, `…/tax-summary`, `POST invoicing/documents/{id}/refunds` (paid back outside Stripe) and `GET …/refunds/options`, `GET invoicing/deposit-suggestions`, `POST invoicing/documents/{id}/deposit-match`, `GET invoicing/documents/{id}/attachments` |
 | Everything else | `GET /actions`, `POST /companies/{company}/actions/{action}` (see below) |
 
 **Owner money.** A contribution is a deposit categorised to 3000 Owner contributions. A drawing is a
@@ -198,6 +198,20 @@ balance, the closing balance and aging, plus a `pdfUrl`; `send_customer_statemen
 what's owed, or for the next milestone when the invoice has a payment schedule. Card payments,
 Stripe's fees and refunds (negative payments) are recorded by the Connect webhook, not through
 the API, and can't be removed by hand.
+
+**Pay now** within an early-payment window (Invoicing Pro, "2% off if paid within 10 days")
+charges what's left less the discount; the payment then settles the invoice and books the discount
+(Dr Sales discounts, Cr Accounts receivable) beside it.
+
+**Refunds and bank deposits.** `record_invoice_refund` records money paid back by bank transfer,
+cash or cheque: on an invoice name the `paymentId` (see `list_refund_options` for what's left on
+each); on a credit note leave it out to pay out unused credit. It posts Dr Accounts receivable, Cr
+the bank account, and a refunded invoice owes that amount again. `bank_deposit_suggestions` lists
+the deposits that could pay an invoice (`documentId`; exact fits, or what's owed less an open
+early-payment discount; `anyAmount` for part payments) or the open invoices a deposit could pay
+(`entryId`). `match_bank_deposit` records the deposit as the invoice's payment without a second
+entry: its category moves to Accounts receivable, and removing the payment puts it back.
+`list_document_attachments` lists a document's files with a `downloadUrl` that takes the same key.
 
 **Invoicing reports.** `ar_aging` (as of `date`), `sales_by_customer`, `sales_by_item` and
 `invoice_tax_summary` (for `from`–`to`, by issue date) are worked out from the documents, not the
