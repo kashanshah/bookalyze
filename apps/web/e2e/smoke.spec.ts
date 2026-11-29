@@ -200,7 +200,10 @@ test("bookkeeping: chart of accounts, journal entries, reversal and reports", as
   await postEntry("October rent", "6350 · Rent", "1010 · RBC Chequing", "1,200.00");
 
   // Reports reflect both entries.
-  await page.getByRole("link", { name: "Reports", exact: true }).click();
+  await page
+    .getByRole("link", { name: "Reports", exact: true })
+    .and(page.locator('[href$="/accounting/reports"]'))
+    .click();
   await page.getByRole("link", { name: /Trial balance/ }).click();
   await expect(page.getByText("Debits equal credits.")).toBeVisible();
   await expect(page.getByText("$3,800.00")).toBeVisible();
@@ -254,7 +257,10 @@ test("bookkeeping: chart of accounts, journal entries, reversal and reports", as
   await expect(page.getByText(/This entry was reversed by/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Reverse" })).toHaveCount(0);
 
-  await page.getByRole("link", { name: "Reports", exact: true }).click();
+  await page
+    .getByRole("link", { name: "Reports", exact: true })
+    .and(page.locator('[href$="/accounting/reports"]'))
+    .click();
   await page.getByRole("link", { name: /Profit and loss/ }).click();
   await expect(page.getByText("Net profit")).toBeVisible();
   // Compared with the previous period: each account shows what it was and the change.
