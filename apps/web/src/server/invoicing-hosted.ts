@@ -10,7 +10,9 @@ import {
   INVOICING_PRO_FEATURES,
   type InvoiceDocumentKind,
   isOpen,
+  nextMilestoneDue,
   parseDecimal,
+  readSchedule,
 } from "@bookalyze/core";
 import {
   answerQuoteFromLink,
@@ -165,6 +167,18 @@ export const loadHostedDocument = cache(async (token: string): Promise<HostedVie
       label: "Due",
       value: `${formatDocumentDate(doc.dueDate)}${late > 0 ? ` (${late} ${late === 1 ? "day" : "days"} late)` : ""}`,
       ...(late > 0 ? { tone: "warning" as const } : {}),
+    });
+  }
+  // A payment schedule (Invoicing Pro): what's due next, and when.
+  const next =
+    info.payable && isOpen(status)
+      ? nextMilestoneDue(readSchedule((doc.data as { schedule?: unknown }).schedule), paid)
+      : null;
+  if (next) {
+    dateLines.push({
+      label: "Next payment",
+      value: `${next.label}: ${money(next.balance)}, due ${formatDocumentDate(next.dueDate)}`,
+      ...(next.dueDate < today ? { tone: "warning" as const } : {}),
     });
   }
   if (info.hasExpiry && doc.expiryDate) {

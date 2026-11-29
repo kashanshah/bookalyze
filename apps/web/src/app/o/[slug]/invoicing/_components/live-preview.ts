@@ -7,6 +7,7 @@ import {
   isPricedLine,
   type RenderTemplate,
   renderDocumentHtml,
+  resolveSchedule,
   type TaxRef,
 } from "@bookalyze/core";
 import type { EditorData, EditorValues } from "./editor-types";
@@ -58,6 +59,18 @@ export function editorTemplate(values: EditorValues, data: EditorData): RenderTe
   };
 }
 
+/** The schedule as it will print, when it adds up; nothing while it's still being typed. */
+function previewSchedule(values: EditorValues, data: EditorData): { schedule?: unknown } {
+  if (!values.schedule.length) return {};
+  const resolved = resolveSchedule({
+    total: editorTotals(values, data.taxRates).total,
+    currency: values.currency,
+    milestones: values.schedule,
+    issueDate: values.issueDate,
+  });
+  return resolved.ok ? { schedule: resolved.milestones } : {};
+}
+
 /** The document as it will print, as one HTML page for the preview frame. */
 export function editorPreviewHtml(
   values: EditorValues,
@@ -92,6 +105,8 @@ export function editorPreviewHtml(
         data: {
           ...(values.shipTo?.name ? { shipTo: values.shipTo } : {}),
           ...(values.exportDetails ? { export: values.exportDetails } : {}),
+          customFieldValues: values.customFields,
+          ...previewSchedule(values, data),
         },
       },
       lines: values.lines.map((l) => ({
@@ -102,7 +117,13 @@ export function editorPreviewHtml(
         unitPrice: num(l.unitPrice),
         discount: discountOf(l.discount),
         taxes: taxes(l.taxRateIds),
-        data: { sku: l.sku, hsCode: l.hsCode, origin: l.origin, weight: l.weight },
+        data: {
+          sku: l.sku,
+          hsCode: l.hsCode,
+          origin: l.origin,
+          weight: l.weight,
+          customFieldValues: l.customFields,
+        },
       })),
       contact: customer
         ? {
@@ -117,7 +138,10 @@ export function editorPreviewHtml(
       brand: data.preview.brand,
       settings: data.preview.settings,
     });
-    return renderDocumentHtml(model, editorTemplate(values, data), { fontBaseUrl });
+    return renderDocumentHtml(model, editorTemplate(values, data), {
+      fontBaseUrl,
+      assetPrefixes: data.assetPrefixes,
+    });
   } catch {
     return "<!doctype html><p style='font:14px system-ui;padding:24px;color:#666'>The preview will appear once the details make sense.</p>";
   }

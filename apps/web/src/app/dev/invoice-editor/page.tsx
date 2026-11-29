@@ -2,6 +2,7 @@ import {
   addDaysToDate,
   BUILTIN_TEMPLATE_INFO,
   BUILTIN_TEMPLATE_NAMES,
+  type CustomFieldDef,
   dueDateFor,
   INVOICE_DOCUMENT_KINDS,
   type InvoiceDocumentKind,
@@ -28,6 +29,7 @@ const line = (patch: Partial<EditorLine> & { key: string }): EditorLine => ({
   hsCode: "",
   origin: "",
   weight: "",
+  customFields: {},
   ...patch,
 });
 
@@ -38,7 +40,7 @@ const line = (patch: Partial<EditorLine> & { key: string }): EditorLine => ({
 export default async function InvoiceEditorDevPage({
   searchParams,
 }: {
-  searchParams: Promise<{ kind?: string; empty?: string }>;
+  searchParams: Promise<{ kind?: string; empty?: string; pro?: string }>;
 }) {
   if (process.env.NODE_ENV === "production" && process.env.EMAIL_DEV_LOG !== "true") notFound();
   const query = await searchParams;
@@ -47,7 +49,30 @@ export default async function InvoiceEditorDevPage({
   )
     ? (query.kind as InvoiceDocumentKind)
     : "invoice";
+  const pro = Boolean(query.pro);
   const sample = sampleRenderInput({ kind, currency: "CAD", countryCode: "CA" });
+  // `?pro=1`: Invoicing Pro on, with custom fields and a deposit schedule filled in.
+  const defs: CustomFieldDef[] = pro
+    ? [
+        {
+          key: "project_code",
+          label: "Project code",
+          type: "text",
+          on: "document",
+          options: [],
+          showOnPdf: true,
+        },
+        {
+          key: "site",
+          label: "Site",
+          type: "select",
+          on: "document",
+          options: ["Toronto studio", "Ottawa office"],
+          showOnPdf: true,
+        },
+        { key: "phase", label: "Phase", type: "text", on: "line", options: [], showOnPdf: true },
+      ]
+    : [];
   const today = "2026-11-29";
   const hst = { id: "00000000-0000-4000-8000-000000000013", name: "HST", rate: "13" };
   const data: EditorData = {
@@ -78,6 +103,18 @@ export default async function InvoiceEditorDevPage({
       shipTo: null,
       exportDetails: null,
       template: "",
+      customFields: pro ? { project_code: "PRJ-118", site: "Toronto studio" } : {},
+      schedule: pro
+        ? [
+            { label: "Deposit", kind: "percent", value: "30", dueDate: today },
+            {
+              label: "Balance",
+              kind: "percent",
+              value: "70",
+              dueDate: dueDateFor(today, "net_30"),
+            },
+          ]
+        : [],
       lines: query.empty
         ? []
         : [
@@ -86,6 +123,7 @@ export default async function InvoiceEditorDevPage({
               description: "Brand identity: logo, colours and type",
               unitPrice: "4500",
               taxRateIds: [hst.id],
+              customFields: pro ? { phase: "Discovery" } : {},
             }),
             line({
               key: "b",
@@ -165,11 +203,14 @@ export default async function InvoiceEditorDevPage({
       custom: false,
     })),
     defaultTemplate: "",
-    customTemplatesAllowed: false,
+    customTemplatesAllowed: pro,
+    customFieldDefs: defs,
+    schedulesAllowed: pro,
+    assetPrefixes: [],
     preview: {
       seller: sample.seller,
       brand: sample.brand,
-      settings: sample.settings,
+      settings: { ...sample.settings, customFieldDefs: defs, today },
       templates: [],
     },
     missingAddress: false,

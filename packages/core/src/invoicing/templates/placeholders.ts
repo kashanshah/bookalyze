@@ -27,11 +27,17 @@ export type PlaceholderDoc = {
     | "Lines"
     | "Totals"
     | "Payment"
+    | "Custom fields"
     | "Brand"
     | "Labels";
 };
 
 const lines = (values: string[]) => values.map((v) => v);
+
+const fieldMap = (fields: readonly { key: string; value: string }[]) =>
+  Object.fromEntries(fields.filter((f) => f.key).map((f) => [f.key, f.value]));
+const fieldList = (fields: readonly { key: string; label: string; value: string }[]) =>
+  fields.map((f) => ({ key: f.key, label: f.label, value: f.value }));
 
 /** The data an uploaded template is filled with. */
 export function templateView(model: RenderModel): TemplateValue {
@@ -63,7 +69,20 @@ export function templateView(model: RenderModel): TemplateValue {
       footer: model.documentFooter,
       showPrices: model.showPrices,
       taxInclusive: model.taxInclusive,
+      fields: fieldMap(model.customFields),
+      customFields: fieldList(model.customFields),
     },
+    schedule: model.schedule.map((m) => ({
+      label: m.label,
+      dueDate: m.dueDate,
+      amount: m.amount,
+      paid: m.paid,
+      balance: m.balance,
+      state: m.state,
+      isPaid: m.state === "paid",
+      isOverdue: m.state === "overdue",
+    })),
+    hasSchedule: model.schedule.length > 0,
     meta: model.meta.map((m) => ({ label: m.label.en, labelArabic: m.label.ar, value: m.value })),
     shipment: model.exportDetails.map((e) => ({
       label: e.label.en,
@@ -93,6 +112,8 @@ export function templateView(model: RenderModel): TemplateValue {
           email: model.customer.email,
           phone: model.customer.phone,
           taxNumber: model.customer.taxNumber,
+          fields: fieldMap(model.customer.customFields),
+          customFields: fieldList(model.customer.customFields),
         }
       : null,
     shipTo: model.shipTo
@@ -119,6 +140,8 @@ export function templateView(model: RenderModel): TemplateValue {
       isHeading: l.isHeading,
       isText: l.isText,
       isSubtotal: l.isSubtotal,
+      fields: l.fields,
+      customFields: fieldList(l.customFields),
     })),
     totals: {
       subtotal: t.subtotal,
@@ -844,6 +867,68 @@ export const TEMPLATE_PLACEHOLDERS: readonly PlaceholderDoc[] = [
     example: "Thank you for your business.",
     type: "value",
     group: "Brand",
+  },
+
+  {
+    path: "invoice.customFields",
+    description:
+      "The document's custom fields that print, as a list of {{label}} and {{value}} (Settings → Custom fields).",
+    example: "list",
+    type: "list",
+    group: "Custom fields",
+  },
+  {
+    path: "invoice.fields.KEY",
+    description:
+      "One document custom field by its key, e.g. {{invoice.fields.project_code}}. Keys are shown in Settings.",
+    example: "PRJ-118",
+    type: "value",
+    group: "Custom fields",
+  },
+  {
+    path: "customer.customFields",
+    description: "The customer's custom fields that print, as {{label}} and {{value}}.",
+    example: "list",
+    type: "list",
+    group: "Custom fields",
+  },
+  {
+    path: "customer.fields.KEY",
+    description: "One customer custom field by its key, e.g. {{customer.fields.account_number}}.",
+    example: "ACC-2201",
+    type: "value",
+    group: "Custom fields",
+  },
+  {
+    path: "customFields",
+    description: "Inside {{#lines}}: the line's custom fields, as {{label}} and {{value}}.",
+    example: "list",
+    type: "list",
+    within: "lines",
+    group: "Custom fields",
+  },
+  {
+    path: "fields.KEY",
+    description: "Inside {{#lines}}: one line custom field by its key, e.g. {{fields.batch}}.",
+    example: "B-2026-11",
+    type: "value",
+    within: "lines",
+    group: "Custom fields",
+  },
+  {
+    path: "hasSchedule",
+    description: "Whether the invoice is split into a deposit and milestones.",
+    example: "yes or no",
+    type: "flag",
+    group: "Payment",
+  },
+  {
+    path: "schedule",
+    description:
+      "Each payment of the schedule: {{label}}, {{dueDate}}, {{amount}}, {{paid}}, {{balance}}, {{#if isPaid}}, {{#if isOverdue}}.",
+    example: "list",
+    type: "list",
+    group: "Payment",
   },
 
   {

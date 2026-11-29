@@ -135,9 +135,14 @@ export type ChaseCandidate = {
   contactId: string | null;
   contactName: string | null;
   contactEmail: string | null;
+  /** `data.schedule` (Invoicing Pro): reminders count from the next unpaid milestone. */
+  schedule: unknown;
 };
 
-/** Open payable documents due on or before `dueBy` (reminders and late fees look at these). */
+/**
+ * Open payable documents due on or before `dueBy`, and any with a payment schedule (reminders and
+ * late fees look at these; the job works out each one's next milestone).
+ */
 export async function chaseCandidates(tx: Transaction, dueBy: string): Promise<ChaseCandidate[]> {
   return tx
     .select({
@@ -155,6 +160,7 @@ export async function chaseCandidates(tx: Transaction, dueBy: string): Promise<C
       contactId: documents.contactId,
       contactName: contacts.name,
       contactEmail: contacts.email,
+      schedule: sql<unknown>`${documents.data} -> 'schedule'`,
     })
     .from(documents)
     .leftJoin(contacts, eq(contacts.id, documents.contactId))
@@ -162,8 +168,10 @@ export async function chaseCandidates(tx: Transaction, dueBy: string): Promise<C
       and(
         inArray(documents.kind, PAYABLE_KINDS),
         inArray(documents.status, OPEN),
-        isNotNull(documents.dueDate),
-        lte(documents.dueDate, dueBy),
+        or(
+          and(isNotNull(documents.dueDate), lte(documents.dueDate, dueBy)),
+          sql`jsonb_typeof(${documents.data} -> 'schedule') = 'array'`,
+        ),
       ),
     )
     .orderBy(asc(documents.dueDate))

@@ -1,5 +1,6 @@
 import {
   billingItem,
+  can,
   firstChargeOn,
   isFreePlan,
   suggestedSelection,
@@ -42,10 +43,10 @@ export default async function BillingPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ readonly?: string; checkout?: string }>;
+  searchParams: Promise<{ readonly?: string; checkout?: string; upgrade?: string }>;
 }) {
   const { slug } = await params;
-  const { readonly, checkout } = await searchParams;
+  const { readonly, checkout, upgrade } = await searchParams;
   const ctx = await getOrgContext(slug);
   const { entitlement, readOnly, state } = ctx.billing;
   const owner = ctx.role === "owner";
@@ -65,6 +66,15 @@ export default async function BillingPage({
   if (configured && owner && state.account?.stripeCustomerId) {
     invoices = await listInvoices(state.account.stripeCustomerId).catch(() => []);
   }
+  // Every Invoicing Pro prompt links here with `?upgrade=invoicing_pro`: the plan picker starts
+  // on the Pro package that fits (with or without the books).
+  const wantsPro = upgrade === "invoicing_pro";
+  const hasPro = can(ctx.plan, ctx.enabledModules, "invoicing.custom_templates");
+  const suggested = wantsPro
+    ? ctx.enabledModules.includes("accounting")
+      ? "books_invoicing_pro"
+      : "invoicing_pro"
+    : suggestedSelection(ctx.enabledModules);
   const blocked = readonly && readOnly.includes(readonly as never) ? moduleLabel(readonly) : null;
 
   return (
@@ -83,6 +93,26 @@ export default async function BillingPage({
             {entitlement.partly.includes(readonly as never)
               ? "This company's plan connects its marketplaces and brings in their orders, for review requests; the rest of it needs Seller. Everything in it is kept."
               : "It isn't in this company's plan, so nothing in it can be changed. Everything in it is kept; choose a plan that includes it to carry on."}
+          </span>
+        </p>
+      ) : null}
+      {wantsPro ? (
+        <p className="fade-in-0 flex animate-in items-start gap-2.5 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm">
+          <Gift className="mt-0.5 size-4 shrink-0 text-primary" />
+          <span>
+            {hasPro ? (
+              <>
+                <span className="font-medium">Invoicing Pro is already on.</span> Your own
+                templates, custom fields, bulk invoicing, the customer portal and payment schedules
+                are all yours.
+              </>
+            ) : (
+              <>
+                <span className="font-medium">Invoicing Pro, $9/month.</span> Your own templates and
+                fields, no Bookalyze badge, no card fee from us, bulk invoicing, a customer portal
+                and payment schedules. If you stop, everything you made stays.
+              </>
+            )}
           </span>
         </p>
       ) : null}
@@ -248,7 +278,7 @@ export default async function BillingPage({
           ) : null}
           <PlanPicker
             slug={slug}
-            suggested={suggestedSelection(ctx.enabledModules)}
+            suggested={suggested}
             canBuy={owner && configured}
             publishableKey={stripePublishableKey()}
           />

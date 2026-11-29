@@ -3,8 +3,11 @@ import { randomBytes } from "node:crypto";
 import {
   addDaysToDate,
   BUILTIN_TEMPLATE_NAMES,
+  CUSTOM_FIELD_LIMITS,
+  type CustomFieldDef,
   can,
   canConvert,
+  checkCustomFieldValues,
   conversionDefaults,
   DEFAULT_QUOTE_VALID_DAYS,
   type DocumentStatus,
@@ -17,7 +20,15 @@ import {
   isBuiltinTemplateName,
   isMarketplaceSource,
   isPaymentTerms,
+  LABEL_MAX_LENGTH,
   type LineType,
+  parseCustomFieldDefs,
+  parseLabelOverrides,
+  printedCustomFields,
+  readCustomFieldValues,
+  readSchedule,
+  resolveSchedule,
+  type ScheduleMilestoneInput,
   statusAfterConversion,
 } from "@bookalyze/core";
 import {
@@ -37,12 +48,14 @@ import {
   getContact,
   getDocument,
   getDocumentRow,
+  getInvoicingCustomer,
   getInvoicingSettings,
   getTemplate,
   InvoicingError,
   issueDocument,
   LedgerError,
   linesWithTotals,
+  listDocumentLines,
   listPresets,
   listTaxRates,
   listTemplates,
@@ -52,6 +65,7 @@ import {
   saveInvoicingSettings,
   savePreset,
   saveSeries,
+  setDocumentLineData,
   setDocumentStatus,
   setInvoiceItemArchived,
   setSeriesNextNumber,
@@ -206,6 +220,17 @@ function lineData(data: Record<string, string | null | undefined>): Record<strin
   return out;
 }
 
+/** A stored line's text extras (SKU, HS code…), without the custom field maps. */
+function lineTextData(raw: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const key of ["sku", "hsCode", "origin", "weight"] as const) {
+    const v = (raw as Record<string, unknown>)[key];
+    if (typeof v === "string" && v) out[key] = v;
+  }
+  return out;
+}
+
 /** Dates the kind needs that the editor left out: the due date from terms, a quote's expiry. */
 function fillDates(values: DocumentValues) {
   const info = documentKindInfo(values.kind);
@@ -286,6 +311,68 @@ async function draftWrite(
   };
 }
 
+/**
+ * The Invoicing Pro parts of a draft: custom field values (the document's and each line's) and a
+ * payment schedule. With Pro they're checked against Settings and the total; without it, values
+ * already on the draft are kept as they are (the independence rule) and new ones are refused.
+ */
+function applyProExtras(
+  ctx: InvoicingContext,
+  write: DocumentWrite,
+  values: DocumentValues,
+  current: Record<string, unknown> | null,
+  defs: readonly CustomFieldDef[],
+): InvoicingFail | null {
+  const data: Record<string, unknown> = { ...(write.data ?? {}) };
+  const fieldsPro = hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customFields);
+  const typedDoc = Object.values(values.customFields).some((v) => v.trim());
+  const typedLines = values.lines.some((l) => Object.values(l.customFields).some((v) => v.trim()));
+  if (fieldsPro) {
+    const errors: Record<string, string> = {};
+    const doc = checkCustomFieldValues(defs, "document", values.customFields);
+    for (const [k, m] of Object.entries(doc.errors)) errors[`customFields.${k}`] = m;
+    if (Object.keys(doc.values).length) data.customFieldValues = doc.values;
+    else delete data.customFieldValues;
+    write.lines.forEach((line, i) => {
+      const checked = checkCustomFieldValues(defs, "line", values.lines[i]?.customFields ?? {});
+      for (const [k, m] of Object.entries(checked.errors))
+        errors[`lines.${i}.customFields.${k}`] = m;
+      const lineData = { ...((line.data as Record<string, unknown> | undefined) ?? {}) };
+      if (Object.keys(checked.values).length) lineData.customFieldValues = checked.values;
+      line.data = lineData;
+    });
+    const first = Object.values(errors)[0];
+    if (first) return { ok: false, message: first, errors };
+  } else if (typedDoc || typedLines) {
+    return needsPro(ctx, "Custom fields", typedDoc ? "customFields" : "lines");
+  } else if (current?.customFieldValues) {
+    data.customFieldValues = current.customFieldValues;
+  }
+
+  const info = documentKindInfo(values.kind);
+  const schedulesPro = hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.schedules);
+  let wanted: ScheduleMilestoneInput[] = values.schedule;
+  if (wanted.length && !schedulesPro) return needsPro(ctx, "A payment schedule", "schedule");
+  if (!wanted.length && !schedulesPro) wanted = readSchedule(current?.schedule);
+  if (wanted.length && !info.payable) {
+    return fail("Only documents the customer pays can have a payment schedule.", "schedule");
+  }
+  if (wanted.length) {
+    const resolved = resolveSchedule({
+      total: String(write.total ?? "0"),
+      currency: values.currency,
+      milestones: wanted,
+      issueDate: values.issueDate,
+    });
+    if (!resolved.ok) {
+      if (!schedulesPro) delete data.schedule;
+      else return fail(resolved.message, resolved.field ?? "schedule");
+    } else data.schedule = resolved.milestones;
+  } else delete data.schedule;
+  write.data = data;
+  return null;
+}
+
 /** A custom template on free invoicing is refused, with the upgrade link. */
 function templateProblem(ctx: InvoicingContext, templateId: string | null): InvoicingFail | null {
   if (templateId && !hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customTemplates)) {
@@ -325,6 +412,7 @@ export async function saveDocumentDraft(
       }
       const current = id ? await getDocumentRow(tx, id) : null;
       if (id && !current) throw new InvoicingError("This document no longer exists.");
+      const settings = await getInvoicingSettings(tx);
       const write = await draftWrite(tx, values, {
         data: { ...(current?.data ?? {}), ...(options.data ?? {}) },
         ...(options.source ? { source: options.source } : {}),
@@ -335,6 +423,14 @@ export async function saveDocumentDraft(
       if (options.recurringProfileId !== undefined) {
         write.recurringProfileId = options.recurringProfileId;
       }
+      const extrasProblem = applyProExtras(
+        ctx,
+        write,
+        values,
+        current?.data ?? null,
+        parseCustomFieldDefs(settings?.customFields),
+      );
+      if (extrasProblem) throw new ProblemError(extrasProblem);
       const saved = id
         ? await updateDraftDocument(tx, { ...actor(ctx), id, document: write })
         : await createDocument(tx, { ...actor(ctx), document: write });
@@ -355,7 +451,15 @@ export async function saveDocumentDraft(
     });
     return { ok: true, id: row.id };
   } catch (error) {
+    if (error instanceof ProblemError) return error.problem;
     return friendly(error);
+  }
+}
+
+/** Carries a ready-made answer out of a transaction (and rolls it back). */
+class ProblemError extends Error {
+  constructor(readonly problem: InvoicingFail) {
+    super(problem.message);
   }
 }
 
@@ -385,14 +489,44 @@ export async function deleteDocumentDraft(
 // ---------------------------------------------------------------------------------------------
 // Issuing
 
-/** The template a draft prints with: its own, else the kind's default, else Classic. */
+/**
+ * Freezes each line's printed custom fields at issue (`data.customFields`), so later changes to
+ * the field definitions don't change an issued document.
+ */
+async function freezeLineCustomFields(
+  tx: Transaction,
+  documentId: string,
+  defs: readonly CustomFieldDef[],
+): Promise<void> {
+  if (!defs.some((d) => d.on === "line")) return;
+  const lines = await listDocumentLines(tx, documentId);
+  for (const line of lines) {
+    const printed = printedCustomFields(
+      defs,
+      "line",
+      readCustomFieldValues(line.data?.customFieldValues),
+    );
+    if (printed.length) {
+      await setDocumentLineData(tx, line.id, { ...(line.data ?? {}), customFields: printed });
+    }
+  }
+}
+
+/** The template a draft prints with: its own, the customer's, the kind's default, or Classic. */
 function frozenTemplate(
   doc: Pick<DocumentRow, "kind" | "builtinTemplate" | "templateId">,
   defaults: Record<string, string> | null | undefined,
   pro: boolean,
+  customer?: { builtinTemplate: string | null; templateId: string | null } | null,
 ): { builtinTemplate: string | null; templateId: string | null } {
   if (doc.templateId) return { builtinTemplate: null, templateId: doc.templateId };
   if (doc.builtinTemplate) return { builtinTemplate: doc.builtinTemplate, templateId: null };
+  // The customer's own template (Invoicing Pro) comes before the company's default for the kind.
+  if (customer?.templateId && pro)
+    return { builtinTemplate: null, templateId: customer.templateId };
+  if (customer?.builtinTemplate && isBuiltinTemplateName(customer.builtinTemplate)) {
+    return { builtinTemplate: customer.builtinTemplate, templateId: null };
+  }
   const preferred = defaults?.[doc.kind] ?? null;
   if (preferred && isBuiltinTemplateName(preferred)) {
     return { builtinTemplate: preferred, templateId: null };
@@ -451,9 +585,25 @@ export async function issueDocumentNow(
         loadDocumentBrand(tx),
         head.contactId ? getContact(tx, head.contactId) : Promise.resolve(null),
       ]);
-      await freezeDraftTemplate(tx, id, frozenTemplate(head, settings?.defaultTemplates, pro));
+      const customerTemplate = head.contactId
+        ? await getInvoicingCustomer(tx, head.contactId)
+        : null;
+      await freezeDraftTemplate(
+        tx,
+        id,
+        frozenTemplate(head, settings?.defaultTemplates, pro, customerTemplate),
+      );
+      const defs = parseCustomFieldDefs(settings?.customFields);
+      const customerRow = head.contactId ? await getInvoicingCustomer(tx, head.contactId) : null;
+      const docValues = readCustomFieldValues(head.data.customFieldValues);
+      const customerValues = readCustomFieldValues(customerRow?.customFields);
+      const printedDoc = printedCustomFields(defs, "document", docValues);
+      const printedCustomer = printedCustomFields(defs, "customer", customerValues);
+      await freezeLineCustomFields(tx, id, defs);
       const data: Record<string, unknown> = {
         ...head.data,
+        ...(printedDoc.length ? { customFields: printedDoc } : {}),
+        ...(printedCustomer.length ? { customerFields: printedCustomer } : {}),
         seller: {
           legalName: sellerInfo.seller.legalName,
           tradeName: sellerInfo.seller.tradeName,
@@ -725,6 +875,8 @@ export async function copyOf(
     exportDetails: (data.export as DocumentValues["exportDetails"]) ?? null,
     builtinTemplate: kind ? null : (doc.builtinTemplate as DocumentValues["builtinTemplate"]),
     templateId: kind ? null : doc.templateId,
+    customFields: readCustomFieldValues(data.customFieldValues),
+    schedule: [],
     lines: lines.map((l) => ({
       type: l.type as LineType,
       itemId: l.itemId,
@@ -735,7 +887,10 @@ export async function copyOf(
       discount: l.discount,
       taxRateIds: l.taxRateIds,
       accountId: l.accountId,
-      data: (l.data ?? {}) as Record<string, string>,
+      customFields: readCustomFieldValues(
+        (l.data as Record<string, unknown> | null)?.customFieldValues,
+      ),
+      data: lineTextData(l.data),
     })),
   };
   return { values, source: doc };
@@ -1031,6 +1186,79 @@ export async function saveSettings(ctx: InvoicingContext, input: unknown) {
   });
 }
 
+/**
+ * Saves the company's custom field definitions (Invoicing Pro). Values already typed on documents
+ * and customers stay; a field that's removed simply stops showing and printing on drafts.
+ */
+export async function saveCustomFieldDefs(ctx: InvoicingContext, input: unknown) {
+  if (!hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customFields)) {
+    return needsPro(ctx, "Custom fields", "fields");
+  }
+  const raw = (input as { fields?: unknown } | null)?.fields;
+  if (!Array.isArray(raw)) return fail("Send the list of fields.", "fields");
+  const errors: Record<string, string> = {};
+  raw.forEach((f, i) => {
+    const item = (f ?? {}) as Record<string, unknown>;
+    if (typeof item.label !== "string" || !item.label.trim()) {
+      errors[`fields.${i}.label`] = "Give the field a name.";
+    }
+    if (
+      item.type === "select" &&
+      !(Array.isArray(item.options) && item.options.some((o) => String(o).trim()))
+    ) {
+      errors[`fields.${i}.options`] = "List at least one choice.";
+    }
+  });
+  if (raw.length > CUSTOM_FIELD_LIMITS.fields) {
+    errors.fields = `At most ${CUSTOM_FIELD_LIMITS.fields} fields.`;
+  }
+  const first = Object.values(errors)[0];
+  if (first) return { ok: false as const, message: first, errors };
+  const fields = parseCustomFieldDefs(raw);
+  return settingsWrite(ctx, "invoicing.custom_fields_updated", { fields }, async (tx) => {
+    await saveInvoicingSettings(tx, {
+      orgId: ctx.org.id,
+      userId: ctx.session.user.id,
+      patch: { customFields: fields },
+    });
+  });
+}
+
+/**
+ * Saves the company's renamed or translated labels (Invoicing Pro): keyed by the English text
+ * ("Bill to"), or by kind and text ("quote:Bill to") for one kind only.
+ */
+export async function saveLabelOverrides(ctx: InvoicingContext, input: unknown) {
+  if (!hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customTemplates)) {
+    return needsPro(ctx, "Renamed labels", "labels");
+  }
+  const raw = (input as { labels?: unknown } | null)?.labels;
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    return fail("Send the labels.", "labels");
+  }
+  const errors: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (typeof v === "string" && v.trim().length > LABEL_MAX_LENGTH) {
+      errors[`labels.${k}`] = `Keep it under ${LABEL_MAX_LENGTH} characters.`;
+    }
+  }
+  const first = Object.values(errors)[0];
+  if (first) return { ok: false as const, message: first, errors };
+  const labels = parseLabelOverrides(raw);
+  return settingsWrite(
+    ctx,
+    "invoicing.labels_updated",
+    { count: Object.keys(labels).length },
+    async (tx) => {
+      await saveInvoicingSettings(tx, {
+        orgId: ctx.org.id,
+        userId: ctx.session.user.id,
+        patch: { labels },
+      });
+    },
+  );
+}
+
 export async function saveSeriesFor(ctx: InvoicingContext, input: unknown) {
   const parsed = seriesInputSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
@@ -1109,9 +1337,33 @@ export const agentInvoiceSchema = z.object({
   issue: z.boolean().default(false),
   fxRate: z.string().trim().optional(),
   paidIntoAccountId: z.uuid().optional(),
+  /** Custom field values by key or label (Invoicing Pro). */
+  customFields: z.record(z.string().max(80), z.string().max(500)).optional(),
 });
 
 export type AgentInvoiceInput = z.input<typeof agentInvoiceSchema>;
+
+/** Agent custom fields by key or by label ("Project code"), as keys; unknown ones are refused. */
+function agentCustomFields(
+  given: Record<string, string> | undefined,
+  defs: readonly CustomFieldDef[],
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [name, value] of Object.entries(given ?? {})) {
+    const def =
+      defs.find((d) => d.on === "document" && d.key === name) ??
+      defs.find((d) => d.on === "document" && d.label.toLowerCase() === name.toLowerCase());
+    if (!def) {
+      const known = defs.filter((d) => d.on === "document").map((d) => d.label);
+      throw new InvoicingError(
+        `There's no custom field called "${name}". ${known.length ? `Use one of: ${known.join(", ")}.` : "Add custom fields in Invoicing settings first."}`,
+        "customFields",
+      );
+    }
+    out[def.key] = value;
+  }
+  return out;
+}
 
 /**
  * Creates a document from what an agent knows: names instead of IDs. The customer is found by
@@ -1121,6 +1373,7 @@ export type AgentInvoiceInput = z.input<typeof agentInvoiceSchema>;
 export async function createDocumentForAgent(
   ctx: InvoicingContext,
   input: unknown,
+  options: { source?: DocumentWrite["source"] } = {},
 ): Promise<InvoicingResult<{ id: string; status: string; numberText: string | null }>> {
   const parsed = agentInvoiceSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
@@ -1261,6 +1514,10 @@ export async function createDocumentForAgent(
         shipping: a.shipping ?? (preset.shipping as string | undefined) ?? null,
         builtinTemplate: builtinTemplate ?? (preset.builtinTemplate as string | undefined) ?? null,
         templateId: templateId ?? (preset.templateId as string | undefined) ?? null,
+        customFields: agentCustomFields(
+          a.customFields,
+          parseCustomFieldDefs(settings?.customFields),
+        ),
         lines: lines.length ? lines : ((preset.lines as unknown[]) ?? []),
       };
       const values = documentInputSchema.safeParse(raw);
@@ -1272,7 +1529,9 @@ export async function createDocumentForAgent(
   }
   if ("ok" in resolved) return resolved;
 
-  const saved = await saveDocumentDraft(ctx, resolved, undefined, { source: "api" });
+  const saved = await saveDocumentDraft(ctx, resolved, undefined, {
+    source: options.source ?? "api",
+  });
   if (!saved.ok) return saved;
   if (!a.issue) return { ok: true, id: saved.id, status: "draft", numberText: null };
   const issued = await issueDocumentNow(ctx, saved.id, {

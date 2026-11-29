@@ -224,6 +224,14 @@ Rules:
      voiding its debit note. Once, or every 30 days while unpaid, at most 12.
 5. **Invoicing Pro.** The template designer, HTML upload, custom fields and labels, custom emails,
    bulk CSV, the portal, payment schedules, and the upgrade prompts.
+   - **Done (PR 5).** Migration `0108_invoicing_pro` (`invoicing_customers`,
+     `customer_portal_by_token()`, milestones in `invoicing_due_orgs()`).
+   - Custom field values are stored by key; issued documents freeze what they print.
+   - Labels are keyed by English text, or `<kind>:<English>` for one kind; customers override.
+   - Schedules live in `documents.data.schedule`; payments apply in order; reminders follow the
+     next unpaid milestone. Late fees still count from the invoice's own due date.
+   - The upgrade link `?upgrade=invoicing_pro` suggests the Pro package; it can be bought once
+     PR 6 adds the invoicing packages to `SOLD_PACKAGE_KEYS`.
 6. **Billing.** The $0 plan without a card (Checkout with `payment_method_collection:
    if_required`), the invoicing packages in the picker, and an invoicing-only sign-up
    (`?plan=invoicing`). **Built** (2026-11-29): moving up from free runs through Checkout and

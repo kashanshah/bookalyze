@@ -25,6 +25,7 @@ export * from "./invoices";
 export * from "./invoicing";
 export * from "./invoicing-books";
 export * from "./invoicing-reports";
+export * from "./invoicing-pro";
 export * from "./invoicing-sending";
 export * from "./landed-costs";
 export * from "./ledger";

@@ -1,6 +1,14 @@
 import { DEFAULT_ACCENT, isDarkColor, normalizeHexColor } from "../../commerce/brand";
 import { salesTaxName } from "../../commerce/invoices";
+import {
+  type CustomFieldDef,
+  type PrintedCustomField,
+  printedCustomFields,
+  readCustomFieldValues,
+  readPrintedCustomFields,
+} from "../custom-fields";
 import { documentKindInfo, type InvoiceDocumentKind } from "../kinds";
+import { applyPaymentsToSchedule, type MilestoneState, readSchedule } from "../schedules";
 import type { DocumentStatus } from "../status";
 import { isPaymentTerms, PAYMENT_TERMS_LABELS } from "../terms";
 import {
@@ -21,7 +29,7 @@ import {
   formatQuantity,
   isZeroAmount,
 } from "./format";
-import { arabicLabels, type ResolvedLabels, resolveLabels } from "./labels";
+import { arabicLabels, labelOverride, type ResolvedLabels, resolveLabels } from "./labels";
 
 /**
  * The render model: everything a template prints, already worked out and formatted as display
@@ -81,6 +89,8 @@ export type RenderParty = {
   phone?: string | null;
   taxNumber?: string | null;
   address?: string | null;
+  /** A customer's custom field values by key (Invoicing Pro), for drafts and previews. */
+  customFieldValues?: Record<string, string> | null;
 };
 
 /** The company sending the document. */
@@ -131,6 +141,13 @@ export type RenderSettings = {
   labels?: Record<string, string> | null;
   /** Free invoicing prints "Made with Bookalyze" whatever the design says. */
   forceBadge?: boolean;
+  /**
+   * Pro: the company's custom fields. A draft prints its values through these (an empty list
+   * prints none); an issued document prints the list frozen when it was issued.
+   */
+  customFieldDefs?: readonly CustomFieldDef[] | null;
+  /** The company's today, for overdue milestones. Without it no milestone shows as overdue. */
+  today?: string | null;
 };
 
 /**
@@ -152,7 +169,14 @@ export type DocumentData = {
   };
   /** Marketplace order invoices. */
   order?: { orderNumber?: string; marketplace?: string; purchasedOn?: string };
-  customFields?: { label: string; value: string }[];
+  /** Printed document custom fields, frozen when issued. */
+  customFields?: PrintedCustomField[];
+  /** Document custom field values by key (drafts work the printed list out from these). */
+  customFieldValues?: Record<string, string>;
+  /** Printed customer custom fields, frozen when issued. */
+  customerFields?: PrintedCustomField[];
+  /** Pro: deposits and milestones (see `schedules.ts`). */
+  schedule?: ReturnType<typeof readSchedule>;
 };
 
 export type RenderInput = {
@@ -194,7 +218,9 @@ export type RenderModelLine = {
   hsCode: string;
   origin: string;
   weight: string;
-  customFields: { label: string; value: string }[];
+  customFields: PrintedCustomField[];
+  /** Line custom fields by key, for `{{fields.key}}` in uploaded templates. */
+  fields: Record<string, string>;
 };
 
 export type RenderModelMeta = { field: MetaField | "custom"; label: LabelPair; value: string };
@@ -238,6 +264,7 @@ export type RenderModel = {
     email: string;
     phone: string;
     taxNumber: string;
+    customFields: PrintedCustomField[];
   } | null;
   shipTo: { name: string; addressLines: string[] } | null;
   meta: RenderModelMeta[];
@@ -272,6 +299,17 @@ export type RenderModel = {
     payable: boolean;
   };
   exportDetails: { label: LabelPair; value: string }[];
+  /** Printed document custom fields (also among `meta`). */
+  customFields: PrintedCustomField[];
+  /** Deposits and milestones, with what's been paid applied in order. */
+  schedule: {
+    label: string;
+    dueDate: string;
+    amount: string;
+    paid: string;
+    balance: string;
+    state: MilestoneState;
+  }[];
   notes: string;
   documentFooter: string;
   brandFooter: string;
@@ -354,13 +392,14 @@ export function readDocumentData(raw: unknown): DocumentData {
       purchasedOn: str(raw.order.purchasedOn) || undefined,
     };
   }
-  if (Array.isArray(raw.customFields)) {
-    out.customFields = raw.customFields
-      .filter(isObj)
-      .map((f) => ({ label: str(f.label), value: str(f.value) }))
-      .filter((f) => f.label && f.value)
-      .slice(0, 30);
+  if (Array.isArray(raw.customFields)) out.customFields = readPrintedCustomFields(raw.customFields);
+  if (isObj(raw.customFieldValues)) {
+    out.customFieldValues = readCustomFieldValues(raw.customFieldValues);
   }
+  if (Array.isArray(raw.customerFields)) {
+    out.customerFields = readPrintedCustomFields(raw.customerFields);
+  }
+  if (Array.isArray(raw.schedule)) out.schedule = readSchedule(raw.schedule);
   return out;
 }
 
@@ -383,12 +422,14 @@ function titlesOf(
   document: RenderDocumentInput,
   data: DocumentData,
   registered: boolean,
+  labels: RenderSettings["labels"],
 ): { title: string; titleArabic: string } {
   const info = documentKindInfo(document.kind);
   const taxInvoice = document.kind === "invoice" && registered;
   const own = str(document.title);
+  const english = taxInvoice ? "Tax invoice" : info.label;
   return {
-    title: own || (taxInvoice ? "Tax invoice" : info.label),
+    title: own || labelOverride(labels, english, document.kind) || english,
     titleArabic: data.titleArabic || (taxInvoice ? "فاتورة ضريبية" : info.arabic),
   };
 }
@@ -400,15 +441,14 @@ function discountText(discount: Discount | null | undefined, currency: string): 
     : formatAmount(discount.value, currency);
 }
 
-function lineData(raw: unknown) {
+function lineData(raw: unknown, defs: readonly CustomFieldDef[] | null) {
   const data = isObj(raw) ? raw : {};
-  const custom = Array.isArray(data.customFields)
-    ? data.customFields
-        .filter(isObj)
-        .map((f) => ({ label: str(f.label), value: str(f.value) }))
-        .filter((f) => f.label && f.value)
-    : [];
+  const values = readCustomFieldValues(data.customFieldValues);
+  const custom = defs
+    ? printedCustomFields(defs, "line", values)
+    : readPrintedCustomFields(data.customFields);
   return {
+    fields: Object.fromEntries(custom.map((f) => [f.key, f.value]).filter(([k]) => k)),
     sku: str(data.sku),
     hsCode: str(data.hsCode),
     origin: str(data.origin),
@@ -422,7 +462,11 @@ export function buildRenderModel(input: RenderInput): RenderModel {
   const data = readDocumentData(document.data);
   const info = documentKindInfo(document.kind);
   const currency = document.currency;
-  const labels = resolveLabels(settings.labels);
+  const labels = resolveLabels(settings.labels, document.kind);
+  // A draft prints its custom fields through today's definitions; an issued document prints what
+  // was frozen when it was issued.
+  const defs =
+    document.status === "draft" && settings.customFieldDefs ? settings.customFieldDefs : null;
   const labelsArabic = arabicLabels();
   const pair = (key: keyof ResolvedLabels): LabelPair => ({
     en: labels[key],
@@ -434,7 +478,7 @@ export function buildRenderModel(input: RenderInput): RenderModel {
   const customerParty = data.customer !== undefined ? data.customer : input.contact;
   const taxName = salesTaxName(seller.countryCode);
   const registered = Boolean(seller.registered);
-  const { title, titleArabic } = titlesOf(document, data, registered);
+  const { title, titleArabic } = titlesOf(document, data, registered, settings.labels);
 
   const totals =
     input.totals ??
@@ -464,7 +508,7 @@ export function buildRenderModel(input: RenderInput): RenderModel {
     const priced = isPricedLine(line.type);
     if (priced) position += 1;
     const t = totals.lines[index];
-    const extra = lineData(line.data);
+    const extra = lineData(line.data, defs);
     const isSubtotal = line.type === "subtotal";
     return {
       type: line.type,
@@ -490,6 +534,7 @@ export function buildRenderModel(input: RenderInput): RenderModel {
       origin: extra.origin,
       weight: extra.weight,
       customFields: extra.customFields,
+      fields: extra.fields,
     };
   });
 
@@ -526,7 +571,10 @@ export function buildRenderModel(input: RenderInput): RenderModel {
   if (document.relatedNumber) {
     meta.push({ field: "custom", label: pair("relatedDocument"), value: document.relatedNumber });
   }
-  for (const field of data.customFields ?? []) {
+  const documentFields = defs
+    ? printedCustomFields(defs, "document", data.customFieldValues ?? {})
+    : (data.customFields ?? []);
+  for (const field of documentFields) {
     meta.push({ field: "custom", label: { en: field.label, ar: field.label }, value: field.value });
   }
 
@@ -577,8 +625,24 @@ export function buildRenderModel(input: RenderInput): RenderModel {
         email: str(customerParty.email),
         phone: str(customerParty.phone),
         taxNumber: str(customerParty.taxNumber),
+        customFields:
+          defs && data.customer === undefined
+            ? printedCustomFields(defs, "customer", input.contact?.customFieldValues ?? {})
+            : (data.customerFields ?? []),
       }
     : null;
+  const schedule = info.payable
+    ? applyPaymentsToSchedule(data.schedule ?? [], document.amountPaid, settings.today ?? "").map(
+        (m) => ({
+          label: m.label,
+          dueDate: formatDocumentDate(m.dueDate),
+          amount: money(m.amount),
+          paid: money(m.paid),
+          balance: money(m.balance),
+          state: m.state,
+        }),
+      )
+    : [];
   const shipTo = data.shipTo
     ? { name: data.shipTo.name, addressLines: linesOf(data.shipTo.address) }
     : null;
@@ -654,6 +718,8 @@ export function buildRenderModel(input: RenderInput): RenderModel {
       payable: info.payable,
     },
     exportDetails,
+    customFields: documentFields,
+    schedule,
     notes: str(document.notes),
     documentFooter: str(document.footer),
     brandFooter: str(brand.footer),

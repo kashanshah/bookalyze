@@ -87,6 +87,9 @@ export default async function InvoicingOverviewPage({
         description="Bill customers, follow up what's owed and record payments. Every invoice goes straight into your books."
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <Button asChild variant="ghost">
+              <Link href={`${base}/bulk`}>Bulk invoicing</Link>
+            </Button>
             <Button asChild variant="outline">
               <Link href={`${base}/new?kind=quote`}>New quote</Link>
             </Button>

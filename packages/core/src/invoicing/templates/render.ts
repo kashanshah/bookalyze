@@ -217,6 +217,13 @@ table.lines tr.discount td { color: var(--muted); }
 .totals.boxed .row.total { color: var(--accent); border-top: 1px solid var(--line); }
 .totals .row.balance { font-weight: 650; font-size: 1.05em; border-top: 0.75pt solid var(--line); margin-top: 2pt; padding-top: 6pt; }
 .totals .row.balance .label { color: var(--text); }
+.schedule { margin-top: 10pt; break-inside: avoid; }
+.schedule table { width: 100%; border-collapse: collapse; }
+.schedule th { text-align: start; font-weight: 500; color: var(--muted); font-size: 0.9em; padding: 3pt 6pt; border-bottom: 0.75pt solid var(--line); }
+.schedule td { padding: 4pt 6pt; border-bottom: 0.5pt solid var(--line); }
+.schedule .num { text-align: end; white-space: nowrap; }
+.schedule tr.paid td { color: var(--muted); }
+.schedule tr.overdue td.state { color: #B42318; }
 .tax-note { color: var(--muted); font-size: 0.88em; text-align: end; margin-top: 4pt; }
 
 /* Notes, payment, custom text, footer */
@@ -323,6 +330,7 @@ function partyHtml(
     email?: string;
     phone?: string;
     taxNumber?: string;
+    customFields?: { label: string; value: string }[];
   } | null,
   block: PartiesBlock,
   bilingual: boolean,
@@ -336,6 +344,7 @@ function partyHtml(
     block.showContactDetails ? (party.email ?? "") : "",
     block.showContactDetails ? (party.phone ?? "") : "",
     block.showTaxNumbers && party.taxNumber ? `${model.labels.taxNumber} ${party.taxNumber}` : "",
+    ...(party.customFields ?? []).map((f) => `${f.label}: ${f.value}`),
   ].filter(Boolean);
   return `<div class="party"><div class="eyebrow">${bi(heading, bilingual)}</div><div class="name">${escapeHtml(party.name)}</div>${lines
     .map((l) => `<div class="line">${escapeHtml(l)}</div>`)
@@ -554,7 +563,30 @@ function totalsHtml(model: RenderModel, block: TotalsBlock, bilingual: boolean):
       rows.push(row(bi(labelPair(model, "balanceDue"), bilingual), t.balance, "balance"));
     }
   }
-  return `<section class="block totals-wrap"><div class="totals ${block.style}">${rows.join("")}</div></section>`;
+  return `<section class="block totals-wrap"><div class="totals ${block.style}">${rows.join("")}</div></section>${scheduleHtml(model, bilingual)}`;
+}
+
+const MILESTONE_STATE: Record<RenderModel["schedule"][number]["state"], LabelKey> = {
+  paid: "paidStamp",
+  partly_paid: "partlyPaid",
+  open: "dueDate",
+  overdue: "overdue",
+};
+
+/** Deposits and milestones under the totals, when the document has a schedule. */
+function scheduleHtml(model: RenderModel, bilingual: boolean): string {
+  if (model.schedule.length === 0) return "";
+  const rows = model.schedule
+    .map(
+      (m) =>
+        `<tr class="${m.state}"><td>${escapeHtml(m.label)}</td><td>${escapeHtml(m.dueDate)}</td><td class="num">${escapeHtml(m.amount)}</td><td class="num state">${
+          m.state === "open"
+            ? escapeHtml(m.balance)
+            : escapeHtml(model.labels[MILESTONE_STATE[m.state]])
+        }</td></tr>`,
+    )
+    .join("");
+  return `<section class="block schedule avoid"><div class="section-title">${bi(labelPair(model, "paymentSchedule"), bilingual)}</div><table><thead><tr><th>${bi(labelPair(model, "milestone"), bilingual)}</th><th>${bi(labelPair(model, "dueDate"), bilingual)}</th><th class="num">${bi(labelPair(model, "amount"), bilingual)}</th><th class="num">${bi(labelPair(model, "balanceDue"), bilingual)}</th></tr></thead><tbody>${rows}</tbody></table></section>`;
 }
 
 function notesHtml(

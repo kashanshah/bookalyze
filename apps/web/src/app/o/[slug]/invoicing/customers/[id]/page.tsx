@@ -30,6 +30,7 @@ import { getInvoicingContext } from "@/server/invoicing";
 import { fiscalConfigOf } from "@/server/org";
 import { DocumentStatusBadge } from "../../_components/status-badge";
 import { AgingBar } from "../../reports/_components/report-parts";
+import { CustomerProSection } from "./_components/customer-pro-section";
 
 export const metadata: Metadata = { title: "Customer" };
 
@@ -246,6 +247,8 @@ export default async function CustomerPage({
           </ul>
         )}
       </section>
+
+      <CustomerProSection ctx={ctx} contactId={id} customerName={contact.name} />
     </div>
   );
 }

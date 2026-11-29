@@ -22,6 +22,10 @@ own Stripe account (Connect OAuth), customers pay open invoices by card from the
 payments, Stripe fees, refunds, disputes and payouts reach the books by themselves through the
 Connect webhook (all off until the Connect env vars are set). Before that, the same day, Invoicing
 sending (PR 4): emailing documents
+_Last updated: 2026-11-29, Invoicing Pro (PR 5 of docs/INVOICING.md): the template designer,
+HTML templates, custom fields, renamed and translated labels, per-customer template and labels,
+bulk CSV invoicing, the customer portal, deposits and payment schedules, upgrade prompts, and two
+more MCP operations. Before that, the same day, Invoicing sending (PR 4): emailing documents
 with the PDF, the customer's hosted page (view, PDF, accept or decline a quote), payment
 reminders, recurring invoices, late fees as debit notes, customer statements, and three more MCP
 operations. Before that, the same day, the Invoicing app (PR 3): screens, the editor
@@ -1105,6 +1109,55 @@ steps and its column names; adding software is a data change in `IMPORT_SOURCES`
 - **Dev:** `/dev/invoice-editor` shows the editor with made-up data and no database
   (`?kind=quote`, `?empty=1`). Checked there at 375px and 1100/1440px, light and dark.
 - **Not yet:** email and the hosted page (PR 4), the Pro designer (PR 5), Pay now (PR 7).
+
+### Invoicing, PR 5: Invoicing Pro (2026-11-29)
+
+- **Migration `0108_invoicing_pro`:** `invoicing_customers` (per customer: template, labels,
+  custom field values, portal token; RLS), `customer_portal_by_token()` (security definer, like
+  `document_by_token()`), and `invoicing_due_orgs()` also wakes for a schedule milestone due within
+  a week.
+- **Template designer** (Invoicing → Templates → New): blocks to reorder, style (font, colours,
+  spacing, page), live preview with sample data (long, custom fields, schedule). Core
+  `templates/designer.ts`. `/dev/invoice-designer` (`?demo=1` for the free view).
+- **HTML templates:** an editor with HTML, CSS, a placeholder list and preview; images uploaded to
+  `/invoice-assets/[org]/[file]` (1 MB, PNG/JPEG/GIF/WebP, random names) and inlined into the PDF.
+  `checkHtmlTemplate` reports what the sanitizer removes. `/dev/invoice-html-template`.
+- **Custom fields** (core `invoicing/custom-fields.ts`, Settings → Custom fields): text, number,
+  date or a choice, on each document, each line or each customer, printed or not. Values live in
+  `documents.data.customFieldValues`, `document_lines.data.customFieldValues` and
+  `invoicing_customers.custom_fields`; drafts print through today's definitions, issued documents
+  freeze the printed lists (`data.customFields`, `data.customerFields`, line `data.customFields`).
+  Placeholders `{{invoice.fields.key}}`, `{{customer.fields.key}}`, `{{fields.key}}` on lines.
+- **Labels** (Settings → Labels and language): rename or translate any printed label for every
+  kind (`"Bill to"`) or one kind (`"quote:Bill to"`), the document title included. A customer's
+  labels win over the company's.
+- **Per customer** (Customers → a customer): template, labels, custom field values and the portal
+  link. A draft without its own template prints with the customer's, before the kind's default.
+- **Bulk invoicing** (Invoicing → Bulk invoicing, core `invoicing/bulk.ts`): upload a CSV, match
+  columns (guessed from headers), see every problem by file line, then make drafts, issue, or issue
+  and email, ten at a time with progress. Rows sharing an "Invoice" value become one invoice.
+  Template CSV at `bulk/template.csv`.
+- **Customer portal** `/p/[token]`: every issued document for that customer, what they owe,
+  and a statement, no sign-in. Read inside that company only (allow-listed in
+  `tenant-access.test.ts`). Made, replaced or turned off on the customer page.
+  `/dev/customer-portal`.
+- **Payment schedules** (core `invoicing/schedules.ts`): a deposit or milestones (percent or amount,
+  each with a due date) on payable documents, stored in `documents.data.schedule` with worked-out
+  amounts (the last takes the rounding). Payments apply in order. Printed under the totals, on the
+  hosted page as "Next payment", and reminders count from the next unpaid milestone.
+- **Presets:** unlimited with Pro (free keeps 3, with an upgrade prompt).
+- **Upgrade prompts** (`_components/pro-upgrade.tsx`): a preview and "$9/month" wherever a free
+  company meets a Pro feature, all linking to `/settings/billing?upgrade=invoicing_pro`, which
+  says what Pro adds and suggests the Pro package (the invoicing packages are sold from PR 6).
+- **Downgrade:** what was made stays. Custom fields and schedules already on a draft are kept;
+  new ones are refused with the upgrade link. Issued documents keep their look.
+- **Badge:** hidden with `invoicing.no_badge` on the PDF, hosted page, emails and portal.
+- **API and MCP:** `list_invoice_templates` lists the company's own (not archived),
+  `create_invoice` takes `customFields` by key or name, new `save_invoice_template` and
+  `bulk_create_invoices` (up to 50 per call, from `invoices` or a CSV).
+- **Tests:** core `invoicing-pro.test.ts` (custom fields, labels, schedules, gating),
+  `invoicing-bulk.test.ts`, `invoice-designer.test.ts`; db `invoicing-pro.test.ts` (per-customer
+  settings, portal token path and isolation, schedule wake-up; not run locally).
 
 ### Invoicing, PR 4: sending and getting paid on time (2026-11-29)
 
