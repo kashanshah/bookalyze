@@ -8,6 +8,8 @@ import {
   INVOICING_PRO_FEATURES,
   isBuiltinTemplateName,
   isOpen,
+  mergeLabelOverrides,
+  parseCustomFieldDefs,
   parseDesign,
   type RenderBrand,
   type RenderDocumentInput,
@@ -17,6 +19,7 @@ import {
   type RenderSeller,
   type RenderSettings,
   type RenderTemplate,
+  readCustomFieldValues,
   renderDocumentHtml,
   type TaxRef,
 } from "@bookalyze/core";
@@ -25,13 +28,16 @@ import {
   getContact,
   getDocument,
   getDocumentRow,
+  getInvoicingCustomer,
   getInvoicingSettings,
   getTemplate,
+  type InvoicingCustomerRow,
   type InvoicingSettingsRow,
   listTaxRates,
   listTemplates,
   type Transaction,
 } from "@bookalyze/db";
+import { nowIn } from "@/lib/dates";
 import type { PreviewDocument } from "@/lib/validation/invoicing-preview";
 import { inOrg } from "@/server/accounting";
 import { type BrandFile, type DocumentBrand, loadDocumentBrand } from "@/server/brand";
@@ -101,9 +107,17 @@ async function resolveTemplate(
     builtinTemplate: string | null;
   },
   settings: InvoicingSettingsRow | null,
+  customer: InvoicingCustomerRow | null = null,
 ): Promise<{ template: RenderTemplate; pageSize: DocumentPageSize }> {
   let templateId = choice.templateId;
   let builtin = choice.builtinTemplate;
+  // A draft without its own template uses the customer's (Pro), then the kind's default.
+  if (!templateId && !builtin && customer && choice.status === "draft") {
+    if (customer.templateId) templateId = customer.templateId;
+    else if (customer.builtinTemplate && isBuiltinTemplateName(customer.builtinTemplate)) {
+      builtin = customer.builtinTemplate;
+    }
+  }
   if (!templateId && !builtin) {
     const preferred = settings?.defaultTemplates?.[choice.kind] ?? null;
     if (preferred && isBuiltinTemplateName(preferred)) builtin = preferred;
@@ -187,6 +201,12 @@ async function renderBasics(tx: Transaction, ctx: InvoicingContext, target: Rend
     payNow: payNowReady ? { enabled: true, url: null } : null,
     labels: hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customFields) ? settings?.labels : null,
     forceBadge: !hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.noBadge),
+    // Without Pro a draft prints no custom fields (the independence rule); issued documents
+    // print what was frozen when they were issued.
+    customFieldDefs: hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customFields)
+      ? parseCustomFieldDefs(settings?.customFields)
+      : [],
+    today: nowIn(ctx.profile.timezone).date,
   };
   return {
     settings,
@@ -205,9 +225,12 @@ async function render(
   parts: Parts,
   target: RenderTarget,
 ): Promise<RenderedDocument> {
-  const [basics, contact] = await Promise.all([
+  const [basics, contact, customer] = await Promise.all([
     renderBasics(tx, ctx, target),
     parts.document.contactId ? getContact(tx, parts.document.contactId) : Promise.resolve(null),
+    parts.document.contactId && hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customTemplates)
+      ? getInvoicingCustomer(tx, parts.document.contactId)
+      : Promise.resolve(null),
   ]);
   const { settings, rates } = basics;
   const brand = basics.brandFiles;
@@ -216,7 +239,8 @@ async function render(
   );
   const taxesOf = (ids: readonly string[]) =>
     ids.map((id) => byId.get(id)).filter((t): t is TaxRef => Boolean(t));
-  const { template, pageSize } = await resolveTemplate(tx, ctx, parts.document, settings);
+  const { template, pageSize } = await resolveTemplate(tx, ctx, parts.document, settings, customer);
+  const pro = hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customFields);
   const doc = parts.document;
 
   const input: RenderInput = {
@@ -233,12 +257,17 @@ async function render(
           phone: contact.phone,
           taxNumber: contact.taxNumber,
           address: contact.address,
+          customFieldValues: pro ? readCustomFieldValues(customer?.customFields) : null,
         }
       : null,
     seller: basics.seller,
     brand: issuedBrand(basics.brand, doc.data),
     settings: {
       ...basics.printSettings,
+      labels:
+        pro && customer
+          ? mergeLabelOverrides(basics.printSettings.labels, customer.labels)
+          : basics.printSettings.labels,
       payNow: basics.printSettings.payNow
         ? {
             enabled: true,

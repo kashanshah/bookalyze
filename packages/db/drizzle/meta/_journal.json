@@ -750,6 +750,13 @@
       "when": 1795915993685,
       "tag": "0106_invoicing_sending",
       "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1795918221112,
+      "tag": "0108_invoicing_pro",
+      "breakpoints": true
     }
   ]
 }

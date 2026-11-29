@@ -52,6 +52,10 @@ export const DOCUMENT_LABELS = {
   draft: { en: "Draft", ar: "مسودة" },
   void: { en: "Void", ar: "ملغاة" },
   paidStamp: { en: "Paid", ar: "مدفوعة" },
+  paymentSchedule: { en: "Payment schedule", ar: "جدول الدفعات" },
+  milestone: { en: "Payment", ar: "الدفعة" },
+  partlyPaid: { en: "Partly paid", ar: "مدفوعة جزئياً" },
+  overdue: { en: "Overdue", ar: "متأخرة" },
   page: { en: "Page", ar: "صفحة" },
   of: { en: "of", ar: "من" },
   madeWith: { en: "Made with Bookalyze", ar: "صُنع باستخدام Bookalyze" },
@@ -62,15 +66,75 @@ export type LabelKey = keyof typeof DOCUMENT_LABELS;
 
 export type ResolvedLabels = Record<LabelKey, string>;
 
-/** The English labels with the company's renamed ones applied. */
-export function resolveLabels(overrides?: Record<string, string> | null): ResolvedLabels {
+/** Longest a renamed label may be. */
+export const LABEL_MAX_LENGTH = 80;
+/** Most renamed labels a company (or a customer) keeps. */
+export const LABEL_MAX_OVERRIDES = 200;
+
+/**
+ * Renamed labels are keyed by the English text ("Bill to"), or by `<kind>:<English>` for one
+ * kind of document only ("quote:Total" → "Estimated total"). A kind's title is a label too:
+ * "Invoice", "Tax invoice", "Quote"… (so "invoice:Invoice" → "Tax Invoice").
+ */
+export type LabelOverrides = Record<string, string>;
+
+/** The override for one English label, for a kind: the kind's own, else the company-wide one. */
+export function labelOverride(
+  overrides: LabelOverrides | null | undefined,
+  english: string,
+  kind?: string | null,
+): string | null {
+  if (!overrides) return null;
+  const pick = (v: unknown) =>
+    typeof v === "string" && v.trim() ? v.trim().slice(0, LABEL_MAX_LENGTH) : null;
+  return (kind ? pick(overrides[`${kind}:${english}`]) : null) ?? pick(overrides[english]);
+}
+
+/** The English labels with the company's renamed ones applied (for one kind, when given). */
+export function resolveLabels(
+  overrides?: LabelOverrides | null,
+  kind?: string | null,
+): ResolvedLabels {
   const out = {} as ResolvedLabels;
   for (const key of Object.keys(DOCUMENT_LABELS) as LabelKey[]) {
     const english = DOCUMENT_LABELS[key].en;
-    const custom = overrides?.[english];
-    out[key] = typeof custom === "string" && custom.trim() ? custom.trim().slice(0, 80) : english;
+    out[key] = labelOverride(overrides, english, kind) ?? english;
   }
   return out;
+}
+
+/**
+ * Cleans a map of renamed labels from a form, the database or an API call: string values only,
+ * trimmed, blanks (and values equal to their key) dropped, at most 200.
+ */
+export function parseLabelOverrides(raw: unknown): LabelOverrides {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return {};
+  const out: LabelOverrides = {};
+  let count = 0;
+  for (const [key, value] of Object.entries(raw)) {
+    if (count >= LABEL_MAX_OVERRIDES) break;
+    const k = key.trim().slice(0, 120);
+    if (!k || typeof value !== "string") continue;
+    const v = value.trim().slice(0, LABEL_MAX_LENGTH);
+    const english = k.includes(":") ? k.slice(k.indexOf(":") + 1) : k;
+    if (!v || v === english) continue;
+    out[k] = v;
+    count++;
+  }
+  return out;
+}
+
+/** A customer's renamed labels over the company's (a customer's language wins). */
+export function mergeLabelOverrides(
+  company: LabelOverrides | null | undefined,
+  customer: LabelOverrides | null | undefined,
+): LabelOverrides {
+  return { ...(company ?? {}), ...(customer ?? {}) };
+}
+
+/** Every English label a template prints, for the labels editor (titles first). */
+export function printedLabelTexts(): string[] {
+  return [...new Set(Object.values(DOCUMENT_LABELS).map((l) => l.en))];
 }
 
 export function arabicLabels(): ResolvedLabels {

@@ -104,9 +104,18 @@ export const invoicingSettings = pgTable(
       .default({}),
     /** Pro: renamed or translated labels for printing: { "Bill to": "Facturer à" }. */
     labels: jsonb("labels").$type<Record<string, string>>().notNull().default({}),
-    /** Pro: extra fields on documents, lines and customers. */
+    /** Pro: extra fields on documents, lines and customers (core `parseCustomFieldDefs`). */
     customFields: jsonb("custom_fields")
-      .$type<{ key: string; label: string; on: "document" | "line" | "customer" }[]>()
+      .$type<
+        {
+          key: string;
+          label: string;
+          on: "document" | "line" | "customer";
+          type?: "text" | "number" | "date" | "select";
+          options?: string[];
+          showOnPdf?: boolean;
+        }[]
+      >()
       .notNull()
       .default([]),
     /**
@@ -615,5 +624,65 @@ export const documentEvents = pgTable(
     }).onDelete("cascade"),
     check("document_events_type_present", sql`length(${t.type}) between 1 and 40`),
     tenantIsolationPolicy("document_events", t.organizationId),
+  ],
+);
+
+/**
+ * Invoicing Pro per customer: the template and labels their documents print with, their custom
+ * field values, and the customer portal link (`/p/<token>`: every document for the customer on
+ * one page, found only through `customer_portal_by_token()`). One row per customer that has any
+ * of these; customers without a row use the company's defaults.
+ */
+export const invoicingCustomers = pgTable(
+  "invoicing_customers",
+  {
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    contactId: uuid("contact_id").notNull(),
+    /** A built-in template by name, or one of the company's own (not both). */
+    builtinTemplate: text("builtin_template"),
+    templateId: uuid("template_id"),
+    /** Renamed or translated labels for this customer, over the company's. */
+    labels: jsonb("labels").$type<Record<string, string>>().notNull().default({}),
+    /** Customer custom field values by key. */
+    customFields: jsonb("custom_fields").$type<Record<string, string>>().notNull().default({}),
+    /** The portal link: long, random, revocable. */
+    portalToken: text("portal_token"),
+    portalTokenCreatedAt: timestamp("portal_token_created_at", { withTimezone: true }),
+    updatedBy: uuid("updated_by").references(() => user.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    primaryKey({ columns: [t.organizationId, t.contactId] }),
+    foreignKey({
+      name: "invoicing_customers_contact_fk",
+      columns: [t.organizationId, t.contactId],
+      foreignColumns: [contacts.organizationId, contacts.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "invoicing_customers_template_fk",
+      columns: [t.organizationId, t.templateId],
+      foreignColumns: [invoiceTemplates.organizationId, invoiceTemplates.id],
+    }),
+    uniqueIndex("invoicing_customers_portal_token_key")
+      .on(t.portalToken)
+      .where(sql`${t.portalToken} is not null`),
+    check(
+      "invoicing_customers_one_template",
+      sql`${t.builtinTemplate} is null or ${t.templateId} is null`,
+    ),
+    check(
+      "invoicing_customers_builtin_template_valid",
+      sql`${t.builtinTemplate} is null or ${t.builtinTemplate} in (${inList(BUILTIN_TEMPLATES)})`,
+    ),
+    check(
+      "invoicing_customers_portal_token_format",
+      sql`${t.portalToken} is null or ${t.portalToken} ~ '^[A-Za-z0-9_-]{32,64}$'`,
+    ),
+    tenantIsolationPolicy("invoicing_customers", t.organizationId),
   ],
 );
