@@ -61,7 +61,7 @@ export function formEncode(value: unknown, prefix = "", out = new URLSearchParam
 }
 
 async function call<T>(
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "DELETE",
   path: string,
   params?: unknown,
   /** Pins Stripe's API version for this call; otherwise the account's default applies. */
@@ -130,6 +130,13 @@ export async function createCheckoutSession(input: {
   /** Unix seconds: no charge before then (chosen during early access). */
   trialEnd?: number | null;
   /**
+   * "always" takes the card now (a paid package, even with a trial); "if_required" asks for none
+   * when nothing is due (free invoicing's $0 price). `checkoutTerms` in core decides.
+   */
+  paymentMethodCollection: "always" | "if_required";
+  /** A free subscription this one replaces: cancelled once this one starts (billing-webhook). */
+  replacesSubscriptionId?: string | null;
+  /**
    * On our page (Stripe's embedded form, returns a client secret) or on Stripe's (returns a URL).
    * Embedded has no cancel button: people just choose another plan.
    */
@@ -152,11 +159,15 @@ export async function createCheckoutSession(input: {
       customer: input.customerId,
       client_reference_id: input.orgId,
       line_items: input.priceIds.map((price) => ({ price, quantity: 1 })),
-      // The card is taken now, even when the first charge is after a free trial.
-      payment_method_collection: "always",
+      payment_method_collection: input.paymentMethodCollection,
       metadata: { organization_id: input.orgId },
       subscription_data: {
-        metadata: { organization_id: input.orgId },
+        metadata: {
+          organization_id: input.orgId,
+          ...(input.replacesSubscriptionId
+            ? { replaces_subscription: input.replacesSubscriptionId }
+            : {}),
+        },
         ...(input.trialEnd ? { trial_end: input.trialEnd } : {}),
       },
       ...where,
@@ -190,6 +201,11 @@ export type StripeSubscription = {
 
 export async function getSubscription(id: string) {
   return call<StripeSubscription>("GET", `/v1/subscriptions/${encodeURIComponent(id)}`);
+}
+
+/** Cancels a subscription now, e.g. free invoicing once a paid plan replaces it. */
+export async function cancelSubscription(id: string) {
+  return call<StripeSubscription>("DELETE", `/v1/subscriptions/${encodeURIComponent(id)}`);
 }
 
 export type StripeInvoice = {

@@ -3,21 +3,27 @@ import {
   BILLING_PACKAGES,
   CONNECTION_AREA,
   catalogProblems,
+  checkoutTerms,
   entitledModules,
   firstChargeOn,
+  INVOICING_PACKAGE_KEYS,
+  isFreePlan,
   LEGACY_ADD_ONS,
   mayChange,
   parseLookupKey,
   priceLookupKey,
   readOnlyModules,
+  SOLD_PACKAGE_KEYS,
   selectionTotal,
   signupTrialDays,
   stripeKeysPair,
   suggestedSelection,
+  supersededSubscription,
   TRIAL_DAYS,
   trialDaysLeft,
   trialEndsOn,
 } from "../billing";
+import { INVOICING_ONLY_MODULES, MODULE_KEYS } from "../modules/registry";
 
 const now = new Date("2026-12-10T12:00:00Z");
 // Billing started long enough ago that the 30-day trial is over.
@@ -296,6 +302,113 @@ describe("days free for a plan chosen at sign-up", () => {
     expect(signupTrialDays({ cardRequired: true, trialDays: 0 }, null)).toBe(0);
     expect(signupTrialDays({ cardRequired: false, trialDays: 0 }, null)).toBe(0);
     expect(signupTrialDays(null, null)).toBe(0);
+  });
+
+  it("keeps the 30 days for a company moving up from free invoicing", () => {
+    expect(signupTrialDays(first, { status: "active", items: ["invoicing_free"] })).toBe(30);
+    expect(signupTrialDays(first, { status: "active", items: ["invoicing_pro"] })).toBe(0);
+    expect(signupTrialDays(first, { status: "active", items: [] })).toBe(0);
+  });
+});
+
+describe("free invoicing and Invoicing Pro on sale", () => {
+  it("sells every package, the invoicing ones included", () => {
+    expect([...SOLD_PACKAGE_KEYS].sort()).toEqual(Object.keys(BILLING_PACKAGES).sort());
+    for (const key of INVOICING_PACKAGE_KEYS) expect(SOLD_PACKAGE_KEYS).toContain(key);
+  });
+
+  it("prices them as the plan says", () => {
+    expect([
+      BILLING_PACKAGES.invoicing_free.monthly,
+      BILLING_PACKAGES.invoicing_free.yearly,
+    ]).toEqual(["0.00", "0.00"]);
+    expect([BILLING_PACKAGES.invoicing_pro.monthly, BILLING_PACKAGES.invoicing_pro.yearly]).toEqual(
+      ["9.00", "90.00"],
+    );
+    expect([
+      BILLING_PACKAGES.books_invoicing_pro.monthly,
+      BILLING_PACKAGES.books_invoicing_pro.yearly,
+    ]).toEqual(["15.00", "150.00"]);
+    expect(selectionTotal({ package: "invoicing_free", interval: "year" })).toBe("0.00");
+  });
+
+  it("reads back every sold package's lookup keys", () => {
+    for (const key of SOLD_PACKAGE_KEYS) {
+      for (const interval of ["month", "year"] as const) {
+        expect(parseLookupKey(priceLookupKey(key, interval))).toEqual({ key, interval });
+      }
+    }
+  });
+
+  it("asks no card and gives no trial for free invoicing", () => {
+    const now = 1_800_000_000;
+    const later = now + 30 * 86_400;
+    expect(checkoutTerms("invoicing_free", later, now)).toEqual({
+      paymentMethodCollection: "if_required",
+      trialEnd: null,
+    });
+    expect(checkoutTerms("invoicing_pro", later, now)).toEqual({
+      paymentMethodCollection: "always",
+      trialEnd: later,
+    });
+    // Stripe wants at least two days of trial.
+    expect(checkoutTerms("books", now + 86_400, now).trialEnd).toBeNull();
+    expect(checkoutTerms("books", null, now).trialEnd).toBeNull();
+  });
+
+  it("knows a free plan from a paid one", () => {
+    expect(isFreePlan(["invoicing_free"])).toBe(true);
+    expect(isFreePlan(["invoicing_free", "invoicing_pro"])).toBe(false);
+    expect(isFreePlan([])).toBe(false);
+    expect(isFreePlan(["stock"])).toBe(false);
+  });
+
+  it("doesn't let the free subscription's end replace the paid plan that replaced it", () => {
+    const paid = { id: "sub_paid", status: "trialing" };
+    const freeEnded = { id: "sub_free", status: "canceled", items: ["invoicing_free"] };
+    expect(supersededSubscription(paid, freeEnded)).toBe(true);
+    expect(supersededSubscription(paid, { ...freeEnded, status: "active" })).toBe(true);
+    // The same subscription, a new paid one, or nothing live yet: applied as usual.
+    expect(supersededSubscription(paid, { ...freeEnded, id: "sub_paid" })).toBe(false);
+    expect(
+      supersededSubscription(
+        { id: "sub_free", status: "active" },
+        { id: "sub_paid", status: "trialing", items: ["invoicing_pro"] },
+      ),
+    ).toBe(false);
+    expect(supersededSubscription({ id: "sub_old", status: "canceled" }, freeEnded)).toBe(false);
+    expect(supersededSubscription(null, freeEnded)).toBe(false);
+  });
+
+  it("suggests free invoicing for an invoicing-only sign-up", () => {
+    expect(suggestedSelection(INVOICING_ONLY_MODULES)).toBe("invoicing_free");
+    expect(suggestedSelection([])).toBe("invoicing_free");
+  });
+
+  it("gives a free-plan company Invoicing only; its books open read-only", () => {
+    const free = entitledModules({ status: "active", items: ["invoicing_free"] }, billing);
+    expect(free).toMatchObject({ mode: "subscribed", modules: ["invoicing"], partly: [] });
+    expect(readOnlyModules(INVOICING_ONLY_MODULES, free)).toEqual([]);
+    expect(readOnlyModules(["accounting", "banking", "entity", "invoicing"], free)).toEqual([
+      "accounting",
+      "banking",
+      "entity",
+    ]);
+    // A free plan chosen at sign-up has no trial: Invoicing only, straight away.
+    const atSignUp = entitledModules(
+      { status: "active", items: ["invoicing_free"] },
+      { now, billingStartsOn: null, cardRequired: true },
+    );
+    expect(atSignUp.modules).toEqual(["invoicing"]);
+    // Moving up to Invoicing Pro adds the Pro module; Books + Pro adds the books too.
+    const pro = entitledModules({ status: "active", items: ["invoicing_pro"] }, billing);
+    expect(pro.modules).toEqual(["invoicing", "invoicing_pro"]);
+    const books = entitledModules({ status: "active", items: ["books_invoicing_pro"] }, billing);
+    expect(books.modules).toEqual(
+      MODULE_KEYS.filter((m) =>
+        ["accounting", "banking", "entity", "invoicing", "invoicing_pro"].includes(m),
+      ),
+    );
   });
 });
 

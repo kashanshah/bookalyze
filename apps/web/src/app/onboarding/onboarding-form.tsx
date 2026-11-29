@@ -31,37 +31,74 @@ import { localeLabel, timezoneLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { type CreateOrgState, createOrganizationAction } from "./actions";
 
-const STEPS = [
-  { title: "Your company", description: "Name and legal structure", icon: Building2 },
-  { title: "Where you operate", description: "Location, currency and time zone", icon: MapPin },
-  { title: "Financial year", description: "When your year starts and ends", icon: CalendarRange },
-  { title: "Review", description: "Check everything and create", icon: ClipboardCheck },
+type StepKey = "company" | "location" | "year" | "review";
+
+const ALL_STEPS = [
+  {
+    key: "company",
+    title: "Your company",
+    description: "Name and legal structure",
+    icon: Building2,
+  },
+  {
+    key: "location",
+    title: "Where you operate",
+    description: "Location, currency and time zone",
+    icon: MapPin,
+  },
+  {
+    key: "year",
+    title: "Financial year",
+    description: "When your year starts and ends",
+    icon: CalendarRange,
+  },
+  {
+    key: "review",
+    title: "Review",
+    description: "Check everything and create",
+    icon: ClipboardCheck,
+  },
 ] as const;
 
+/**
+ * Free invoicing asks less: no financial year (31 December is kept, and can be
+ * changed in Settings), and no marketplaces or other features.
+ */
+const INVOICING_STEPS = ALL_STEPS.filter((s) => s.key !== "year");
+
 /** Which step holds each field, so server-side errors can send the user to the right place. */
-const FIELD_STEP: Record<string, number> = {
-  name: 0,
-  legalName: 0,
-  tradeName: 0,
-  entityType: 0,
-  incorporationDate: 0,
-  countryCode: 1,
-  subdivisionCode: 1,
-  baseCurrency: 1,
-  timezone: 1,
-  locale: 1,
-  fiscalYearEndMonth: 2,
-  fiscalYearEndDay: 2,
-  firstFiscalYearStart: 2,
+const FIELD_STEP: Record<string, StepKey> = {
+  name: "company",
+  legalName: "company",
+  tradeName: "company",
+  entityType: "company",
+  incorporationDate: "company",
+  countryCode: "location",
+  subdivisionCode: "location",
+  baseCurrency: "location",
+  timezone: "location",
+  locale: "location",
+  fiscalYearEndMonth: "year",
+  fiscalYearEndDay: "year",
+  firstFiscalYearStart: "year",
 };
 
 export function OnboardingForm({
   countries,
   currencies,
+  plan = null,
 }: {
   countries: CountryOption[];
   currencies: CurrencyOption[];
+  /** "invoicing": the free invoicing sign-up, with fewer questions. */
+  plan?: "invoicing" | null;
 }) {
+  const STEPS: readonly (typeof ALL_STEPS)[number][] = plan ? INVOICING_STEPS : ALL_STEPS;
+  /** The step a field is on; a field on a skipped step (the financial year) goes to the first. */
+  const stepOf = (field: string) => {
+    const at = STEPS.findIndex((s) => s.key === FIELD_STEP[field]);
+    return at < 0 ? 0 : at;
+  };
   const [state, action, pending] = useActionState<CreateOrgState, FormData>(
     createOrganizationAction,
     {},
@@ -77,9 +114,10 @@ export function OnboardingForm({
   const errors = { ...state.errors, ...localErrors };
 
   // Jump to the first step with a server-side error.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: stepOf depends only on the plan, fixed for the page
   useEffect(() => {
     const keys = Object.keys(state.errors ?? {});
-    if (keys.length) setStep(Math.min(...keys.map((k) => FIELD_STEP[k] ?? 0)));
+    if (keys.length) setStep(Math.min(...keys.map(stepOf)));
   }, [state.errors]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: move focus to the heading whenever the step changes
@@ -95,8 +133,9 @@ export function OnboardingForm({
   function unreadable(from: number, to: number): Record<string, string> {
     const errs: Record<string, string> = {};
     for (const input of formRef.current?.querySelectorAll("input") ?? []) {
-      const at = FIELD_STEP[input.name];
-      if (at === undefined || at < from || at > to || !input.validity.badInput) continue;
+      if (FIELD_STEP[input.name] === undefined) continue;
+      const at = stepOf(input.name);
+      if (at < from || at > to || !input.validity.badInput) continue;
       errs[input.name] =
         input.type === "date" ? "Enter a full date, or clear it." : "This doesn't look right.";
     }
@@ -106,7 +145,7 @@ export function OnboardingForm({
   function go(to: number) {
     if (to > step) {
       const errs = unreadable(step, step);
-      if (step === 0) {
+      if (STEPS[step]?.key === "company") {
         if (name.trim().length < 2) errs.name = "Give your company a name.";
         if (profile.legalName.trim().length < 2)
           errs.legalName = "Enter the registered legal name.";
@@ -121,7 +160,8 @@ export function OnboardingForm({
   const country = countries.find((c) => c.code === profile.countryCode);
   const region = profile.subdivisions.find((s) => s.code === profile.subdivisionCode);
   const entity = ENTITY_CHOICES.find((c) => c.value === profile.entityType);
-  const current = STEPS[step] ?? STEPS[0];
+  const current = STEPS[step] ?? ALL_STEPS[0];
+  const indexOf = (key: StepKey) => STEPS.findIndex((s) => s.key === key);
 
   return (
     <form
@@ -134,7 +174,7 @@ export function OnboardingForm({
         e.preventDefault();
         setLocalErrors(errs);
         setDirection(-1);
-        setStep(Math.min(...Object.keys(errs).map((k) => FIELD_STEP[k] ?? 0)));
+        setStep(Math.min(...Object.keys(errs).map(stepOf)));
       }}
       onKeyDown={(e) => {
         // Enter in a field moves on a step. Keys from a dropdown's list (rendered outside the
@@ -205,6 +245,7 @@ export function OnboardingForm({
       </ol>
 
       <div className="min-w-0">
+        {plan ? <input type="hidden" name="plan" value={plan} /> : null}
         <div className="mb-6 flex items-center gap-3">
           <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <current.icon className="size-5" />
@@ -232,10 +273,11 @@ export function OnboardingForm({
         <div className="relative">
           {/* All steps stay mounted (hidden) so every field is submitted with the form. */}
           <section
-            hidden={step !== 0}
+            hidden={current.key !== "company"}
             className={cn(
               "grid gap-6",
-              step === 0 && (direction === 1 ? "slide-in-from-right-4" : "slide-in-from-left-4"),
+              current.key === "company" &&
+                (direction === 1 ? "slide-in-from-right-4" : "slide-in-from-left-4"),
               "fade-in-0 animate-in duration-300",
             )}
           >
@@ -313,10 +355,11 @@ export function OnboardingForm({
           </section>
 
           <section
-            hidden={step !== 1}
+            hidden={current.key !== "location"}
             className={cn(
               "grid gap-6",
-              step === 1 && (direction === 1 ? "slide-in-from-right-4" : "slide-in-from-left-4"),
+              current.key === "location" &&
+                (direction === 1 ? "slide-in-from-right-4" : "slide-in-from-left-4"),
               "fade-in-0 animate-in duration-300",
             )}
           >
@@ -333,10 +376,11 @@ export function OnboardingForm({
           </section>
 
           <section
-            hidden={step !== 2}
+            hidden={current.key !== "year"}
             className={cn(
               "grid gap-6",
-              step === 2 && (direction === 1 ? "slide-in-from-right-4" : "slide-in-from-left-4"),
+              current.key === "year" &&
+                (direction === 1 ? "slide-in-from-right-4" : "slide-in-from-left-4"),
               "fade-in-0 animate-in duration-300",
             )}
           >
@@ -348,13 +392,13 @@ export function OnboardingForm({
           </section>
 
           <section
-            hidden={step !== 3}
+            hidden={current.key !== "review"}
             className={cn(
               "grid gap-4",
-              step === 3 && "slide-in-from-right-4 fade-in-0 animate-in duration-300",
+              current.key === "review" && "slide-in-from-right-4 fade-in-0 animate-in duration-300",
             )}
           >
-            <ReviewRow title="Company" onEdit={() => go(0)}>
+            <ReviewRow title="Company" onEdit={() => go(indexOf("company"))}>
               <p className="font-medium">{name || "—"}</p>
               <p className="text-muted-foreground">
                 {profile.legalName}
@@ -362,7 +406,7 @@ export function OnboardingForm({
                 {profile.incorporationDate ? ` · registered ${profile.incorporationDate}` : ""}
               </p>
             </ReviewRow>
-            <ReviewRow title="Location & currency" onEdit={() => go(1)}>
+            <ReviewRow title="Location & currency" onEdit={() => go(indexOf("location"))}>
               <p className="font-medium">
                 {[region?.name, country?.name].filter(Boolean).join(", ")}
               </p>
@@ -371,18 +415,22 @@ export function OnboardingForm({
                 {localeLabel(profile.locale)}
               </p>
             </ReviewRow>
-            <ReviewRow title="Financial year" onEdit={() => go(2)}>
-              <p className="font-medium">
-                Ends {profile.fiscalYearEndDay} {MONTHS[profile.fiscalYearEndMonth - 1]} each year
-              </p>
-              {profile.firstFiscalYearStart || profile.incorporationDate ? (
-                <p className="text-muted-foreground">
-                  First year starts {profile.firstFiscalYearStart || profile.incorporationDate}
+            {plan ? null : (
+              <ReviewRow title="Financial year" onEdit={() => go(indexOf("year"))}>
+                <p className="font-medium">
+                  Ends {profile.fiscalYearEndDay} {MONTHS[profile.fiscalYearEndMonth - 1]} each year
                 </p>
-              ) : null}
-            </ReviewRow>
+                {profile.firstFiscalYearStart || profile.incorporationDate ? (
+                  <p className="text-muted-foreground">
+                    First year starts {profile.firstFiscalYearStart || profile.incorporationDate}
+                  </p>
+                ) : null}
+              </ReviewRow>
+            )}
             <p className="text-muted-foreground text-xs">
-              You can change any of this later in Settings.
+              {plan
+                ? `Your financial year ends ${profile.fiscalYearEndDay} ${MONTHS[profile.fiscalYearEndMonth - 1]}. You can change any of this later in Settings.`
+                : "You can change any of this later in Settings."}
             </p>
           </section>
         </div>
@@ -415,7 +463,7 @@ export function OnboardingForm({
           ) : (
             <Button key="submit" type="submit" size="lg" disabled={pending}>
               {pending ? <Spinner /> : <Check />}
-              {pending ? "Creating…" : "Create company"}
+              {pending ? "Creating…" : plan ? "Create and start invoicing" : "Create company"}
             </Button>
           )}
         </div>

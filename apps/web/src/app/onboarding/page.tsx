@@ -9,8 +9,13 @@ import { OnboardingForm } from "./onboarding-form";
 
 export const metadata: Metadata = { title: "Set up your company" };
 
-export default async function OnboardingPage() {
-  const session = await requireSession("/onboarding");
+export default async function OnboardingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ plan?: string }>;
+}) {
+  const plan = (await searchParams).plan === "invoicing" ? "invoicing" : null;
+  const session = await requireSession(plan ? `/onboarding?plan=${plan}` : "/onboarding");
   const orgs = await listUserOrgs(session.user.id);
   const firstName = session.user.name.split(" ")[0];
   return (
@@ -37,13 +42,14 @@ export default async function OnboardingPage() {
             {orgs.length ? "Add another company" : `Welcome to Bookalyze, ${firstName}`}
           </h1>
           <p className="mt-2 max-w-2xl text-muted-foreground">
-            Let's set up {orgs.length ? "its" : "your first company's"} books. It takes about a
-            minute, and each company keeps its own books, settings and team.
+            {plan
+              ? "Tell us who's sending the invoices. It takes under a minute, and invoicing is free forever."
+              : `Let's set up ${orgs.length ? "its" : "your first company's"} books. It takes about a minute, and each company keeps its own books, settings and team.`}
           </p>
           {orgs.length ? null : <WrongAccountHint email={session.user.email} />}
         </div>
         <div className="fade-in-0 animate-in fill-mode-both delay-100 duration-500">
-          <OnboardingForm {...referenceOptions()} />
+          <OnboardingForm {...referenceOptions()} plan={plan} />
         </div>
       </main>
     </div>

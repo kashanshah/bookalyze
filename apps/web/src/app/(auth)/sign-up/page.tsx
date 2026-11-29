@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Create account" };
 export default async function SignUpPage({
   searchParams,
 }: {
-  searchParams: Promise<{ redirect?: string; email?: string }>;
+  searchParams: Promise<{ redirect?: string; email?: string; plan?: string }>;
 }) {
   const params = await searchParams;
   const redirectTo = safeRedirect(params.redirect);
@@ -20,6 +20,7 @@ export default async function SignUpPage({
       googleEnabled={isGoogleEnabled()}
       inviteOnly={env().SIGNUP_MODE === "invite_only"}
       initialEmail={params.email}
+      plan={params.plan === "invoicing" ? "invoicing" : null}
     />
   );
 }

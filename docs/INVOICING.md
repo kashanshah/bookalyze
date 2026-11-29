@@ -212,7 +212,8 @@ Rules:
    bulk CSV, the portal, payment schedules, and the upgrade prompts.
 6. **Billing.** The $0 plan without a card (Checkout with `payment_method_collection:
    if_required`), the invoicing packages in the picker, and an invoicing-only sign-up
-   (`?plan=invoicing`).
+   (`?plan=invoicing`). **Built** (2026-11-29): moving up from free runs through Checkout and
+   cancels the free subscription; details in `docs/STATUS.md`. Waits on the Stripe prices (§9).
 7. **Stripe Connect Pay now.** OAuth for Standard accounts, Checkout on the connected account with
    `application_fee_amount`, Connect webhooks, Stripe clearing, and payout matching.
 8. **Amazon in Invoicing.** Order invoices become documents (`source = marketplace_order`), with a
@@ -231,8 +232,12 @@ Rules:
 ## 9. Owner actions
 
 - **Stripe products and prices** for these lookup keys: `invoicing_free_month` / `_year` ($0),
-  `invoicing_pro_month` / `_year`, and `books_invoicing_pro_month` / `_year`. Test mode first, then
-  live, before PR 6 ships.
+  `invoicing_pro_month` / `_year` ($9 / $90), and `books_invoicing_pro_month` / `_year` ($15 /
+  $150). One product per package, recurring USD prices, the lookup key on each price. Test mode
+  first, then live, before PR 6 ships.
+- **Customer portal:** add the three products to the portal's plan switching (Settings → Billing
+  → Customer portal → Subscriptions). It allows at most 10 products, and there are now 9. Check in
+  test mode that switching from free to a paid plan there asks for a card.
 - **Stripe Connect:** enable it on the platform account, then set `STRIPE_CONNECT_CLIENT_ID` and
   the Connect webhook secret (PR 7).
 - **Vercel:** check the Chromium function's size and cold start on a preview (PR 2).
