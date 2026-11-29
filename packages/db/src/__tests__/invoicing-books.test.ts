@@ -384,6 +384,42 @@ describe("credit notes and void", () => {
     expect(reopened).toMatchObject({ status: "issued", amountPaid: "0.0000" });
   });
 
+  it("settling a USD invoice after a credit note books only the real exchange difference", async () => {
+    // USD 210 at 3.67 = CAD 770.70 on receivable; a USD 63 credit note at 3.67 takes CAD 231.21
+    // off; the USD 147 left is paid at 3.70 = CAD 543.90. Receivable for the invoice ends at
+    // zero and the gain is 147 × (3.70 − 3.67) = CAD 4.41, not a loss.
+    const invoice = await draft({ currency: "USD" });
+    const issued = await issue(invoice.id, "3.67");
+    const credit = await draft(
+      { currency: "USD", kind: "credit_note", dueDate: null, relatedDocumentId: invoice.id },
+      { unitPrice: "30" },
+    );
+    const credited = await issue(credit.id, "3.67");
+    expect(credited.creditApplied).toBe("63.0000");
+    const paid = await scoped((tx) =>
+      recordDocumentPayment(tx, {
+        ...ctx(),
+        documentId: invoice.id,
+        amount: "147",
+        paidOn: "2026-11-20",
+        method: "bank_transfer",
+        accountId: usdBank,
+        fxRate: "3.70",
+      }),
+    );
+    expect(paid.status).toBe("paid");
+    expect(paid.exchangeDifference).toBe("4.4100");
+    const receivable = [
+      ...(await entryLines(issued.journalEntryId ?? "")),
+      ...(await entryLines(credited.journalEntryId ?? "")),
+      ...(await entryLines(paid.journalEntryId)),
+    ].filter((l) => l.account === "1100");
+    const sum = (key: "amount" | "base") =>
+      receivable.reduce((s, l) => s + Math.round(Number(l[key]) * 10_000), 0);
+    expect(sum("amount")).toBe(0);
+    expect(sum("base")).toBe(0);
+  });
+
   it("void reverses the document and its payments", async () => {
     const before = await balance("1100");
     const doc = await draft();

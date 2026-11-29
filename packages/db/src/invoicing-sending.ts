@@ -4,7 +4,13 @@ import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } fro
 import type { Transaction } from "./client";
 import { InvoicingError, type RecurringProfileRow } from "./invoicing";
 import { contacts } from "./schema/accounting";
-import { documentEvents, documentPayments, documents, recurringProfiles } from "./schema/invoicing";
+import {
+  documentEvents,
+  documentPayments,
+  documents,
+  invoiceLateFees,
+  recurringProfiles,
+} from "./schema/invoicing";
 
 /**
  * Sending and getting paid on time (docs/INVOICING.md §2, PR 4): the hosted page's view and
@@ -137,13 +143,30 @@ export type ChaseCandidate = {
   contactEmail: string | null;
   /** `data.schedule` (Invoicing Pro): reminders count from the next unpaid milestone. */
   schedule: unknown;
+  /** What the list is sorted by: the due date, or the issue date when there's none. */
+  sortOn: string;
 };
+
+/** Where the next page of chase candidates starts: after this sort day and id. */
+export type ChaseCursor = { on: string; id: string };
+
+/** How many candidates one page holds. */
+export const CHASE_PAGE_SIZE = 500;
 
 /**
  * Open payable documents due on or before `dueBy`, and any with a payment schedule (reminders and
- * late fees look at these; the job works out each one's next milestone).
+ * late fees look at these; the job works out each one's next milestone). One page at a time, by
+ * due date (a schedule with no due date sorts by its issue date, since no milestone is earlier),
+ * then id: pass the last row's `cursor` back for the next page, so every document is reached
+ * however many there are.
  */
-export async function chaseCandidates(tx: Transaction, dueBy: string): Promise<ChaseCandidate[]> {
+export async function chaseCandidates(
+  tx: Transaction,
+  dueBy: string,
+  options: { after?: ChaseCursor | null; limit?: number } = {},
+): Promise<ChaseCandidate[]> {
+  const sortOn = sql<string>`coalesce(${documents.dueDate}, ${documents.issueDate})`;
+  const after = options.after;
   return tx
     .select({
       id: documents.id,
@@ -161,6 +184,7 @@ export async function chaseCandidates(tx: Transaction, dueBy: string): Promise<C
       contactName: contacts.name,
       contactEmail: contacts.email,
       schedule: sql<unknown>`${documents.data} -> 'schedule'`,
+      sortOn: sql<string>`${sortOn}::text`,
     })
     .from(documents)
     .leftJoin(contacts, eq(contacts.id, documents.contactId))
@@ -172,10 +196,23 @@ export async function chaseCandidates(tx: Transaction, dueBy: string): Promise<C
           and(isNotNull(documents.dueDate), lte(documents.dueDate, dueBy)),
           sql`jsonb_typeof(${documents.data} -> 'schedule') = 'array'`,
         ),
+        after
+          ? sql`(${sortOn}, ${documents.id}) > (${after.on}::date, ${after.id}::uuid)`
+          : undefined,
       ),
     )
-    .orderBy(asc(documents.dueDate))
-    .limit(500);
+    .orderBy(sortOn, asc(documents.id))
+    .limit(options.limit ?? CHASE_PAGE_SIZE);
+}
+
+/** The cursor after a page's last candidate, or null when the page was the last. */
+export function nextChaseCursor(
+  page: readonly (ChaseCandidate & { sortOn?: string })[],
+  limit = CHASE_PAGE_SIZE,
+): ChaseCursor | null {
+  const last = page.at(-1);
+  if (!last || page.length < limit) return null;
+  return { on: last.sortOn ?? last.dueDate ?? last.issueDate, id: last.id };
 }
 
 /**
@@ -202,13 +239,17 @@ export async function claimReminder(
   return rows.length > 0;
 }
 
-/** Late fees already added to each invoice: how many, and the day of the last. */
+/**
+ * Late fees already added (or being added right now) to each invoice: how many, and the day of
+ * the last. Counts claims (`invoice_late_fees`) and, for fees from before claims, the invoice's
+ * late_fee events; whichever says more.
+ */
 export async function lateFeesApplied(
   tx: Transaction,
   documentIds: string[],
 ): Promise<Map<string, { count: number; lastOn: string | null }>> {
   if (documentIds.length === 0) return new Map();
-  const rows = await tx
+  const events = await tx
     .select({
       documentId: documentEvents.documentId,
       count: sql<number>`count(*)::int`,
@@ -219,7 +260,83 @@ export async function lateFeesApplied(
       and(inArray(documentEvents.documentId, documentIds), eq(documentEvents.type, "late_fee")),
     )
     .groupBy(documentEvents.documentId);
-  return new Map(rows.map((r) => [r.documentId, { count: Number(r.count), lastOn: r.lastOn }]));
+  const claims = await tx
+    .select({
+      documentId: invoiceLateFees.invoiceId,
+      count: sql<number>`max(${invoiceLateFees.feeNumber})::int`,
+      lastOn: sql<string | null>`max(${invoiceLateFees.feeOn})::text`,
+    })
+    .from(invoiceLateFees)
+    .where(inArray(invoiceLateFees.invoiceId, documentIds))
+    .groupBy(invoiceLateFees.invoiceId);
+  const out = new Map<string, { count: number; lastOn: string | null }>();
+  for (const r of [...events, ...claims]) {
+    const had = out.get(r.documentId);
+    const count = Number(r.count);
+    const lastOn = !had?.lastOn
+      ? r.lastOn
+      : r.lastOn && r.lastOn > had.lastOn
+        ? r.lastOn
+        : had.lastOn;
+    out.set(r.documentId, { count: Math.max(count, had?.count ?? 0), lastOn });
+  }
+  return out;
+}
+
+/**
+ * Claims late fee number `feeNumber` on an invoice before its debit note is made: true when this
+ * run got it, false when another run has it (or it's done). Run in its own transaction, so an
+ * overlapping run sees it at once. A claim is only freed by `releaseLateFee` when making the fee
+ * fails; one left by a run that died stays claimed, so a fee is skipped rather than ever charged
+ * twice.
+ */
+export async function claimLateFee(
+  tx: Transaction,
+  input: { orgId: string; invoiceId: string; feeNumber: number; feeOn: string },
+): Promise<boolean> {
+  const rows = await tx
+    .insert(invoiceLateFees)
+    .values({
+      organizationId: input.orgId,
+      invoiceId: input.invoiceId,
+      feeNumber: input.feeNumber,
+      feeOn: input.feeOn,
+    })
+    .onConflictDoNothing()
+    .returning({ id: invoiceLateFees.id });
+  return rows.length > 0;
+}
+
+/** The claimed fee's debit note was issued: the claim is done for good. */
+export async function completeLateFee(
+  tx: Transaction,
+  input: { invoiceId: string; feeNumber: number; debitNoteId: string },
+): Promise<void> {
+  await tx
+    .update(invoiceLateFees)
+    .set({ debitNoteId: input.debitNoteId })
+    .where(
+      and(
+        eq(invoiceLateFees.invoiceId, input.invoiceId),
+        eq(invoiceLateFees.feeNumber, input.feeNumber),
+      ),
+    );
+}
+
+/** Making the fee failed: frees the claim so a later run can try again. */
+export async function releaseLateFee(
+  tx: Transaction,
+  input: { invoiceId: string; feeNumber: number },
+): Promise<void> {
+  await tx
+    .delete(invoiceLateFees)
+    .where(
+      and(
+        eq(invoiceLateFees.invoiceId, input.invoiceId),
+        eq(invoiceLateFees.feeNumber, input.feeNumber),
+        isNull(invoiceLateFees.debitNoteId),
+      ),
+    );
 }
 
 // ---------------------------------------------------------------------------------------------

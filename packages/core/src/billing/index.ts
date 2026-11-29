@@ -299,6 +299,32 @@ export function supersededSubscription(
   return !LIVE_STATUSES.includes(incoming.status) || isFreePlan(incoming.items);
 }
 
+/**
+ * Whether a subscription Stripe reports is a second paid plan for a company that already has a
+ * live paid one (two Checkouts opened from free invoicing and both completed). The one recorded
+ * first stays; the newer duplicate is cancelled so the company isn't charged twice.
+ */
+export function duplicatePaidSubscription(
+  current: { id: string; status: string; items: readonly string[] } | null,
+  incoming: { id: string; status: string; items: readonly string[] },
+): boolean {
+  if (!current || current.id === incoming.id) return false;
+  if (!LIVE_STATUSES.includes(current.status) || !LIVE_STATUSES.includes(incoming.status)) {
+    return false;
+  }
+  // An empty item list is a plan we can't read: treat it as paid, never as free.
+  const paid = (items: readonly string[]) => !isFreePlan(items);
+  return paid(current.items) && paid(incoming.items);
+}
+
+/**
+ * Whether recording this subscription uses up the company's trial: any live paid plan does, so
+ * cancelling it and going back through free invoicing never starts another one.
+ */
+export function usesUpTrial(incoming: { status: string; items: readonly string[] }): boolean {
+  return LIVE_STATUSES.includes(incoming.status) && !isFreePlan(incoming.items);
+}
+
 /** Days after a failed payment that everything keeps working. */
 export const BILLING_GRACE_DAYS = 7;
 
@@ -423,13 +449,17 @@ function cardEntitlement(
  * Days free before the first charge for a plan chosen now by a company that gives its card at
  * sign-up: its trial days (30 for an owner's first company) until it has had a paid plan; 0
  * after, so a plan cancelled and chosen again doesn't start another trial. Free invoicing
- * doesn't use the trial up: moving from it to a paid plan still starts one.
+ * doesn't use the trial up: moving from it to a paid plan still starts one, unless a paid plan
+ * was ever recorded (`trialUsedAt`).
  */
 export function signupTrialDays(
-  account: { cardRequired: boolean; trialDays: number } | null,
-  subscription: { status: string; items?: readonly string[] } | null,
+  account: { cardRequired: boolean; trialDays: number; trialUsedAt?: Date | null } | null,
+  subscription: { status: string; items: readonly string[] } | null,
 ): number {
   if (!account?.cardRequired) return 0;
+  // A paid plan was recorded once (`billing_accounts.trial_used_at`): no second trial, even after
+  // cancelling it and coming back through free invoicing.
+  if (account.trialUsedAt) return 0;
   if (
     subscription &&
     !NEVER_STARTED.includes(subscription.status) &&
@@ -462,6 +492,23 @@ export function firstChargeOn(
     return addDaysIso(trialEndsOn(entitlement.billingStartsOn, companyCreatedOn), 1);
   }
   return null;
+}
+
+/**
+ * The modules a company has on, as the app should see them. Invoicing Pro is never switched on by
+ * hand: it counts as on only while the plan (or early access, or the trial) includes it and
+ * Invoicing is on, whatever a stored module row says. Every other module keeps its switch (one not
+ * paid for opens read-only, `readOnlyModules`).
+ */
+export function effectiveEnabledModules(
+  enabled: readonly ModuleKey[],
+  entitlement: Pick<Entitlement, "modules">,
+): ModuleKey[] {
+  const out: ModuleKey[] = enabled.filter((m) => m !== "invoicing_pro");
+  if (entitlement.modules.includes("invoicing_pro") && out.includes("invoicing")) {
+    out.push("invoicing_pro");
+  }
+  return out;
 }
 
 /** Modules switched on but not paid for: they open read-only. */

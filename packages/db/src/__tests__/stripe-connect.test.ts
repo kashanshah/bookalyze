@@ -1,3 +1,4 @@
+import { prepareJournalEntry } from "@bookalyze/core";
 import { and, eq, isNotNull } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb, type Transaction, withOrg } from "../client";
@@ -9,12 +10,15 @@ import {
   linesWithTotals,
   removeDocumentPayment,
   storedTotals,
+  voidDocument,
 } from "../invoicing-books";
-import { createDefaultChart } from "../ledger";
+import { createDefaultChart, postJournalEntry } from "../ledger";
 import * as schema from "../schema";
 import {
+  autoMatchStripePayouts,
   claimConnectEvent,
   connectStripeAccount,
+  hasStripeNotice,
   invoicingOrgForStripeAccount,
   postStripeFee,
   recordStripePayment,
@@ -237,6 +241,39 @@ describe("Pay now payments", () => {
     expect(doc?.status).toBe("paid");
   });
 
+  it("records a payment once when Checkout's and the PaymentIntent's events arrive together", async () => {
+    const id = await invoice("120");
+    // Without serialising on the PaymentIntent, the second would find the invoice paid and
+    // throw (the money would be called unapplied).
+    const results = await Promise.all([
+      pay(id, "pi_race_1", "120.0000"),
+      pay(id, "pi_race_1", "120.0000"),
+    ]);
+    expect(results.map((r) => r.duplicate).sort()).toEqual([false, true]);
+    const rows = await scoped((tx) =>
+      tx.select().from(schema.documentPayments).where(eq(schema.documentPayments.documentId, id)),
+    );
+    expect(rows).toHaveLength(1);
+  });
+
+  it("finds an earlier notice for the same PaymentIntent", async () => {
+    const id = await invoice("15");
+    const notice = { documentId: id, type: "payment_unapplied", paymentIntentId: "pi_notice_1" };
+    expect(await scoped((tx) => hasStripeNotice(tx, notice))).toBe(false);
+    await scoped((tx) =>
+      tx.insert(schema.documentEvents).values({
+        organizationId: orgId,
+        documentId: id,
+        type: "payment_unapplied",
+        data: { paymentIntentId: "pi_notice_1" },
+      }),
+    );
+    expect(await scoped((tx) => hasStripeNotice(tx, notice))).toBe(true);
+    expect(
+      await scoped((tx) => hasStripeNotice(tx, { ...notice, paymentIntentId: "pi_other" })),
+    ).toBe(false);
+  });
+
   it("posts the Stripe fee once", async () => {
     const id = await invoice("100");
     const recorded = await pay(id, "pi_fee_1", "100.0000");
@@ -294,7 +331,127 @@ describe("Pay now payments", () => {
   });
 });
 
+describe("voiding a document paid through Stripe", () => {
+  it("refuses while Stripe money is on it, and voids once it's refunded in full", async () => {
+    const id = await invoice("60");
+    await pay(id, "pi_void_1", "60.0000");
+    const voidIt = () =>
+      scoped((tx) => voidDocument(tx, { ...ctx(), documentId: id, reason: "Duplicate" }));
+    await expect(voidIt()).rejects.toThrow(/Refund it in Stripe first/);
+    const refund = (amountRefunded: string) =>
+      scoped((tx) =>
+        recordStripeRefund(tx, {
+          ...ctx(),
+          paymentIntentId: "pi_void_1",
+          amountRefunded,
+          refundedOn: "2026-11-12",
+        }),
+      );
+    // Refunded in part: still refused.
+    await refund("20.0000");
+    await expect(voidIt()).rejects.toThrow(/Refund it in Stripe first/);
+    await refund("60.0000");
+    const voided = await voidIt();
+    expect(voided.status).toBe("void");
+  });
+});
+
 describe("payouts", () => {
+  it("auto-matches payout by payout: one that fails doesn't undo the rest, and old ones wait", async () => {
+    await owner.db
+      .insert(schema.currencies)
+      .values({ code: "CHF", name: "Swiss Franc", minorUnits: 2 })
+      .onConflictDoNothing();
+    const [chf] = await scoped((tx) =>
+      tx
+        .insert(schema.accounts)
+        .values({
+          organizationId: orgId,
+          code: "1015",
+          name: "CHF account",
+          type: "asset",
+          subtype: "cash_bank",
+          currency: "CHF",
+        })
+        .returning({ id: schema.accounts.id }),
+    );
+    const [cad] = await scoped((tx) =>
+      tx
+        .insert(schema.accounts)
+        .values({
+          organizationId: orgId,
+          code: "1016",
+          name: "CAD chequing",
+          type: "asset",
+          subtype: "cash_bank",
+          currency: "CAD",
+        })
+        .returning({ id: schema.accounts.id }),
+    );
+    const income = await systemAccount("uncategorized_income");
+    /** A bank deposit still waiting for its category, as a bank feed would bring it in. */
+    const deposit = (bank: string, currency: string, amount: string, date: string) =>
+      scoped(async (tx) => {
+        const rows = await tx
+          .select({
+            id: schema.accounts.id,
+            name: schema.accounts.name,
+            currency: schema.accounts.currency,
+            isArchived: schema.accounts.isArchived,
+          })
+          .from(schema.accounts);
+        const prepared = prepareJournalEntry(
+          {
+            currency,
+            baseCurrency: "CAD",
+            fxRate: currency === "CAD" ? undefined : "0.65",
+            lines: [
+              { accountId: bank, description: "STRIPE PAYOUT", debit: amount },
+              { accountId: income?.id ?? "", description: "STRIPE PAYOUT", credit: amount },
+            ],
+          },
+          new Map(rows.map((r) => [r.id, r])),
+        );
+        if (!prepared.ok) throw new Error(JSON.stringify(prepared.errors));
+        return postJournalEntry(tx, {
+          orgId,
+          userId: null,
+          date,
+          memo: "STRIPE PAYOUT",
+          entry: prepared.entry,
+        });
+      });
+    const payout = (payoutId: string, currency: string, amount: string, arrivalDate: string) =>
+      scoped((tx) =>
+        saveStripePayout(tx, {
+          orgId,
+          stripeAccountId: ACCOUNT,
+          payoutId,
+          status: "paid",
+          currency,
+          amount,
+          arrivalDate,
+        }),
+      );
+    // No CHF rate on file: matching this one fails.
+    await deposit(chf?.id ?? "", "CHF", "211.11", "2026-11-18");
+    await payout("po_chf_norate", "CHF", "211.1100", "2026-11-18");
+    // Matches.
+    await deposit(cad?.id ?? "", "CAD", "123.45", "2026-11-20");
+    const good = await payout("po_cad_good", "CAD", "123.4500", "2026-11-20");
+    // Over two weeks old: left for a person.
+    await deposit(cad?.id ?? "", "CAD", "77.77", "2026-10-01");
+    const old = await payout("po_cad_old", "CAD", "77.7700", "2026-10-01");
+
+    const result = await scoped((tx) =>
+      autoMatchStripePayouts(tx, { ...ctx(), today: "2026-11-25" }),
+    );
+    expect(result).toEqual({ matched: 1, failed: 1 });
+    const rows = await scoped((tx) => tx.select().from(schema.stripePayouts));
+    expect(rows.find((r) => r.id === good.id)?.depositEntryId).toBeTruthy();
+    expect(rows.find((r) => r.id === old.id)?.depositEntryId).toBeNull();
+  });
+
   it("saves a payout once and updates its status", async () => {
     const base = {
       orgId,

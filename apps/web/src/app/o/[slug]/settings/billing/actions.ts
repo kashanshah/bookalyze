@@ -7,11 +7,11 @@ import {
   isFreePlan,
   priceLookupKey,
   SOLD_PACKAGE_KEYS,
-  signupTrialDays,
 } from "@bookalyze/core";
 import { getDb, saveBillingCustomer, withBillingWriter } from "@bookalyze/db";
 import { z } from "zod";
 import { audit } from "@/server/audit";
+import { signupTrialDaysFor } from "@/server/billing";
 import { env } from "@/server/env";
 import { getOrgContext } from "@/server/org";
 import {
@@ -96,10 +96,7 @@ export async function startCheckoutAction(slug: string, input: unknown): Promise
     let trialEnd: number | null;
     if (ctx.billing.state.account?.cardRequired) {
       // A card at sign-up: the trial runs from today (30 days for an owner's first company).
-      const days = signupTrialDays(
-        ctx.billing.state.account,
-        active ? { status: active.status, items: itemKeys } : null,
-      );
+      const days = signupTrialDaysFor(ctx.billing.state);
       trialEnd = days ? Math.floor(Date.now() / 1000) + days * 86_400 : null;
     } else {
       // Chosen during early access or the free trial: nothing is charged until the trial is over.

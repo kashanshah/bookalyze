@@ -25,10 +25,13 @@ import {
 } from "@bookalyze/core";
 import {
   addDocumentEvent,
+  claimLateFee,
   claimRecurringRun,
+  completeLateFee,
   customerCurrencies,
   customerParties,
   type DocumentDetail,
+  deleteDraftDocument,
   deleteRecurringProfile,
   getContact,
   getDocument,
@@ -43,6 +46,7 @@ import {
   type RecurringProfileRow,
   recurringLastInvoices,
   recurringRunCounts,
+  releaseLateFee,
   releaseRecurringRun,
   saveInvoicingSettings,
   saveRecurringProfile,
@@ -517,7 +521,7 @@ export async function addLateFee(
   ctx: InvoicingContext,
   invoiceId: string,
   fee: { amount: string; number: number; rule: LateFeeRule },
-): Promise<InvoicingResult<{ id: string }>> {
+): Promise<InvoicingResult<{ id: string | null }>> {
   const on = today(ctx);
   const invoice = await inOrg(ctx, (tx) => getDocument(tx, invoiceId));
   if (!invoice) return gone;
@@ -544,14 +548,50 @@ export async function addLateFee(
     ],
   });
   if (!values.success) return invalid(values.error);
-  const saved = await saveDocumentDraft(ctx, values.data, undefined, {
-    source: "late_fee",
-    relatedDocumentId: invoiceId,
-  });
-  if (!saved.ok) return saved;
-  const issued = await issueDocumentNow(ctx, saved.id, {});
-  if (!issued.ok) return issued;
+
+  // Claim this fee first (committed on its own), so a run that overlaps skips it. Anything that
+  // goes wrong below deletes the draft and frees the claim for the next run.
+  const claim = { invoiceId, feeNumber: fee.number };
+  const claimed = await inOrg(ctx, (tx) =>
+    claimLateFee(tx, { orgId: ctx.org.id, ...claim, feeOn: on }),
+  );
+  if (!claimed) return { ok: true, id: null };
+  let draftId: string | null = null;
+  const release = async () => {
+    await inOrg(ctx, async (tx) => {
+      if (draftId) {
+        const row = await getDocumentRow(tx, draftId);
+        if (row?.status === "draft") await deleteDraftDocument(tx, draftId);
+      }
+      await releaseLateFee(tx, claim);
+    });
+  };
+  let issued: { numberText: string };
+  try {
+    const saved = await saveDocumentDraft(ctx, values.data, undefined, {
+      source: "late_fee",
+      relatedDocumentId: invoiceId,
+    });
+    if (!saved.ok) {
+      await release();
+      return saved;
+    }
+    draftId = saved.id;
+    const result = await issueDocumentNow(ctx, saved.id, {});
+    if (!result.ok) {
+      await release();
+      return result;
+    }
+    issued = result;
+  } catch (error) {
+    await release().catch((e) =>
+      logWarn("invoicing.late_fee_release_failed", { documentId: invoiceId, problem: String(e) }),
+    );
+    throw error;
+  }
+  const debitNoteId = draftId;
   await inOrg(ctx, async (tx) => {
+    await completeLateFee(tx, { ...claim, debitNoteId });
     await addDocumentEvent(tx, {
       orgId: ctx.org.id,
       documentId: invoiceId,
@@ -562,7 +602,7 @@ export async function addLateFee(
         amount: fee.amount,
         number: fee.number,
         debitNote: issued.numberText,
-        documentId: saved.id,
+        documentId: debitNoteId,
       },
     });
     await logged(tx, ctx, "invoicing.late_fee_added", invoiceId, {
@@ -572,14 +612,17 @@ export async function addLateFee(
     });
   });
   if (invoice.contact?.email) {
-    const defaults = await sendDefaults(ctx, saved.id);
+    const defaults = await sendDefaults(ctx, debitNoteId);
     if (defaults) {
-      const sent = await sendDocumentEmail(ctx, saved.id, { ...defaults, copyMe: false });
+      const sent = await sendDocumentEmail(ctx, debitNoteId, { ...defaults, copyMe: false });
       if (!sent.ok)
-        logWarn("invoicing.late_fee_email_failed", { documentId: saved.id, problem: sent.message });
+        logWarn("invoicing.late_fee_email_failed", {
+          documentId: debitNoteId,
+          problem: sent.message,
+        });
     }
   }
-  return { ok: true, id: saved.id };
+  return { ok: true, id: debitNoteId };
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -11,15 +11,19 @@ import {
 import {
   answerQuoteFromLink,
   chaseCandidates,
+  claimLateFee,
   claimRecurringRun,
   claimReminder,
+  completeLateFee,
   deleteRecurringProfile,
   getRecurringProfile,
   lateFeesApplied,
   markDocumentEmailed,
+  nextChaseCursor,
   recordDocumentViewed,
   recurringLastInvoices,
   recurringRunCounts,
+  releaseLateFee,
   releaseRecurringRun,
   saveRecurringProfile,
   setRecurringStatus,
@@ -80,7 +84,7 @@ async function issued(over: Partial<DocumentWrite> = {}) {
       userId: null,
       number: 1000 + sequence,
       numberText: `S-${1000 + sequence}`,
-      data: {},
+      data: (over.data as Record<string, unknown> | undefined) ?? {},
       fxRate: null,
       shareToken: token,
     });
@@ -270,6 +274,66 @@ describe("reminders and late fees", () => {
     );
     const applied = await scoped((tx) => lateFeesApplied(tx, [id]));
     expect(applied.get(id)).toEqual({ count: 2, lastOn: "2026-11-30" });
+  });
+
+  it("claims each late fee once, frees it when making it failed, and keeps it once done", async () => {
+    const { id } = await issued({ dueDate: "2026-10-01" });
+    const fee = { orgId, invoiceId: id, feeNumber: 1, feeOn: "2026-10-09" };
+    const both = await Promise.all([
+      scoped((tx) => claimLateFee(tx, fee)),
+      scoped((tx) => claimLateFee(tx, fee)),
+    ]);
+    expect(both.filter(Boolean)).toHaveLength(1);
+    // While claimed, the job counts it, so an overlapping run won't add it.
+    expect((await scoped((tx) => lateFeesApplied(tx, [id]))).get(id)).toEqual({
+      count: 1,
+      lastOn: "2026-10-09",
+    });
+    // Making the debit note failed: freed for the next run.
+    await scoped((tx) => releaseLateFee(tx, { invoiceId: id, feeNumber: 1 }));
+    expect((await scoped((tx) => lateFeesApplied(tx, [id]))).get(id)).toBeUndefined();
+    expect(await scoped((tx) => claimLateFee(tx, fee))).toBe(true);
+    // Done: releasing no longer frees it, and it can't be claimed again.
+    const debitNote = await issued({ kind: "debit_note", dueDate: "2026-10-09" });
+    await scoped((tx) =>
+      completeLateFee(tx, { invoiceId: id, feeNumber: 1, debitNoteId: debitNote.id }),
+    );
+    await scoped((tx) => releaseLateFee(tx, { invoiceId: id, feeNumber: 1 }));
+    expect(await scoped((tx) => claimLateFee(tx, fee))).toBe(false);
+    // Another company never sees it.
+    expect((await scoped((tx) => lateFeesApplied(tx, [id]), otherOrgId)).size).toBe(0);
+  });
+
+  it("pages through every candidate, schedules with no due date sorted by their issue date", async () => {
+    const early = await issued({ issueDate: "2020-01-02", dueDate: "2020-01-05" });
+    const scheduled = await issued({
+      issueDate: "2020-01-03",
+      dueDate: null,
+      data: {
+        schedule: [
+          { label: "Deposit", kind: "amount", value: "50", dueDate: "2020-01-10", amount: "50" },
+          { label: "Rest", kind: "amount", value: "50", dueDate: "2020-02-10", amount: "50" },
+        ],
+      },
+    });
+    const later = await issued({ issueDate: "2020-01-04", dueDate: "2020-01-06" });
+    const seen: string[] = [];
+    let cursor: ReturnType<typeof nextChaseCursor> = null;
+    let pages = 0;
+    do {
+      const after = cursor;
+      const page = await scoped((tx) => chaseCandidates(tx, "2026-12-06", { after, limit: 2 }));
+      seen.push(...page.map((c) => c.id));
+      cursor = nextChaseCursor(page, 2);
+      pages++;
+    } while (cursor && pages < 100);
+    const all = await scoped((tx) => chaseCandidates(tx, "2026-12-06", { limit: 10_000 }));
+    expect(new Set(seen).size).toBe(seen.length);
+    expect(seen.sort()).toEqual(all.map((c) => c.id).sort());
+    // The scheduled one sorts by its issue date, among the oldest, not last.
+    const order = all.map((c) => c.id);
+    expect(order.indexOf(early.id)).toBeLessThan(order.indexOf(scheduled.id));
+    expect(order.indexOf(scheduled.id)).toBeLessThan(order.indexOf(later.id));
   });
 
   it("lists a company with an invoice coming due as having work for the job", async () => {

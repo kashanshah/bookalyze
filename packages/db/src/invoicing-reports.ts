@@ -2,6 +2,7 @@ import {
   type AgingDocumentInput,
   computeTotals,
   type InvoiceDocumentKind,
+  isMarketplaceSource,
   type LineType,
   MARKETPLACE_DOCUMENT_SOURCE,
   RECEIVABLE_DOCUMENT_KINDS,
@@ -70,7 +71,8 @@ export async function hasMarketplaceDocuments(tx: Transaction): Promise<boolean>
 /**
  * Every receivable and credit note issued on or before `asOf`, with what had come off it by then
  * (payments and credits dated on or before `asOf`, not removed). Sales receipts are paid on the
- * spot and never owed.
+ * spot and never owed; marketplace order invoices (with `includeMarketplace`) were paid on the
+ * marketplace and count as settled.
  */
 export async function agingDocuments(
   tx: Transaction,
@@ -113,6 +115,7 @@ export async function agingDocuments(
       issueDate: documents.issueDate,
       dueDate: documents.dueDate,
       total: documents.total,
+      source: documents.source,
       paid: paidOnDoc.amount,
       used: creditUsed.amount,
     })
@@ -135,7 +138,11 @@ export async function agingDocuments(
     issueDate: r.issueDate,
     dueDate: r.dueDate,
     total: r.total,
-    settled: (r.kind === "credit_note" ? r.used : r.paid) ?? "0",
+    // A marketplace order invoice was paid on the marketplace (it never takes payments here),
+    // so it's settled in full and never shows as owed.
+    settled: isMarketplaceSource(r.source)
+      ? r.total
+      : ((r.kind === "credit_note" ? r.used : r.paid) ?? "0"),
   }));
 }
 

@@ -161,6 +161,7 @@ describe("connect webhook events", () => {
     organization_id: "11111111-1111-4111-8111-111111111111",
     document_id: "44444444-4444-4444-8444-444444444444",
     document_token: "tok",
+    source: "bookalyze_pay_now",
   };
   const base = { id: "evt_1", account: "acct_123", created: 1_800_000_000 };
 
@@ -218,6 +219,22 @@ describe("connect webhook events", () => {
         data: { object: { ...pi, metadata: {} } },
       }).kind,
     ).toBe("ignore");
+  });
+
+  it("records only Pay now's own payments: our marker and a company, not just a document", () => {
+    const pi = { id: "pi_3", amount_received: 5000, currency: "usd", latest_charge: "ch_3" };
+    const event = (metadata: Record<string, string>) =>
+      connectEventAction({
+        ...base,
+        type: "payment_intent.succeeded",
+        data: { object: { ...pi, metadata } },
+      }).kind;
+    expect(event(meta)).toBe("paid");
+    const { source: _source, ...noSource } = meta;
+    expect(event(noSource)).toBe("ignore");
+    const { organization_id: _org, ...noOrg } = meta;
+    expect(event(noOrg)).toBe("ignore");
+    expect(event({ ...meta, source: "someone_else" })).toBe("ignore");
   });
 
   it("maps refunds, disputes, payouts and account changes", () => {

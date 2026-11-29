@@ -241,6 +241,11 @@ describe("AR aging", () => {
     );
     expect(withMarket.length).toBe(without.length + 1);
     expect(await scoped((tx) => hasMarketplaceDocuments(tx))).toBe(true);
+    // Paid on the marketplace: settled in full, so it's never shown as owed.
+    const market = withMarket.find((r) => !without.some((w) => w.id === r.id));
+    expect(market?.settled).toBe(market?.total);
+    const opts = { asOf: "2026-11-30", baseCurrency: "CAD" };
+    expect(arAging(withMarket, opts).totals.total).toBe(arAging(without, opts).totals.total);
   });
 
   it("filters to one customer", async () => {

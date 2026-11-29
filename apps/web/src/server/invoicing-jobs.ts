@@ -2,17 +2,20 @@ import "server-only";
 import {
   addDaysToDate,
   can,
-  formatDecimal,
   INVOICING_PRO_FEATURES,
   invoiceReminderDue,
+  type LateFeeRule,
+  lateFeeBasis,
   lateFeeDue,
-  parseDecimal,
   parseLateFeeRule,
   readSchedule,
   reminderDueDate,
   reminderScheduleFor,
 } from "@bookalyze/core";
 import {
+  CHASE_PAGE_SIZE,
+  type ChaseCandidate,
+  type ChaseCursor,
   chaseCandidates,
   claimReminder,
   dueRecurringProfiles,
@@ -20,6 +23,7 @@ import {
   getInvoicingSettings,
   invoicingDueOrgs,
   lateFeesApplied,
+  nextChaseCursor,
 } from "@bookalyze/db";
 import { formatOrderDay, nowIn } from "@/lib/dates";
 import { inOrg } from "./accounting";
@@ -95,10 +99,9 @@ export async function runOrgInvoicing(
 
   if (hour < INVOICING_JOB_FIRST_HOUR) return out;
 
-  const { settings, profiles, candidates } = await inOrg(ctx, async (tx) => ({
+  const { settings, profiles } = await inOrg(ctx, async (tx) => ({
     settings: await getInvoicingSettings(tx),
     profiles: await dueRecurringProfiles(tx, today),
-    candidates: await chaseCandidates(tx, addDaysToDate(today, 7)),
   }));
 
   // 1. Recurring invoices due today (or missed on an earlier day).
@@ -123,48 +126,98 @@ export async function runOrgInvoicing(
     if (r.status !== "skipped" && r.status !== "failed") out.recurring++;
   }
 
-  // 2. Late fees (Invoicing Pro): a debit note per fee, never a change to the invoice.
   const rule = hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.lateFees)
     ? parseLateFeeRule(settings?.lateFee)
     : null;
-  if (rule) {
-    const overdue = candidates.filter(
-      (c) => c.dueDate && c.dueDate < today && c.kind !== "debit_note",
-    );
-    const applied = await inOrg(ctx, (tx) =>
-      lateFeesApplied(
-        tx,
-        overdue.map((c) => c.id),
-      ),
-    );
-    for (const c of overdue) {
-      if (Date.now() >= deadline) return out;
-      const due = lateFeeDue({
-        rule,
-        dueDate: c.dueDate,
-        today,
-        balance: subtract(c.total, c.amountPaid),
-        currency: c.currency,
-        applied: applied.get(c.id) ?? { count: 0, lastOn: null },
-      });
-      if (!due) continue;
-      const r = await addLateFee(ctx, c.id, { ...due, rule }).catch((error) => {
-        logError("job.invoicing_late_fee_failed", error, { orgId: ctx.org.id, documentId: c.id });
-        return { ok: false as const, message: "error" };
-      });
-      if (r.ok) out.lateFees++;
-      else out.failed++;
-    }
-  }
-
-  // 3. Reminders, once a day at most per document.
   const days = reminderScheduleFor(
     settings?.reminders,
     hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customEmails),
   );
-  if (days.length === 0) return out;
-  for (const c of candidates) {
+  if (!rule && days.length === 0) return out;
+
+  // Every open document that's due soon or has a schedule, a page at a time, so none is left
+  // out however many there are: late fees, then reminders, for each page.
+  let cursor: ChaseCursor | null = null;
+  do {
     if (Date.now() >= deadline) return out;
+    const after: ChaseCursor | null = cursor;
+    const page = await inOrg(ctx, (tx) =>
+      chaseCandidates(tx, addDaysToDate(today, 7), { after, limit: CHASE_PAGE_SIZE }),
+    );
+    cursor = nextChaseCursor(page, CHASE_PAGE_SIZE);
+    if (rule && !(await chaseLateFees(ctx, rule, page, today, deadline, out))) return out;
+    if (days.length && !(await chaseReminders(ctx, days, page, today, deadline, out))) return out;
+  } while (cursor);
+  return out;
+}
+
+type Tally = Omit<InvoicingJobTally, "companies">;
+
+/**
+ * 2. Late fees (Invoicing Pro): a debit note per fee, never a change to the invoice. A schedule's
+ * fee counts from its first unpaid milestone and is worked out on what's overdue. False when the
+ * time ran out.
+ */
+async function chaseLateFees(
+  ctx: InvoicingContext,
+  rule: LateFeeRule,
+  page: ChaseCandidate[],
+  today: string,
+  deadline: number,
+  out: Tally,
+): Promise<boolean> {
+  const overdue = page
+    .filter((c) => c.kind !== "debit_note")
+    .map((c) => ({
+      c,
+      basis: lateFeeBasis({
+        dueDate: c.dueDate,
+        schedule: readSchedule(c.schedule),
+        total: String(c.total),
+        amountPaid: String(c.amountPaid),
+        today,
+      }),
+    }))
+    .filter(({ basis }) => basis.dueDate && basis.dueDate < today);
+  if (!overdue.length) return true;
+  const applied = await inOrg(ctx, (tx) =>
+    lateFeesApplied(
+      tx,
+      overdue.map(({ c }) => c.id),
+    ),
+  );
+  for (const { c, basis } of overdue) {
+    if (Date.now() >= deadline) return false;
+    const due = lateFeeDue({
+      rule,
+      dueDate: basis.dueDate,
+      today,
+      balance: basis.balance,
+      currency: c.currency,
+      applied: applied.get(c.id) ?? { count: 0, lastOn: null },
+    });
+    if (!due) continue;
+    const r = await addLateFee(ctx, c.id, { ...due, rule }).catch((error) => {
+      logError("job.invoicing_late_fee_failed", error, { orgId: ctx.org.id, documentId: c.id });
+      return { ok: false as const, message: "error" };
+    });
+    if (r.ok && r.id) out.lateFees++;
+    else if (!r.ok) out.failed++;
+  }
+  return true;
+}
+
+/** 3. Reminders, once a day at most per document. False when the time ran out. */
+async function chaseReminders(
+  ctx: InvoicingContext,
+  days: number[],
+  page: ChaseCandidate[],
+  today: string,
+  deadline: number,
+  out: Tally,
+): Promise<boolean> {
+  for (const c of page) {
+    if (Date.now() >= deadline) return false;
     if (!c.contactEmail || !c.shareToken) continue;
     // With a payment schedule (Invoicing Pro), reminders count from the next unpaid milestone.
     const step = invoiceReminderDue({
@@ -188,9 +241,5 @@ export async function runOrgInvoicing(
     if (r.ok) out.reminders++;
     else out.failed++;
   }
-  return out;
-}
-
-function subtract(a: string, b: string): string {
-  return formatDecimal(parseDecimal(String(a)) - parseDecimal(String(b)));
+  return true;
 }

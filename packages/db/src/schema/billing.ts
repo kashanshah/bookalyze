@@ -74,6 +74,11 @@ export const billingAccounts = pgTable(
      * platform owner, e.g. for a company that wants to pay before everyone else).
      */
     startsOn: date("starts_on"),
+    /**
+     * When a live paid plan was first recorded (the webhook sets it). Once set, no plan chosen
+     * later gets a trial, even after cancelling and coming back through free invoicing.
+     */
+    trialUsedAt: timestamp("trial_used_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()

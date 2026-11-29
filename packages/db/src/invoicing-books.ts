@@ -1,4 +1,5 @@
 import {
+  appliedCreditReceivable,
   baseValue,
   computeTotals,
   type Discount,
@@ -635,28 +636,64 @@ export type PaymentInput = Ctx & {
   notes?: string | null;
 };
 
-/** What's still on receivable for a document, in the main currency (entries not reversed). */
-async function receivableLeft(tx: Transaction, doc: DocumentRow, receivable: string) {
-  const payments = await tx
-    .select({ entryId: documentPayments.journalEntryId })
-    .from(documentPayments)
-    .where(and(eq(documentPayments.documentId, doc.id), isNull(documentPayments.voidedAt)));
-  const ids = [doc.journalEntryId, ...payments.map((p) => p.entryId)].filter((id): id is string =>
-    Boolean(id),
-  );
-  if (!ids.length) return 0n;
+/** The receivable lines of some entries (not reversed), main currency, summed. */
+async function receivableBaseOf(tx: Transaction, entryIds: string[], receivable: string) {
+  if (!entryIds.length) return 0n;
   const rows = await tx
     .select({ base: journalLines.baseAmount })
     .from(journalLines)
     .innerJoin(journalEntries, eq(journalEntries.id, journalLines.journalEntryId))
     .where(
       and(
-        inArray(journalLines.journalEntryId, ids),
+        inArray(journalLines.journalEntryId, entryIds),
         eq(journalLines.accountId, receivable),
         isNull(journalEntries.reversedByEntryId),
       ),
     );
   return rows.reduce((s, r) => s + parseDecimal(r.base), 0n);
+}
+
+/**
+ * What's still on receivable for a document, in the main currency (entries not reversed): its
+ * own entry, its payments' entries, and the share of each credit note applied to it (a credit
+ * note posts its own entry, so its row here has none).
+ */
+async function receivableLeft(
+  tx: Transaction,
+  doc: DocumentRow,
+  receivable: string,
+  baseCurrency: string,
+) {
+  const payments = await tx
+    .select({
+      entryId: documentPayments.journalEntryId,
+      amount: documentPayments.amount,
+      creditDocumentId: documentPayments.creditDocumentId,
+    })
+    .from(documentPayments)
+    .where(and(eq(documentPayments.documentId, doc.id), isNull(documentPayments.voidedAt)));
+  const ids = [doc.journalEntryId, ...payments.map((p) => p.entryId)].filter((id): id is string =>
+    Boolean(id),
+  );
+  let left = await receivableBaseOf(tx, ids, receivable);
+  for (const p of payments) {
+    if (!p.creditDocumentId) continue;
+    const [credit] = await tx
+      .select({ total: documents.total, journalEntryId: documents.journalEntryId })
+      .from(documents)
+      .where(eq(documents.id, p.creditDocumentId));
+    if (!credit?.journalEntryId) continue;
+    const creditBase = await receivableBaseOf(tx, [credit.journalEntryId], receivable);
+    left += parseDecimal(
+      appliedCreditReceivable({
+        creditReceivableBase: formatDecimal(creditBase),
+        applied: p.amount,
+        creditTotal: credit.total,
+        baseCurrency,
+      }),
+    );
+  }
+  return left;
 }
 
 /**
@@ -715,7 +752,7 @@ export async function recordDocumentPayment(tx: Transaction, input: PaymentInput
   }
   const settles = amountUnits === owed;
   const receivableBase = settles
-    ? formatDecimal(await receivableLeft(tx, doc, receivable))
+    ? formatDecimal(await receivableLeft(tx, doc, receivable, input.baseCurrency))
     : baseValue(input.amount, doc.fxRate, input.baseCurrency);
   const [gain, loss] = sameCurrency
     ? [receivable, receivable]
@@ -835,6 +872,16 @@ export async function voidDocument(
     .select()
     .from(documentPayments)
     .where(and(eq(documentPayments.documentId, doc.id), isNull(documentPayments.voidedAt)));
+  // Money taken through Stripe stays taken until it's refunded there; voiding here would undo
+  // it in the books only. A payment refunded in full nets to zero and may be voided.
+  const stripeNet = payments
+    .filter((p) => p.stripePaymentIntentId || p.refundOfPaymentId)
+    .reduce((sum, p) => sum + parseDecimal(p.amount), 0n);
+  if (stripeNet > 0n) {
+    throw new InvoicingError(
+      "This was paid through Stripe. Refund it in Stripe first; the refund will be recorded here, and then you can void it.",
+    );
+  }
   for (const p of payments) {
     if (p.journalEntryId) await reverse(tx, input.orgId, input.userId, p.journalEntryId);
   }

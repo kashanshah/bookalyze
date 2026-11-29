@@ -13,6 +13,8 @@ import { formatDocumentDate, formatMoneyText } from "./templates/format";
  *   notes, drafts and void documents.
  * - Payments take it off. A credit note applied to an invoice is already counted as the credit
  *   note, so that application isn't counted again.
+ * - Refunds (negative payments, e.g. refunded in Stripe) put it back: shown as "Refund for …" in
+ *   the billed column, and counted off "Paid and credited" rather than as billed.
  */
 
 export type StatementDocument = {
@@ -39,7 +41,8 @@ export type StatementPayment = {
 
 export type CustomerStatementLine = {
   date: string;
-  type: "document" | "payment";
+  /** A refund is money given back (a Stripe refund): it adds to the balance again. */
+  type: "document" | "payment" | "refund";
   kind: InvoiceDocumentKind | null;
   /** "Invoice INV-0012", "Payment for INV-0012". */
   description: string;
@@ -153,6 +156,8 @@ export function buildStatement(input: {
     order: number;
     line: Omit<CustomerStatementLine, "balance">;
     delta: bigint;
+    /** Counts towards "Paid and credited" (payments, credit notes and refunds) or billed. */
+    paidSide: boolean;
   };
   const entries: Entry[] = [];
   for (const d of counted.values()) {
@@ -164,6 +169,7 @@ export function buildStatement(input: {
       date: d.issueDate,
       order: 0,
       delta: sign * amount,
+      paidSide: sign < 0n,
       line: {
         date: d.issueDate,
         type: "document",
@@ -178,17 +184,21 @@ export function buildStatement(input: {
   for (const p of payments) {
     if (p.paidOn < from || p.paidOn > to) continue;
     const amount = parseDecimal(p.amount);
+    const refund = amount < 0n;
+    const size = refund ? -amount : amount;
+    const about = `${p.documentNumber ? ` for ${p.documentNumber}` : ""}${p.reference ? ` (${p.reference})` : ""}`;
     entries.push({
       date: p.paidOn,
       order: 1,
       delta: -amount,
+      paidSide: true,
       line: {
         date: p.paidOn,
-        type: "payment",
+        type: refund ? "refund" : "payment",
         kind: null,
-        description: `Payment${p.documentNumber ? ` for ${p.documentNumber}` : ""}${p.reference ? ` (${p.reference})` : ""}`,
-        charge: formatDecimal(0n),
-        credit: formatDecimal(amount),
+        description: `${refund ? "Refund" : "Payment"}${about}`,
+        charge: formatDecimal(refund ? size : 0n),
+        credit: formatDecimal(refund ? 0n : size),
         documentId: p.documentId,
       },
     });
@@ -200,8 +210,8 @@ export function buildStatement(input: {
   let paid = 0n;
   const lines: CustomerStatementLine[] = entries.map((e) => {
     running += e.delta;
-    if (e.delta > 0n) billed += e.delta;
-    else paid -= e.delta;
+    if (e.paidSide) paid -= e.delta;
+    else billed += e.delta;
     return { ...e.line, balance: formatDecimal(running) };
   });
 
