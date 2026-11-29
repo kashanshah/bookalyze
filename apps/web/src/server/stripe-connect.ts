@@ -18,9 +18,11 @@ import {
   INVOICING_PRO_FEATURES,
   type InvoiceDocumentKind,
   isOpen,
+  nextMilestoneDue,
   parseDecimal,
   platformFeeAmount,
   platformFeePercent,
+  readSchedule,
   toStripeAmount,
 } from "@bookalyze/core";
 import {
@@ -341,24 +343,35 @@ export async function unmatchStripePayoutNow(
 // ---------------------------------------------------------------------------------------------
 // Pay now
 
-/**
- * What Pay now charges for a document: what's still owed. Payment schedules (Invoicing Pro,
- * PR 5) plug in here: when a document has milestones, this returns the next one due instead.
- */
+/** What's still owed on a document. */
 export function payNowAmount(doc: Pick<DocumentRow, "total" | "amountPaid">): string {
   return formatDecimal(parseDecimal(String(doc.total)) - parseDecimal(String(doc.amountPaid)));
 }
 
+/**
+ * What Pay now charges: what's still owed, or, when the document has a payment schedule
+ * (Invoicing Pro), what's left of the next milestone.
+ */
+export function payNowCharge(doc: Pick<DocumentRow, "total" | "amountPaid" | "data">): string {
+  const data = doc.data as { schedule?: unknown } | null;
+  const milestones = readSchedule(data?.schedule);
+  if (milestones.length) {
+    const next = nextMilestoneDue(milestones, String(doc.amountPaid));
+    if (next) return next.balance;
+  }
+  return payNowAmount(doc);
+}
+
 /** Whether a document can be paid online now, given the company's settings. */
 export function payNowOpen(
-  doc: Pick<DocumentRow, "kind" | "status" | "total" | "amountPaid" | "currency">,
+  doc: Pick<DocumentRow, "kind" | "status" | "total" | "amountPaid" | "currency" | "data">,
   settings: Pick<InvoicingSettingsRow, "stripeAccountId" | "stripeAccountStatus"> | null,
 ): boolean {
   if (!connectReady() || !settings?.stripeAccountId) return false;
   if (settings.stripeAccountStatus !== "active") return false;
   const info = documentKindInfo(doc.kind as InvoiceDocumentKind);
   if (!info.payable || !isOpen(doc.status as never)) return false;
-  return toStripeAmount(payNowAmount(doc), doc.currency) !== null;
+  return toStripeAmount(payNowCharge(doc), doc.currency) !== null;
 }
 
 /** The link that starts paying (Checkout), for the hosted page, emails and the API. */
@@ -383,7 +396,7 @@ export async function startPayNow(
   if (!doc || !settings?.stripeAccountId || !payNowOpen(doc, settings)) {
     return { ok: false, message: "This can't be paid online right now." };
   }
-  const amount = payNowAmount(doc);
+  const amount = payNowCharge(doc);
   const amountMinor = toStripeAmount(amount, doc.currency);
   if (amountMinor === null) return { ok: false, message: "This can't be paid online right now." };
   const fee = platformFeeAmount(
