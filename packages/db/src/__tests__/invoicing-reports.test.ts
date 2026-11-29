@@ -111,6 +111,10 @@ beforeAll(async () => {
       { code: "USD", name: "US Dollar", minorUnits: 2 },
     ])
     .onConflictDoNothing();
+  await owner.db
+    .insert(schema.countries)
+    .values({ code: "CA", name: "Canada", currencyCode: "CAD" })
+    .onConflictDoNothing();
   const orgs = await owner.db
     .insert(schema.organization)
     .values([
