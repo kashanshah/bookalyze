@@ -145,8 +145,9 @@ beforeAll(async () => {
   });
   await scoped((tx) => createDefaultChart(tx, { orgId, baseCurrency: "CAD" }));
   for (const a of await scoped((tx) => tx.select().from(schema.accounts))) {
-    if (a.code) code[a.code] = a.id;
+    // System key first, so entryLines() reports the account code when both exist.
     if (a.systemKey) code[a.systemKey] = a.id;
+    if (a.code) code[a.code] = a.id;
   }
   const [gstAccount] = await scoped((tx) =>
     tx
