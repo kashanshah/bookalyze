@@ -16,13 +16,21 @@ export function eventLabel(
         ? `${kind} created from another document`
         : d.source === "api"
           ? `${kind} created by an assistant`
-          : `${kind} created as a draft`;
+          : d.source === "recurring"
+            ? `${kind} made by a recurring schedule`
+            : d.source === "late_fee"
+              ? "Late fee added as a debit note"
+              : `${kind} created as a draft`;
     case "issued":
       return `${kind} issued`;
     case "sent":
       return d.how === "manual" ? "Marked as sent" : "Sent to the customer";
+    case "emailed": {
+      const to = Array.isArray(d.to) ? d.to.filter((x) => typeof x === "string") : [];
+      return to.length ? `Emailed to ${to.join(", ")}` : "Emailed to the customer";
+    }
     case "viewed":
-      return "Opened by the customer";
+      return d.first === false ? "Opened again by the customer" : "Opened by the customer";
     case "paid":
       return d.amount ? `Payment of ${money(d.amount)} recorded, now paid in full` : "Paid in full";
     case "payment":
@@ -40,13 +48,31 @@ export function eventLabel(
         INVOICE_DOCUMENT_KIND_INFO[d.to as InvoiceDocumentKind]?.label.toLowerCase() ?? "document"
       }`;
     case "accepted":
-      return "Accepted by the customer";
+      return typeof d.name === "string" && d.name
+        ? `Accepted online by ${d.name}${typeof d.comment === "string" && d.comment ? `: “${d.comment}”` : ""}`
+        : "Accepted by the customer";
     case "declined":
-      return "Declined by the customer";
+      return typeof d.name === "string" && d.name
+        ? `Declined online by ${d.name}${typeof d.comment === "string" && d.comment ? `: “${d.comment}”` : ""}`
+        : "Declined by the customer";
     case "voided":
       return typeof d.reason === "string" && d.reason ? `Voided: ${d.reason}` : "Voided";
-    case "reminded":
-      return "Reminder sent";
+    case "reminded": {
+      const day = typeof d.day === "number" ? d.day : null;
+      if (day === null) return "Reminder sent";
+      if (day < 0)
+        return `Reminder sent, ${-day} ${day === -1 ? "day" : "days"} before the due date`;
+      if (day === 0) return "Reminder sent on the due date";
+      return `Reminder sent, ${day} ${day === 1 ? "day" : "days"} late`;
+    }
+    case "late_fee":
+      return d.amount
+        ? `Late fee of ${money(d.amount)} added${typeof d.debitNote === "string" ? ` (${d.debitNote})` : ""}`
+        : "Late fee added";
+    case "recurring_held":
+      return typeof d.reason === "string" && d.reason
+        ? `Made by a recurring schedule but kept as a draft: ${d.reason}`
+        : "Made by a recurring schedule but kept as a draft";
     default:
       return event.type.replaceAll("_", " ");
   }

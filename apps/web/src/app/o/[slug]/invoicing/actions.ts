@@ -25,6 +25,13 @@ import {
   suggestInvoicingRate,
   voidDocumentNow,
 } from "@/server/invoicing";
+import {
+  saveRecurring,
+  saveSendingSettings,
+  sendCustomerStatement,
+  sendDocumentEmail,
+  setRecurringState,
+} from "@/server/invoicing-send";
 
 const base = (slug: string) => `/o/${slug}/invoicing`;
 
@@ -178,4 +185,37 @@ export async function suggestInvoiceRateAction(slug: string, currency: string, d
 export async function createInvoiceAction(slug: string, input: unknown) {
   const ctx = await getInvoicingContext(slug);
   return refresh(slug, await createDocumentForAgent(ctx, input));
+}
+
+/** Emails an issued document to the customer, with the PDF and a link to its page. */
+export async function sendDocumentAction(slug: string, id: string, input: unknown) {
+  const ctx = await getInvoicingContext(slug);
+  return refresh(slug, await sendDocumentEmail(ctx, id, input));
+}
+
+/** Creates a recurring schedule, or changes one (`id`). */
+export async function saveRecurringAction(slug: string, input: unknown, id?: string | null) {
+  const ctx = await getInvoicingContext(slug);
+  return refresh(slug, await saveRecurring(ctx, input, id));
+}
+
+/** Pauses, resumes or deletes a recurring schedule. */
+export async function setRecurringStateAction(slug: string, id: string, state: string) {
+  const ctx = await getInvoicingContext(slug);
+  if (state !== "pause" && state !== "resume" && state !== "delete") {
+    return { ok: false as const, message: "Choose pause, resume or delete." };
+  }
+  return refresh(slug, await setRecurringState(ctx, id, state));
+}
+
+/** Emails a customer their statement for a period, as a PDF. */
+export async function sendStatementAction(slug: string, input: unknown, send: unknown) {
+  const ctx = await getInvoicingContext(slug);
+  return sendCustomerStatement(ctx, input, send);
+}
+
+/** Saves reminders, late fees, saved emails and "send me a copy". */
+export async function saveSendingSettingsAction(slug: string, input: unknown) {
+  const ctx = await getInvoicingContext(slug);
+  return refresh(slug, await saveSendingSettings(ctx, input));
 }

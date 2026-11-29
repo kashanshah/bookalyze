@@ -1,0 +1,303 @@
+import { Ban, CheckCircle2, Clock, Download, Globe, Mail, Phone, XCircle } from "lucide-react";
+import { PreviewFrame } from "@/app/o/[slug]/invoicing/_components/preview-frame";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import type { HostedView } from "@/server/invoicing-hosted";
+import { QuoteAnswer } from "./quote-answer";
+import { ViewBeacon } from "./view-beacon";
+
+const STATE: Record<
+  HostedView["state"],
+  { label: string; variant: "success" | "warning" | "destructive" | "secondary" | "primary" } | null
+> = {
+  open: null,
+  overdue: { label: "Overdue", variant: "destructive" },
+  paid: { label: "Paid", variant: "success" },
+  partly_paid: { label: "Partly paid", variant: "primary" },
+  void: { label: "Cancelled", variant: "secondary" },
+  expired: { label: "Expired", variant: "warning" },
+  accepted: { label: "Accepted", variant: "success" },
+  declined: { label: "Declined", variant: "secondary" },
+  converted: { label: "Accepted", variant: "success" },
+  done: null,
+};
+
+/**
+ * The customer's page for a document: who it's from, what's owed and by when, how to pay or
+ * answer, and the document itself. No app chrome: the company's brand, and nothing of ours
+ * beyond a small badge on free invoicing. `preview` turns the view beacon and actions off (the
+ * development preview has no database).
+ */
+export function HostedDocumentView({
+  view,
+  preview = false,
+}: {
+  view: HostedView;
+  preview?: boolean;
+}) {
+  const state = STATE[view.state];
+  const accent = view.company.accentColor;
+  const notice = noticeFor(view);
+  return (
+    <div className="min-h-dvh bg-muted/40 dark:bg-background">
+      {preview ? null : <ViewBeacon token={view.token} />}
+      {/* The company's colour, as a thin band: the only place it's used as a colour. */}
+      <div
+        aria-hidden
+        className="h-1 bg-primary"
+        style={accent ? { backgroundColor: accent } : undefined}
+      />
+      <header className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 pt-6 sm:px-6 sm:pt-10">
+        <div className="flex min-w-0 items-center gap-3">
+          {view.company.logoUrl ? (
+            // biome-ignore lint/performance/noImgElement: an inline data: URL, nothing to optimise
+            <img
+              src={view.company.logoUrl}
+              alt={view.company.name}
+              className="h-10 w-auto max-w-[180px] rounded-sm object-contain dark:bg-white dark:p-1"
+            />
+          ) : (
+            <span className="truncate font-semibold text-lg tracking-tight">
+              {view.company.name}
+            </span>
+          )}
+        </div>
+        <Button asChild variant="outline" size="sm" className="shrink-0">
+          <a href={`${view.pdfUrl}?download=1`}>
+            <Download />
+            <span className="max-sm:sr-only">Download PDF</span>
+          </a>
+        </Button>
+      </header>
+
+      <main className="mx-auto grid max-w-5xl gap-6 px-4 py-6 sm:px-6 sm:py-8 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start lg:gap-8">
+        <section
+          aria-labelledby="hosted-title"
+          className="fade-in-0 slide-in-from-bottom-2 grid animate-in gap-6 rounded-2xl border bg-card p-5 shadow-sm sm:p-6 lg:sticky lg:top-8"
+        >
+          <div className="grid gap-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-muted-foreground text-sm">
+                {view.kindLabel} from {view.company.name}
+              </p>
+              {state ? <Badge variant={state.variant}>{state.label}</Badge> : null}
+            </div>
+            <h1 id="hosted-title" className="font-semibold text-xl tracking-tight">
+              {view.title}
+            </h1>
+            {view.customerName ? (
+              <p className="text-muted-foreground text-sm">For {view.customerName}</p>
+            ) : null}
+          </div>
+
+          <div className="grid gap-1">
+            <p className="text-muted-foreground text-sm">{view.amountLabel}</p>
+            <p
+              className={cn(
+                "tabular font-semibold text-[34px] leading-none tracking-tight",
+                view.state === "overdue" && "text-destructive",
+                view.state === "void" && "text-muted-foreground line-through",
+              )}
+            >
+              {view.amount}
+            </p>
+            {view.paid ? (
+              <p className="text-muted-foreground text-sm">
+                {view.paid} paid of {view.total}
+              </p>
+            ) : null}
+          </div>
+
+          <dl className="grid gap-2 border-y py-4 text-sm">
+            {view.dateLines.map((d) => (
+              <div key={d.label} className="flex items-baseline justify-between gap-4">
+                <dt className="text-muted-foreground">{d.label}</dt>
+                <dd className={cn("tabular text-end", d.tone === "warning" && "text-destructive")}>
+                  {d.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+
+          {notice ? (
+            <div
+              className={cn(
+                "flex gap-3 rounded-xl p-3 text-sm",
+                notice.tone === "good" && "bg-success/10 text-success",
+                notice.tone === "muted" && "bg-muted text-muted-foreground",
+                notice.tone === "warning" && "bg-destructive/10 text-destructive",
+              )}
+            >
+              <notice.icon className="mt-0.5 size-4 shrink-0" />
+              <p>{notice.text}</p>
+            </div>
+          ) : null}
+
+          {view.payNow ? (
+            <Button asChild size="lg" className="w-full">
+              <a href={view.payNow.url}>Pay {view.amount}</a>
+            </Button>
+          ) : null}
+
+          {view.quote?.canAnswer ? <QuoteAnswer token={view.token} disabled={preview} /> : null}
+
+          {view.paymentInstructions ? (
+            <div className="grid gap-1.5">
+              <h2 className="font-medium text-sm">How to pay</h2>
+              <p className="whitespace-pre-line text-muted-foreground text-sm leading-relaxed">
+                {view.paymentInstructions}
+              </p>
+            </div>
+          ) : null}
+
+          <Button asChild variant="secondary" className="w-full">
+            <a href={`${view.pdfUrl}?download=1`}>
+              <Download />
+              Download PDF
+            </a>
+          </Button>
+
+          <Contact company={view.company} />
+        </section>
+
+        <section
+          aria-label="The document"
+          className="fade-in-0 grid animate-in gap-3 [animation-delay:80ms]"
+        >
+          <PreviewFrame
+            html={view.html}
+            title={view.title}
+            pages={1.3}
+            interactive
+            className="shadow-sm"
+          />
+          <a
+            href={view.pdfUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="justify-self-center text-muted-foreground text-xs hover:text-foreground"
+          >
+            Open the PDF in a new tab
+          </a>
+        </section>
+      </main>
+
+      <footer className="mx-auto max-w-5xl px-4 pb-10 text-center text-muted-foreground text-xs sm:px-6">
+        {view.badge ? (
+          <a
+            href="https://bookalyze.com/invoicing?ref=hosted"
+            className="inline-flex items-center gap-1.5 rounded-full border bg-card px-3 py-1.5 hover:text-foreground"
+          >
+            Made with <span className="font-medium text-foreground">Bookalyze</span>
+          </a>
+        ) : null}
+      </footer>
+    </div>
+  );
+}
+
+type Notice = { tone: "good" | "muted" | "warning"; text: string; icon: typeof CheckCircle2 };
+
+function noticeFor(view: HostedView): Notice | null {
+  const answered = view.quote?.answer;
+  switch (view.state) {
+    case "paid":
+      return {
+        tone: "good",
+        icon: CheckCircle2,
+        text:
+          view.kind === "sales_receipt"
+            ? "Paid in full. Thank you."
+            : "Paid in full. Thank you, nothing more to do.",
+      };
+    case "void":
+      return {
+        tone: "muted",
+        icon: Ban,
+        text: `This ${view.kindLabel.toLowerCase()} was cancelled. There's nothing to pay.`,
+      };
+    case "expired":
+      return {
+        tone: "muted",
+        icon: Clock,
+        text: `This quote has expired. Ask ${view.company.name} for a new one.`,
+      };
+    case "accepted":
+    case "converted":
+      return {
+        tone: "good",
+        icon: CheckCircle2,
+        text: answered
+          ? `Accepted${answered.name ? ` by ${answered.name}` : ""} on ${answered.on}. ${view.company.name} will be in touch.`
+          : "Accepted.",
+      };
+    case "declined":
+      return {
+        tone: "muted",
+        icon: XCircle,
+        text: answered
+          ? `Declined${answered.name ? ` by ${answered.name}` : ""} on ${answered.on}.`
+          : "Declined.",
+      };
+    case "overdue":
+      return {
+        tone: "warning",
+        icon: Clock,
+        text: `This is ${view.daysLate} ${view.daysLate === 1 ? "day" : "days"} past its due date. Please pay as soon as you can.`,
+      };
+    default:
+      return null;
+  }
+}
+
+function Contact({ company }: { company: HostedView["company"] }) {
+  if (!company.email && !company.phone && !company.website) return null;
+  const site = company.website
+    ? company.website.startsWith("http")
+      ? company.website
+      : `https://${company.website}`
+    : null;
+  return (
+    <div className="grid gap-2 text-sm">
+      <h2 className="font-medium">Questions?</h2>
+      <ul className="grid gap-1.5 text-muted-foreground">
+        {company.email ? (
+          <li>
+            <a
+              href={`mailto:${company.email}`}
+              className="inline-flex items-center gap-2 hover:text-foreground"
+            >
+              <Mail className="size-4" />
+              {company.email}
+            </a>
+          </li>
+        ) : null}
+        {company.phone ? (
+          <li>
+            <a
+              href={`tel:${company.phone.replace(/[^\d+]/g, "")}`}
+              className="inline-flex items-center gap-2 hover:text-foreground"
+            >
+              <Phone className="size-4" />
+              {company.phone}
+            </a>
+          </li>
+        ) : null}
+        {site && /^https?:\/\//.test(site) ? (
+          <li>
+            <a
+              href={site}
+              rel="noreferrer noopener"
+              target="_blank"
+              className="inline-flex items-center gap-2 hover:text-foreground"
+            >
+              <Globe className="size-4" />
+              {company.website}
+            </a>
+          </li>
+        ) : null}
+      </ul>
+    </div>
+  );
+}

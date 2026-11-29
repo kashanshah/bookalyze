@@ -1,58 +1,80 @@
+import { customerParties, listDocuments, listPresets } from "@bookalyze/db";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { PageHeader } from "@/components/shell/page-header";
-import { Button } from "@/components/ui/button";
+import { nowIn } from "@/lib/dates";
+import { inOrg } from "@/server/accounting";
 import { getInvoicingContext } from "@/server/invoicing";
+import { listRecurring } from "@/server/invoicing-send";
+import { RecurringList } from "../_components/recurring-list";
 
 export const metadata: Metadata = { title: "Recurring invoices" };
 
-/** Recurring schedules arrive in the next release; until then, the two ways to repeat a bill. */
-export default async function RecurringPage({ params }: { params: Promise<{ slug: string }> }) {
+/** Schedules that make (and usually send) the same invoice every week, month, quarter or year. */
+export default async function RecurringPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ from?: string }>;
+}) {
   const { slug } = await params;
-  await getInvoicingContext(slug);
-  const base = `/o/${slug}/invoicing`;
+  const { from } = await searchParams;
+  const ctx = await getInvoicingContext(slug);
+  const { locale, timezone } = ctx.profile;
+  const today = nowIn(timezone).date;
+  const [rows, options] = await Promise.all([
+    listRecurring(ctx),
+    inOrg(ctx, async (tx) => {
+      const [customers, invoices, presets] = await Promise.all([
+        customerParties(tx),
+        listDocuments(tx, { kinds: ["invoice"], limit: 100 }),
+        listPresets(tx, "invoice"),
+      ]);
+      return { customers, invoices: invoices.rows, presets };
+    }),
+  ]);
+
   return (
     <div className="grid gap-6">
       <PageHeader
         title="Recurring invoices"
-        description="Bill the same customer on a schedule (every month, quarter or year) and Bookalyze makes, sends and books each invoice for you."
+        description="Bill the same customer on a schedule. Bookalyze makes each invoice, numbers it, puts it in your books and (if you like) emails it, in the morning of the day it's due to go out."
       />
-      <section className="grid gap-6 rounded-2xl border bg-card p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <div className="grid content-start gap-2">
-          <p className="font-medium text-lg">Schedules are coming in the next update</p>
-          <p className="max-w-md text-muted-foreground text-sm leading-relaxed">
-            You&apos;ll pick an invoice, choose how often, and whether each one is sent
-            automatically or saved as a draft for you to check. Nothing to set up now.
-          </p>
-        </div>
-        <div className="grid gap-4">
-          <p className="font-medium text-sm">Until then, repeating a bill takes two clicks</p>
-          <ol className="grid gap-3 text-sm">
-            <li className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-2">
-              <span className="tabular text-muted-foreground">1</span>
-              <span>
-                Open last month&apos;s invoice and choose <strong>Duplicate</strong>. The copy is
-                dated today with its due date worked out again.
-              </span>
-            </li>
-            <li className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-2">
-              <span className="tabular text-muted-foreground">2</span>
-              <span>
-                Or save the customer, lines and terms as a <strong>preset</strong> in the editor,
-                and start each invoice from it.
-              </span>
-            </li>
-          </ol>
-          <div className="flex flex-wrap gap-2">
-            <Button asChild>
-              <Link href={`${base}/invoices`}>Find an invoice to duplicate</Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link href={`${base}/new?kind=invoice`}>New invoice</Link>
-            </Button>
-          </div>
-        </div>
-      </section>
+      <RecurringList
+        slug={slug}
+        locale={locale}
+        today={today}
+        startFrom={from ?? null}
+        rows={rows.map((r) => ({
+          id: r.id,
+          name: r.name,
+          contactId: r.contactId,
+          contactName: r.contactName,
+          frequency: r.frequency,
+          every: r.every,
+          startsOn: r.startsOn,
+          nextOn: r.nextOn,
+          endsOn: r.endsOn,
+          remaining: r.remaining,
+          autoSend: r.autoSend,
+          status: r.status,
+          preview: r.preview,
+          runs: r.runs,
+          currency: r.currency,
+          lineCount: r.lineCount,
+          lastInvoice: r.lastInvoice,
+        }))}
+        customers={options.customers.map((c) => ({ id: c.id, name: c.name, email: c.email }))}
+        invoices={options.invoices.map((d) => ({
+          id: d.id,
+          label: d.numberText ?? "Draft invoice",
+          contactId: d.contactId,
+          contactName: d.contactName,
+          total: String(d.total),
+          currency: d.currency,
+        }))}
+        presets={options.presets.map((p) => ({ id: p.id, name: p.name }))}
+      />
     </div>
   );
 }

@@ -168,7 +168,7 @@ except `/me`, `/companies` and `/actions`.
 | Reconciliation | `GET bank-accounts/{id}/reconciliation`, `POST bank-accounts/{id}/reconciliations` (start), `PATCH reconciliations/{id}` (statement), `POST reconciliations/{id}/cleared`, `…/finish`, `…/cancel`, `…/undo` |
 | Reports | `GET reports/profit-and-loss`, `balance-sheet`, `trial-balance`, `general-ledger`, `sales-tax`, `your-stake`, `transactions` |
 | Purchasing | `GET purchase-orders`, `GET purchase-orders/{id}`, `POST purchase-orders/{id}/payments` |
-| Invoicing | `GET/POST invoicing/documents` (create from names; `issue: true` to issue at once), `GET invoicing/documents/{id}` (with `pdfUrl`), `POST invoicing/documents/{id}/issue`, `…/payments`, `…/void`, `…/convert`, `GET/POST invoicing/items`, `GET invoicing/presets`, `GET invoicing/templates` |
+| Invoicing | `GET/POST invoicing/documents` (create from names; `issue: true` to issue at once), `GET invoicing/documents/{id}` (with `pdfUrl`), `POST invoicing/documents/{id}/issue`, `…/payments`, `…/void`, `…/convert`, `POST …/send` (email with the PDF), `POST invoicing/recurring` (repeat an invoice on a schedule), `GET invoicing/customers/{id}/statement`, `POST …/statement/send`, `GET/POST invoicing/items`, `GET invoicing/presets`, `GET invoicing/templates` |
 | Everything else | `GET /actions`, `POST /companies/{company}/actions/{action}` (see below) |
 
 **Owner money.** A contribution is a deposit categorised to 3000 Owner contributions. A drawing is a
@@ -183,6 +183,15 @@ refusal names the field (`issueDate` when the books are closed for that day, `fx
 known). A change that needs Invoicing Pro (a custom template, more presets) is refused with
 `details.upgradeUrl`. `pdfUrl` downloads with the same `Authorization: Bearer` key; issued documents
 are stored on the first download and printed again after a payment or void.
+
+`send_document` emails an issued document with its PDF and a link to its page (`/d/{token}`: view,
+download, and accept or decline a quote, no sign-in). It goes to the customer's email unless `to` is
+given, uses the company's words for that kind unless `subject`/`message` are given, and replies go to
+the company's billing email. `create_recurring_invoice` repeats an invoice every `every`
+week/month/quarter/year from `startsOn`, until `endAfter` invoices or `endsOn`; each run makes,
+issues, books and (unless `autoSend: false`) emails a new invoice in the company's morning.
+`customer_statement` returns the opening balance, the period's documents and payments with a running
+balance, the closing balance and aging, plus a `pdfUrl`; `send_customer_statement` emails it.
 
 ### App actions (everything the browser does)
 

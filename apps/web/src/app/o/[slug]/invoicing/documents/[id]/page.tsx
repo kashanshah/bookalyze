@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { inOrg } from "@/server/accounting";
 import { getInvoicingContext } from "@/server/invoicing";
 import { renderDocument } from "@/server/invoicing-render";
+import { hostedUrl, sendDefaults } from "@/server/invoicing-send";
 import { DocumentActions } from "../../_components/document-actions";
 import { eventLabel } from "../../_components/events";
 import { PaymentList } from "../../_components/payment-list";
@@ -57,7 +58,10 @@ export default async function DocumentPage({
   });
   if (!loaded) notFound();
   const { doc, related, parent, accounts } = loaded;
-  const rendered = await renderDocument(ctx, id, "screen");
+  const [rendered, defaults] = await Promise.all([
+    renderDocument(ctx, id, "screen"),
+    doc.status === "draft" ? Promise.resolve(null) : sendDefaults(ctx, id),
+  ]);
 
   const kind = doc.kind as InvoiceDocumentKind;
   const status = doc.status as DocumentStatus;
@@ -122,6 +126,9 @@ export default async function DocumentPage({
           actions={actions}
           moneyAccounts={accounts.money}
           hasSent={Boolean(doc.sentAt)}
+          sendDefaults={defaults}
+          hostedUrl={doc.shareToken && doc.status !== "draft" ? hostedUrl(doc.shareToken) : null}
+          myEmail={ctx.session.user.email ?? null}
         />
       </div>
 

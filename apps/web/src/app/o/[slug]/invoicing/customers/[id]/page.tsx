@@ -76,6 +76,9 @@ export default async function CustomerPage({
           <Button asChild variant="outline">
             <Link href={`/o/${slug}/accounting/contacts/${id}`}>Edit details</Link>
           </Button>
+          <Button asChild variant="outline">
+            <Link href={`${base}/customers/${id}/statement`}>Statement</Link>
+          </Button>
           <NewDocumentMenuFor slug={slug} customerId={id} />
         </div>
       </div>

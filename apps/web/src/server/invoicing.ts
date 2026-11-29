@@ -128,11 +128,11 @@ export function invoicingUpgradeUrl(slug: string): string {
   return new URL(`/o/${slug}/settings/billing?upgrade=invoicing_pro`, env().BETTER_AUTH_URL).href;
 }
 
-function fail(message: string, field?: string): InvoicingFail {
+export function fail(message: string, field?: string): InvoicingFail {
   return { ok: false, message, ...(field ? { errors: { [field]: message } } : {}) };
 }
 
-function invalid(error: z.ZodError): InvoicingFail {
+export function invalid(error: z.ZodError): InvoicingFail {
   const errors = fieldErrors(error);
   const first = Object.values(errors)[0];
   return {
@@ -142,7 +142,7 @@ function invalid(error: z.ZodError): InvoicingFail {
   };
 }
 
-function needsPro(ctx: InvoicingContext, what: string, field: string): InvoicingFail {
+export function needsPro(ctx: InvoicingContext, what: string, field: string): InvoicingFail {
   const message = `${what} needs Invoicing Pro. Upgrade at ${invoicingUpgradeUrl(ctx.org.slug)}`;
   return {
     ok: false,
@@ -153,7 +153,7 @@ function needsPro(ctx: InvoicingContext, what: string, field: string): Invoicing
 }
 
 /** Errors the books and Invoicing raise on purpose become messages; anything else is a bug. */
-function friendly(error: unknown): InvoicingFail {
+export function friendly(error: unknown): InvoicingFail {
   if (error instanceof InvoicingError) return fail(error.message, error.field);
   if (error instanceof LedgerError) {
     if (error.code === "period_locked") {
@@ -167,16 +167,16 @@ function friendly(error: unknown): InvoicingFail {
   throw error;
 }
 
-const gone: InvoicingFail = { ok: false, message: "This document no longer exists." };
-const validId = (id: string) => z.uuid().safeParse(id).success;
-const actor = (ctx: InvoicingContext) => ({
+export const gone: InvoicingFail = { ok: false, message: "This document no longer exists." };
+export const validId = (id: string) => z.uuid().safeParse(id).success;
+export const actor = (ctx: InvoicingContext) => ({
   orgId: ctx.org.id,
   userId: ctx.session.user.id,
   baseCurrency: ctx.profile.baseCurrency,
 });
-const today = (ctx: InvoicingContext) => nowIn(ctx.profile.timezone).date;
+export const today = (ctx: InvoicingContext) => nowIn(ctx.profile.timezone).date;
 
-async function logged(
+export async function logged(
   tx: Transaction,
   ctx: InvoicingContext,
   action: string,
@@ -301,7 +301,12 @@ export async function saveDocumentDraft(
   ctx: InvoicingContext,
   input: unknown,
   id?: string,
-  options: { source?: DocumentWrite["source"] } = {},
+  options: {
+    source?: DocumentWrite["source"];
+    recurringProfileId?: string | null;
+    relatedDocumentId?: string | null;
+    data?: Record<string, unknown>;
+  } = {},
 ): Promise<InvoicingResult<{ id: string }>> {
   if (id !== undefined && !validId(id)) return gone;
   const parsed = documentInputSchema.safeParse(input);
@@ -320,9 +325,15 @@ export async function saveDocumentDraft(
       const current = id ? await getDocumentRow(tx, id) : null;
       if (id && !current) throw new InvoicingError("This document no longer exists.");
       const write = await draftWrite(tx, values, {
-        data: current?.data ?? {},
+        data: { ...(current?.data ?? {}), ...(options.data ?? {}) },
         ...(options.source ? { source: options.source } : {}),
+        ...(options.relatedDocumentId !== undefined
+          ? { relatedDocumentId: options.relatedDocumentId }
+          : {}),
       });
+      if (options.recurringProfileId !== undefined) {
+        write.recurringProfileId = options.recurringProfileId;
+      }
       const saved = id
         ? await updateDraftDocument(tx, { ...actor(ctx), id, document: write })
         : await createDocument(tx, { ...actor(ctx), document: write });
@@ -664,7 +675,7 @@ export async function answerQuote(
 }
 
 /** The values of an existing document as a new draft of `kind`, dated today. */
-async function copyOf(
+export async function copyOf(
   tx: Transaction,
   ctx: InvoicingContext,
   sourceId: string,

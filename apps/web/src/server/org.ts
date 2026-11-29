@@ -109,6 +109,95 @@ export const getOrgContext = cache(async (slug: string): Promise<OrgContext> => 
   };
 });
 
+/**
+ * A company's context with nobody signed in, for scheduled jobs (reminders, recurring invoices)
+ * and public links (a customer's hosted invoice page). It reads the company by id, never by a
+ * member's session: callers must already know the company is the right one (a security-definer
+ * lookup found it). `session.user.id` is null, so writes are recorded as made by no one (the
+ * system), and the role is "member" so admin-only actions refuse.
+ */
+export async function loadSystemOrgContext(orgId: string): Promise<OrgContext | null> {
+  const [row] = await getDb()
+    .select({
+      id: schema.organization.id,
+      name: schema.organization.name,
+      slug: schema.organization.slug,
+      createdAt: schema.organization.createdAt,
+    })
+    .from(schema.organization)
+    .where(eq(schema.organization.id, orgId))
+    .limit(1);
+  if (!row) return null;
+  const { profile, enabledModules, billing } = await withOrg(
+    getDb(),
+    { orgId: row.id, userId: null },
+    async (tx) => {
+      const enabled = (await tx.select().from(schema.organizationModules))
+        .filter((m) => m.enabled && isModuleKey(m.moduleKey))
+        .map((m) => m.moduleKey as ModuleKey);
+      return {
+        profile: (await tx.select().from(schema.organizationProfiles).limit(1))[0] ?? null,
+        enabledModules: enabled,
+        billing: await loadOrgBilling(tx, enabled, {
+          createdOn: row.createdAt.toISOString().slice(0, 10),
+        }),
+      };
+    },
+  );
+  const plan = getPlan(profile?.planKey);
+  if (
+    billing.entitlement.modules.includes("invoicing_pro") &&
+    enabledModules.includes("invoicing") &&
+    !enabledModules.includes("invoicing_pro")
+  ) {
+    enabledModules.push("invoicing_pro");
+  }
+  const now = new Date();
+  const session = {
+    user: {
+      id: null,
+      name: "Bookalyze",
+      email: "",
+      emailVerified: true,
+      createdAt: now,
+      updatedAt: now,
+    },
+    session: {
+      id: "system",
+      userId: null,
+      token: "",
+      createdAt: now,
+      updatedAt: now,
+      expiresAt: now,
+    },
+  } as unknown as OrgContext["session"];
+  return {
+    session,
+    org: { id: row.id, name: row.name, slug: row.slug },
+    role: "member",
+    profile,
+    plan,
+    enabledModules,
+    activeModules: activeModules(plan, enabledModules),
+    billing,
+  };
+}
+
+/** Whether a context is a system one (a job or a public link), not a signed-in person. */
+export function isSystemContext(ctx: Pick<OrgContext, "session">): boolean {
+  return (ctx.session.user.id as string | null) === null;
+}
+
+/** The owners' and admins' email addresses, for a company's own notices (a quote accepted). */
+export async function orgAdminEmails(orgId: string): Promise<string[]> {
+  const rows = await getDb()
+    .select({ email: schema.user.email, role: schema.member.role })
+    .from(schema.member)
+    .innerJoin(schema.user, eq(schema.user.id, schema.member.userId))
+    .where(eq(schema.member.organizationId, orgId));
+  return rows.filter((r) => r.role === "owner" || r.role === "admin").map((r) => r.email);
+}
+
 export function isOrgAdmin(ctx: Pick<OrgContext, "role">): boolean {
   return ctx.role === "owner" || ctx.role === "admin";
 }

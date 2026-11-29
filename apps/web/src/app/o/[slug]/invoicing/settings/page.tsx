@@ -1,12 +1,18 @@
-import { INVOICE_DOCUMENT_KINDS } from "@bookalyze/core";
+import {
+  DEFAULT_REMINDER_DAYS,
+  INVOICE_DOCUMENT_KINDS,
+  INVOICING_PRO_FEATURES,
+  parseLateFeeRule,
+} from "@bookalyze/core";
 import { getInvoicingSettings, getSeries, invoicingAccountOptions } from "@bookalyze/db";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/shell/page-header";
 import { nowIn } from "@/lib/dates";
 import { inOrg } from "@/server/accounting";
-import { getInvoicingContext } from "@/server/invoicing";
+import { getInvoicingContext, hasInvoicingPro } from "@/server/invoicing";
 import { isOrgAdmin } from "@/server/org";
+import { SendingSettingsForm, type SendingValues } from "../_components/sending-settings";
 import { SeriesRow, SettingsForm } from "../_components/settings-forms";
 
 export const metadata: Metadata = { title: "Invoicing settings" };
@@ -20,6 +26,8 @@ export default async function InvoicingSettingsPage({
   const ctx = await getInvoicingContext(slug);
   const canManage = isOrgAdmin(ctx);
   const today = nowIn(ctx.profile.timezone).date;
+  const emailsPro = hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customEmails);
+  const lateFeesPro = hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.lateFees);
   const { settings, accounts, series } = await inOrg(ctx, async (tx) => ({
     settings: await getInvoicingSettings(tx),
     accounts: await invoicingAccountOptions(tx),
@@ -54,6 +62,22 @@ export default async function InvoicingSettingsPage({
           sellerWebsite: settings?.sellerWebsite ?? "",
         }}
       />
+
+      <section id="sending" className="grid scroll-mt-24 gap-6 border-t pt-10">
+        <div>
+          <h2 className="font-semibold text-lg">Sending and reminders</h2>
+          <p className="mt-1 max-w-2xl text-muted-foreground text-sm">
+            How documents reach your customers, and how Bookalyze chases what&apos;s owed.
+          </p>
+        </div>
+        <SendingSettingsForm
+          slug={slug}
+          canManage={canManage}
+          currency={ctx.profile.baseCurrency}
+          pro={{ schedule: emailsPro, lateFees: lateFeesPro, emails: emailsPro }}
+          initial={sendingInitial(settings)}
+        />
+      </section>
 
       <section className="grid gap-4">
         <div>
@@ -93,4 +117,24 @@ export default async function InvoicingSettingsPage({
       </p>
     </div>
   );
+}
+
+function sendingInitial(settings: Awaited<ReturnType<typeof getInvoicingSettings>>): SendingValues {
+  const rule = parseLateFeeRule(settings?.lateFee);
+  return {
+    remindersEnabled: settings?.reminders?.enabled ?? true,
+    reminderDays: settings?.reminders?.days?.length
+      ? [...settings.reminders.days]
+      : [...DEFAULT_REMINDER_DAYS],
+    copyMe: settings?.copyMe ?? false,
+    lateFee: rule
+      ? {
+          kind: rule.kind,
+          value: rule.value,
+          afterDays: String(rule.afterDays),
+          repeat: rule.repeat,
+        }
+      : null,
+    emailTemplates: settings?.emailTemplates ?? {},
+  };
 }

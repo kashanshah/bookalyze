@@ -17,7 +17,10 @@ Cursor, Copilot…).
     security@amazon.com within 24 hours): [`docs/SECURITY.md`](SECURITY.md).
   - The public site, pricing, billing and support tickets (in progress): [`docs/GROWTH-PLAN.md`](GROWTH-PLAN.md).
 
-_Last updated: 2026-11-29, the Invoicing app (PR 3 of docs/INVOICING.md): screens, the editor
+_Last updated: 2026-11-29, Invoicing sending (PR 4 of docs/INVOICING.md): emailing documents
+with the PDF, the customer's hosted page (view, PDF, accept or decline a quote), payment
+reminders, recurring invoices, late fees as debit notes, customer statements, and three more MCP
+operations. Before that, the same day, the Invoicing app (PR 3): screens, the editor
 with live preview, posting to the books, payments, void and convert, items, templates and
 settings, eleven API and MCP operations, and Invoicing switched on for every company. Before that,
 the same day, Invoicing rendering (PR 2): the template design
@@ -1092,6 +1095,62 @@ steps and its column names; adding software is a data change in `IMPORT_SOURCES`
 - **Dev:** `/dev/invoice-editor` shows the editor with made-up data and no database
   (`?kind=quote`, `?empty=1`). Checked there at 375px and 1100/1440px, light and dark.
 - **Not yet:** email and the hosted page (PR 4), the Pro designer (PR 5), Pay now (PR 7).
+
+### Invoicing, PR 4: sending and getting paid on time (2026-11-29)
+
+- **Email** (`server/email.ts`): `sendEmail` takes `to` as one address or a list, `cc`, `bcc`,
+  `replyTo`, `fromName` ("Maple & Co. via Bookalyze <the EMAIL_FROM address>") and `attachments`
+  (Resend; the dev mail log lists each recipient and attachment). Existing callers are unchanged.
+- **Customer emails** (`emails/invoicing/`): invoice, quote, credit note, receipt, reminder,
+  statement, and "quote answered" for the company. Each carries the company's logo (inline,
+  `cid:company-logo`) and accent colour, the message, a summary, a button to the hosted page,
+  and a "Made with Bookalyze" badge unless Invoicing Pro (`invoicing.no_badge`). Replies go to
+  the billing email in Invoicing settings. All are on `/dev/emails`.
+- **Send dialog** on the document page: to (prefilled with the customer's email, several
+  allowed), cc, subject and message (the company's words or the defaults, with {placeholders}
+  filled), attach the PDF, send me a copy (hidden copy; default from Settings). Sending marks an
+  issued document sent and adds an `emailed` event. "Send" is the main button until it has been
+  sent once; "Copy the customer's link" is in the menu.
+- **Hosted page** `/d/[token]` (`server/invoicing-hosted.ts`): found with `document_by_token()`,
+  then read inside that company only (allow-listed in `tenant-access.test.ts`). Accent band,
+  company, amount due, dates, a notice for overdue, partly paid, paid, void, accepted, declined
+  and expired, how to pay, a Pay now slot (empty until PR 7), contact details, the printed
+  document and a PDF (`/d/[token]/pdf`). Quotes are accepted or declined with a name and an
+  optional comment; the company gets an email. Mobile first, dark mode, no app chrome, `noindex`,
+  `no-referrer`, rate-limited per IP. **Viewed** is a beacon posted after the page loads (link
+  scanners and prefetches don't run it); known bots are ignored and repeat visits are recorded at
+  most every 12 hours. `/dev/hosted-document?state=…` previews every state without a database.
+- **Reminders** (core `invoicing/reminders.ts`): days from the due date, -3, 1, 7 and 14 by
+  default; Invoicing Pro chooses its own (−7 to 90, up to 8). At most one a day per document,
+  claimed with `last_reminded_at` before sending; a missed day is caught up within 2 days. Paid,
+  void and draft documents and customers without an email are skipped. Records a `reminded`
+  event.
+- **Recurring invoices** (core `invoicing/recurring.ts`, Invoicing → Recurring): a schedule from
+  an invoice or preset, every N weeks, months, quarters or years from a start date (month ends
+  clamp: Jan 31 → Feb 28 → Mar 31), ending never, after N invoices or on a date, emailed or kept
+  as drafts. The list shows the next three dates, invoices made and the last one; pause, resume
+  (skips what was missed while paused), edit, and delete (a schedule that has made invoices is
+  ended instead, so they keep their link). "Repeat on a schedule" on an invoice opens it
+  prefilled. The job claims each run (`claimRecurringRun` compares `next_on`), makes, issues,
+  books and emails the invoice; one that can't be issued stays a draft with a `recurring_held`
+  event.
+- **Late fees** (Invoicing Pro, `invoicing.late_fees`): see docs/INVOICING.md §8 item 4.
+- **Statements** (core `invoicing/statement.ts`): Customers → a customer → Statement. Opening
+  balance, the period's documents and payments with a running balance, closing balance, and
+  aging (not yet due, 1–30, 31–60, 61–90, over 90). One currency at a time. HTML, PDF
+  (`/api/o/[slug]/invoicing/customers/[id]/statement`) and email.
+- **Settings → Sending and reminders:** reminders on or off and their days (Pro), late fees (Pro),
+  saved emails per kind (Pro; free invoicing can still edit each send), send me a copy.
+- **Job:** `/api/cron/invoicing`, hourly at :00 (`vercel.json`), `runInvoicingJob` over
+  `invoicing_due_orgs()` with a system context (`loadSystemOrgContext`, no user): recurring
+  first, then late fees, then reminders.
+- **API and MCP:** `send_document`, `create_recurring_invoice`, `customer_statement` and
+  `send_customer_statement`.
+- **Tests:** core (`invoicing-sending.test.ts`: reminders, recurring dates, late fees,
+  statements, email words), db (`invoicing-sending.test.ts`: token path, emailed, viewed dedupe,
+  quote answers, reminder and recurring claims, statements; not run locally), and the e2e
+  invoicing flow now sends the invoice, opens the link from the mail log and sees "Opened by the
+  customer".
 
 ### Phase 3, slice 3: Amazon review requests
 
@@ -3863,7 +3922,7 @@ Pick from the top. Each item is roughly one PR. Tick items here as they land.
 - [x] PR 1: foundations (core model, schema 0104, modules, packages, one invoice series).
 - [x] PR 2: rendering. Design schema, built-in templates, HTML renderer, sanitizer, Chromium PDF.
 - [x] PR 3: the Invoicing app (screens, posting, MCP/API tools) and Invoicing on for everyone.
-- [ ] PR 4: email, hosted page, reminders, recurring invoices, statements.
+- [x] PR 4: email, hosted page, reminders, recurring invoices, late fees, statements.
 - [ ] PR 5: Invoicing Pro (designer, HTML templates, custom fields, emails, bulk, portal).
 - [ ] PR 6: billing. The $0 plan without a card, the invoicing packages sold, invoicing-only
   sign-up.

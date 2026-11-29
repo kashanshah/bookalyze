@@ -64,6 +64,7 @@ export const DOCUMENT_SOURCES = [
   "marketplace_order",
   "api",
   "bulk",
+  "late_fee",
 ] as const;
 
 export const RECURRING_FREQUENCIES = ["week", "month", "quarter", "year"] as const;

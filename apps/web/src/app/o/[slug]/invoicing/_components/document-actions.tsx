@@ -6,9 +6,12 @@ import {
   type InvoiceDocumentKind,
 } from "@bookalyze/core";
 import {
+  CalendarClock,
   Check,
   Copy,
   Download,
+  Link2,
+  Mail,
   MoreHorizontal,
   PencilLine,
   Repeat,
@@ -52,6 +55,7 @@ import {
   suggestInvoiceRateAction,
   voidDocumentAction,
 } from "../actions";
+import { type SendDefaults, SendDialog } from "./send-dialog";
 
 export type DocumentActionsProps = {
   slug: string;
@@ -67,6 +71,11 @@ export type DocumentActionsProps = {
   actions: DocumentAction[];
   moneyAccounts: { id: string; name: string; currency: string | null }[];
   hasSent: boolean;
+  /** Present once issued: what the Send dialog starts with. */
+  sendDefaults: SendDefaults | null;
+  /** The customer's link to the document's page. */
+  hostedUrl: string | null;
+  myEmail: string | null;
 };
 
 const METHODS = [
@@ -85,7 +94,7 @@ export function DocumentActions(props: DocumentActionsProps) {
   const { slug, id, kind, actions } = props;
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [dialog, setDialog] = useState<"pay" | "void" | "delete" | "issue" | null>(null);
+  const [dialog, setDialog] = useState<"pay" | "void" | "delete" | "issue" | "send" | null>(null);
   const info = INVOICE_DOCUMENT_KIND_INFO[kind];
   const label = props.numberText ?? `Draft ${info.label.toLowerCase()}`;
   const base = `/o/${slug}/invoicing`;
@@ -109,6 +118,15 @@ export function DocumentActions(props: DocumentActionsProps) {
     });
 
   const foreign = props.currency !== props.baseCurrency;
+  const canEmail =
+    Boolean(props.sendDefaults) && props.status !== "draft" && props.status !== "void";
+  const sendFirst = canEmail && !props.hasSent && (can("record_payment") || can("accept"));
+  const sendButton = (
+    <Button onClick={() => setDialog("send")} disabled={pending}>
+      <Mail />
+      Send
+    </Button>
+  );
   const primary = can("issue") ? (
     foreign || kind === "sales_receipt" ? (
       <Button onClick={() => setDialog("issue")} disabled={pending}>
@@ -127,6 +145,8 @@ export function DocumentActions(props: DocumentActionsProps) {
         Issue {info.label.toLowerCase()}
       </Button>
     )
+  ) : sendFirst ? (
+    sendButton
   ) : can("record_payment") ? (
     <Button onClick={() => setDialog("pay")} disabled={pending}>
       Record a payment
@@ -170,6 +190,42 @@ export function DocumentActions(props: DocumentActionsProps) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-64">
+          {canEmail && !sendFirst ? (
+            <DropdownMenuItem onSelect={() => setDialog("send")}>
+              <Mail /> {props.hasSent ? "Email it again" : "Email to the customer"}
+            </DropdownMenuItem>
+          ) : null}
+          {sendFirst && can("record_payment") ? (
+            <DropdownMenuItem onSelect={() => setDialog("pay")}>
+              <Check /> Record a payment
+            </DropdownMenuItem>
+          ) : null}
+          {sendFirst && can("accept") ? (
+            <DropdownMenuItem
+              onSelect={() =>
+                run(
+                  () => convertDocumentAction(slug, id, "invoice"),
+                  "Invoice drafted from the quote",
+                  (r) => (r.id ? `${base}/documents/${r.id}/edit` : null),
+                )
+              }
+            >
+              <Repeat /> Turn into an invoice
+            </DropdownMenuItem>
+          ) : null}
+          {props.hostedUrl ? (
+            <DropdownMenuItem
+              onSelect={() => {
+                const url = props.hostedUrl ?? "";
+                navigator.clipboard
+                  .writeText(url)
+                  .then(() => toast.success("Link copied. Anyone with it can view this document."))
+                  .catch(() => toast.error("Couldn't copy the link."));
+              }}
+            >
+              <Link2 /> Copy the customer's link
+            </DropdownMenuItem>
+          ) : null}
           {can("send") ? (
             <DropdownMenuItem
               onSelect={() =>
@@ -208,6 +264,13 @@ export function DocumentActions(props: DocumentActionsProps) {
           >
             <Copy /> Duplicate
           </DropdownMenuItem>
+          {kind === "invoice" && props.status !== "void" ? (
+            <DropdownMenuItem asChild>
+              <Link href={`${base}/recurring?from=${id}`}>
+                <CalendarClock /> Repeat on a schedule…
+              </Link>
+            </DropdownMenuItem>
+          ) : null}
           {can("convert") ? (
             <>
               <DropdownMenuSeparator />
@@ -255,6 +318,18 @@ export function DocumentActions(props: DocumentActionsProps) {
         open={dialog === "pay"}
         onOpenChange={(o) => setDialog(o ? "pay" : null)}
       />
+      {props.sendDefaults ? (
+        <SendDialog
+          key={dialog === "send" ? "open" : "closed"}
+          slug={slug}
+          id={id}
+          label={label}
+          defaults={props.sendDefaults}
+          myEmail={props.myEmail}
+          open={dialog === "send"}
+          onOpenChange={(o) => setDialog(o ? "send" : null)}
+        />
+      ) : null}
       <IssueDialog
         {...props}
         open={dialog === "issue"}

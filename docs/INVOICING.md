@@ -209,6 +209,14 @@ Rules:
    - **Done (PR 3).** Recurring is a placeholder until PR 4; the designer waits for PR 5.
 4. **Sending.** Email with attachments, the hosted page, reminders, recurring invoices, late fees
    and statements. The job runs on the shared :00/:30 slot.
+   - **Done (PR 4).** Migration `0106_invoicing_sending` (documents may come from `late_fee`).
+   - The job is `/api/cron/invoicing`, hourly at :00. It does nothing before 8 in the morning in
+     the company's time zone, and claims every reminder and recurring run in the database first.
+   - **Late fees are debit notes.** Each fee (a percent of what's still owed, or a fixed amount
+     in the invoice's currency) is its own issued debit note, `source = late_fee`, related to the
+     invoice, emailed when the customer has an email, with a `late_fee` event on the invoice.
+     The invoice itself never changes, so its total, tax and PDF stay as sent. Waiving a fee is
+     voiding its debit note. Once, or every 30 days while unpaid, at most 12.
 5. **Invoicing Pro.** The template designer, HTML upload, custom fields and labels, custom emails,
    bulk CSV, the portal, payment schedules, and the upgrade prompts.
 6. **Billing.** The $0 plan without a card (Checkout with `payment_method_collection:

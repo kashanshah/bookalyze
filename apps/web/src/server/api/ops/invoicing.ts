@@ -28,7 +28,14 @@ import {
 import { nowIn } from "@/lib/dates";
 import { inOrg } from "@/server/accounting";
 import { getInvoicingContext, hasInvoicingPro, invoicingUpgradeUrl } from "@/server/invoicing";
-import { defineOperation, notFoundError, unwrap } from "../core";
+import {
+  createRecurringForAgent,
+  customerStatement,
+  defaultStatementPeriod,
+  sendCustomerStatement,
+  sendDocumentForAgent,
+} from "@/server/invoicing-send";
+import { ApiError, defineOperation, notFoundError, unwrap } from "../core";
 import { amount, boolish, company, id, isoDate, page } from "./shared";
 
 const kind = z.enum(INVOICE_DOCUMENT_KINDS);
@@ -36,6 +43,16 @@ const rate = z
   .string()
   .trim()
   .regex(/^\d{1,10}(\.\d{1,10})?$/, "Use a rate like 1.3650.");
+
+const emails = z.array(z.email()).max(10);
+
+const statementPdfUrl = (
+  origin: string,
+  slug: string,
+  customerId: string,
+  q: { from: string; to: string; currency: string },
+) =>
+  `${origin}/api/o/${encodeURIComponent(slug)}/invoicing/customers/${customerId}/statement?${new URLSearchParams(q)}`;
 
 const pdfUrl = (origin: string, slug: string, documentId: string) =>
   `${origin}/api/o/${encodeURIComponent(slug)}/invoicing/documents/${documentId}/pdf`;
@@ -338,4 +355,142 @@ export const invoicingOperations = [
       };
     },
   }),
+
+  defineOperation({
+    name: "send_document",
+    title: "Email a document to the customer",
+    description:
+      "Emails an issued document (invoice, quote, credit note, receipt…) with its PDF attached and a link to its page, where the customer can view it, download it and (for a quote) accept or decline it. Goes to the customer's email unless `to` is given; `subject` and `message` default to the company's words for that kind. Replies go to the company's billing email. Marks an issued document as sent and records who it went to. Issue a draft first with issue_document.",
+    access: "write",
+    module: "invoicing",
+    http: "POST /companies/{company}/invoicing/documents/{documentId}/send",
+    input: z.object({
+      company,
+      documentId: id("document"),
+      to: emails.optional().describe("Who it goes to (default: the customer's email)."),
+      cc: emails.optional(),
+      subject: z.string().max(200).optional(),
+      message: z.string().max(5000).optional(),
+      attachPdf: boolish.optional().describe("Attach the PDF (default true)."),
+    }),
+    run: async ({ input: { company: slug, documentId, ...value } }) => {
+      const ctx = await getInvoicingContext(slug);
+      return unwrap(await sendDocumentForAgent(ctx, documentId, value));
+    },
+  }),
+
+  defineOperation({
+    name: "create_recurring_invoice",
+    title: "Repeat an invoice on a schedule",
+    description:
+      "Sets up a recurring schedule from an invoice: each run makes a new invoice for the same customer with the same lines, terms and notes, dated that day, issues it, posts it to the books and (unless `autoSend` is false) emails it. `frequency` is week, month, quarter or year, `every` 2 for every other one. Starts on `startsOn` (default today; later runs keep the same day of the month, or the month's last day). Ends after `endAfter` invoices, on `endsOn`, or never. Runs in the company's morning. Returns the schedule's id and its next run dates.",
+    access: "write",
+    module: "invoicing",
+    http: "POST /companies/{company}/invoicing/recurring",
+    input: z.object({
+      company,
+      documentId: id("invoice to repeat"),
+      name: z.string().max(120).optional(),
+      frequency: z.enum(["week", "month", "quarter", "year"]),
+      every: z.coerce.number().int().min(1).max(52).optional(),
+      startsOn: isoDate("The first invoice's date (default today).").optional(),
+      endAfter: z.coerce.number().int().min(1).max(500).optional(),
+      endsOn: isoDate("The last day it may run.").optional(),
+      autoSend: boolish.optional().describe("Email each invoice as it's made (default true)."),
+    }),
+    run: async ({ input: { company: slug, ...value } }) => {
+      const ctx = await getInvoicingContext(slug);
+      return unwrap(await createRecurringForAgent(ctx, value));
+    },
+  }),
+
+  defineOperation({
+    name: "customer_statement",
+    title: "A customer's statement of account",
+    description:
+      "A customer's statement for a period in one currency: what they owed at the start, each invoice, credit and payment in the period with a running balance, what they owe at the end, and how late it is (not yet due, 1–30, 31–60, 61–90 and over 90 days). Defaults to the start of last month until today, in the customer's first currency (`currencies` lists the others). `pdfUrl` prints it; send_customer_statement emails it.",
+    access: "read",
+    http: "GET /companies/{company}/invoicing/customers/{customerId}/statement",
+    input: z.object({
+      company,
+      customerId: id("customer"),
+      from: isoDate("The first day of the period.").optional(),
+      to: isoDate("The last day of the period.").optional(),
+      currency: z
+        .string()
+        .regex(/^[A-Z]{3}$/)
+        .optional(),
+    }),
+    run: async ({ input, origin }) => {
+      const ctx = await getInvoicingContext(input.company);
+      const result = unwrap(await customerStatement(ctx, statementQuery(ctx, input)));
+      const { lines, ...totals } = result.statement;
+      return {
+        customer: result.customer,
+        ...totals,
+        lines,
+        currencies: result.currencies,
+        pdfUrl: statementPdfUrl(origin, input.company, input.customerId, {
+          from: result.statement.from,
+          to: result.statement.to,
+          currency: result.statement.currency,
+        }),
+      };
+    },
+  }),
+
+  defineOperation({
+    name: "send_customer_statement",
+    title: "Email a customer their statement",
+    description:
+      "Emails a customer's statement of account (see customer_statement) as a PDF, to the customer's email unless `to` is given. Same period and currency defaults as customer_statement.",
+    access: "write",
+    module: "invoicing",
+    http: "POST /companies/{company}/invoicing/customers/{customerId}/statement/send",
+    input: z.object({
+      company,
+      customerId: id("customer"),
+      from: isoDate("The first day of the period.").optional(),
+      to: isoDate("The last day of the period.").optional(),
+      currency: z
+        .string()
+        .regex(/^[A-Z]{3}$/)
+        .optional(),
+      sendTo: emails.optional().describe("Who to email it to (default: the customer's email)."),
+      message: z.string().max(5000).optional(),
+    }),
+    run: async ({ input }) => {
+      const ctx = await getInvoicingContext(input.company);
+      const query = statementQuery(ctx, input);
+      let to = input.sendTo ?? [];
+      if (to.length === 0) {
+        const found = unwrap(await customerStatement(ctx, query));
+        if (!found.customer.email) {
+          throw new ApiError(
+            422,
+            "invalid_request",
+            "The customer has no email address. Pass `sendTo` with the address to send it to.",
+            { fields: { sendTo: "The customer has no email address." } },
+          );
+        }
+        to = [found.customer.email];
+      }
+      return unwrap(
+        await sendCustomerStatement(ctx, query, { to, message: input.message ?? null }),
+      );
+    },
+  }),
 ];
+
+function statementQuery(
+  ctx: Awaited<ReturnType<typeof getInvoicingContext>>,
+  input: { customerId: string; from?: string; to?: string; currency?: string },
+) {
+  const period = defaultStatementPeriod(nowIn(ctx.profile.timezone).date);
+  return {
+    contactId: input.customerId,
+    from: input.from ?? period.from,
+    to: input.to ?? period.to,
+    currency: input.currency ?? null,
+  };
+}

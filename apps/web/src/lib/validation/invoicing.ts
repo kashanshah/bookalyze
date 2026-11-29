@@ -3,6 +3,7 @@ import {
   INVOICE_DOCUMENT_KINDS,
   LINE_TYPES,
   PAYMENT_TERMS,
+  parseDecimal,
 } from "@bookalyze/core";
 import { z } from "zod";
 
@@ -275,3 +276,114 @@ export function fieldErrors(error: z.ZodError): Record<string, string> {
     out[issue.path.map(String).join(".") || "form"] ??= issue.message;
   return out;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Sending (PR 4)
+
+const emailList = (max: number, what: string) =>
+  z
+    .array(z.string().trim().toLowerCase().pipe(z.email("Enter an email like name@company.com.")))
+    .max(max, `At most ${max} ${what}.`);
+
+/** Emailing a document: who to, what it says, and whether the PDF goes with it. */
+export const sendDocumentSchema = z.object({
+  to: emailList(10, "recipients").min(1, "Add who it goes to."),
+  cc: emailList(10, "copies").default([]),
+  subject: z.string().trim().min(1, "Write a subject.").max(200, "Keep it under 200 characters."),
+  message: z
+    .string()
+    .trim()
+    .min(1, "Write a short message.")
+    .max(5000, "Keep it under 5,000 characters."),
+  attachPdf: z.boolean().default(true),
+  copyMe: z.boolean().default(false),
+});
+export type SendDocumentInput = z.input<typeof sendDocumentSchema>;
+
+export const RECURRING_FREQUENCY_VALUES = ["week", "month", "quarter", "year"] as const;
+
+/** A recurring schedule: what it bills (a document or a preset), how often and until when. */
+export const recurringInputSchema = z
+  .object({
+    name: z.string().trim().min(1, "Give the schedule a name.").max(120),
+    contactId: z.uuid("Choose the customer."),
+    /** Copy this document's lines, terms and notes (new schedules, or to change what it bills). */
+    sourceDocumentId: optionalUuid,
+    presetId: optionalUuid,
+    frequency: z.enum(RECURRING_FREQUENCY_VALUES),
+    every: z.coerce.number().int().min(1, "At least 1.").max(52, "At most 52.").default(1),
+    startsOn: isoDate,
+    end: z.enum(["never", "after", "on"]).default("never"),
+    count: z.coerce.number().int().min(1, "At least 1.").max(500, "At most 500.").nullish(),
+    endsOn: isoDate.nullish().or(z.literal("").transform(() => null)),
+    autoSend: z.boolean().default(true),
+  })
+  .superRefine((v, ctx) => {
+    if (v.end === "after" && !v.count) {
+      ctx.addIssue({ code: "custom", path: ["count"], message: "How many invoices?" });
+    }
+    if (v.end === "on") {
+      if (!v.endsOn)
+        ctx.addIssue({ code: "custom", path: ["endsOn"], message: "Choose the last day." });
+      else if (v.endsOn < v.startsOn) {
+        ctx.addIssue({ code: "custom", path: ["endsOn"], message: "End after the start date." });
+      }
+    }
+  });
+export type RecurringInput = z.input<typeof recurringInputSchema>;
+
+/** A customer statement: who, which period and currency. */
+export const statementInputSchema = z
+  .object({
+    contactId: z.uuid("Choose the customer."),
+    from: isoDate,
+    to: isoDate,
+    currency: z
+      .string()
+      .regex(/^[A-Z]{3}$/, "Use a currency code like CAD.")
+      .nullish()
+      .transform((v) => v || null),
+  })
+  .refine((v) => v.from <= v.to, { path: ["to"], message: "End on or after the start date." });
+export type StatementInput = z.input<typeof statementInputSchema>;
+
+export const sendStatementSchema = z.object({
+  to: emailList(10, "recipients").min(1, "Add who it goes to."),
+  message: text(5000),
+});
+
+const reminderDay = z.coerce
+  .number()
+  .int()
+  .min(-7, "At most 7 days before.")
+  .max(90, "At most 90 days after.");
+
+/** Reminders, late fees, saved emails and "send me a copy" (Settings → Sending). */
+export const sendingSettingsSchema = z.object({
+  remindersEnabled: z.boolean(),
+  reminderDays: z.array(reminderDay).max(8, "At most 8 reminders.").default([-3, 1, 7, 14]),
+  copyMe: z.boolean().default(false),
+  lateFee: z
+    .object({
+      kind: z.enum(["percent", "amount"]),
+      value: positive.refine((v) => parseDecimal(v) > 0n, "More than 0."),
+      afterDays: z.coerce.number().int().min(0).max(365),
+      repeat: z.enum(["once", "monthly"]),
+    })
+    .refine((v) => v.kind !== "percent" || parseDecimal(v.value) <= parseDecimal("100"), {
+      path: ["value"],
+      message: "At most 100%.",
+    })
+    .nullish()
+    .transform((v) => v ?? null),
+  emailTemplates: z
+    .record(
+      z.string().max(40),
+      z.object({
+        subject: z.string().trim().max(200, "Keep it under 200 characters."),
+        body: z.string().trim().max(5000, "Keep it under 5,000 characters."),
+      }),
+    )
+    .default({}),
+});
+export type SendingSettingsInput = z.input<typeof sendingSettingsSchema>;

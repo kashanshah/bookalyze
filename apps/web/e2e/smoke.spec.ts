@@ -4301,6 +4301,36 @@ test("invoicing: an invoice made, issued, paid in full, and in the books", async
   )?.[0];
   expect(number).toBeTruthy();
 
+  // Sent by email: the customer's address is filled in, and the email links to its page.
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.locator("#send-to")).toHaveValue("billing@northwind.example");
+  await expect(page.locator("#send-subject")).toHaveValue(new RegExp(`Invoice ${number}`));
+  // The PDF is left off so this doesn't depend on a local Chrome; the link is what's checked.
+  await page.getByLabel(/Attach the PDF/).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByText(`${number} sent to billing@northwind.example`)).toBeVisible();
+  await expect(page.getByText("Emailed to billing@northwind.example")).toBeVisible();
+  const documentUrl = page.url();
+
+  // The customer opens it: no sign-in, no app around it, and the visit is on the timeline.
+  const link = await latestLink("billing@northwind.example", "/d/");
+  const customer = await page.context().browser()?.newPage();
+  if (!customer) throw new Error("No browser");
+  await customer.goto(link);
+  await expect(customer.getByRole("heading", { name: new RegExp(`${number}`) })).toBeVisible();
+  await expect(customer.getByText("Amount due")).toBeVisible();
+  await expect(customer.getByRole("link", { name: "Customers & vendors" })).toHaveCount(0);
+  await expect
+    .poll(
+      async () => {
+        await page.goto(documentUrl);
+        return page.getByText("Opened by the customer").count();
+      },
+      { timeout: 10_000 },
+    )
+    .toBeGreaterThan(0);
+  await customer.close();
+
   // Paid in full into the bank: the amount starts at what's owed.
   await page.getByRole("button", { name: "Record a payment" }).click();
   await choose(page.locator("#pay-account"), "RBC Chequing");
