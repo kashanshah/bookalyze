@@ -689,7 +689,7 @@ export function DocumentEditor({ slug, data }: { slug: string; data: EditorData 
                 {totals.taxes.map((t) => (
                   <Row
                     key={t.id}
-                    label={`${t.name} ${t.rate.replace(/\.?0+$/, "")}%`}
+                    label={`${t.name} ${t.rate.includes(".") ? t.rate.replace(/\.?0+$/, "") : t.rate}%`}
                     value={t.amount}
                     currency={values.currency}
                     locale={data.locale}
