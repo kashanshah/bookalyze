@@ -35,6 +35,7 @@ import {
   sendCustomerStatement,
   sendDocumentForAgent,
 } from "@/server/invoicing-send";
+import { payNowOpen, payNowUrl } from "@/server/stripe-connect";
 import { ApiError, defineOperation, notFoundError, unwrap } from "../core";
 import { amount, boolish, company, id, isoDate, page } from "./shared";
 
@@ -99,7 +100,7 @@ export const invoicingOperations = [
     name: "get_invoice_document",
     title: "Get an invoice or other document",
     description:
-      "One document with its lines, totals, payments, history and related documents (the quote an invoice came from, credit notes against it), plus `pdfUrl`: GET it with the same API key to download the PDF. Issued documents print exactly as they were issued.",
+      "One document with its lines, totals, payments, history and related documents (the quote an invoice came from, credit notes against it), plus `pdfUrl`: GET it with the same API key to download the PDF. Issued documents print exactly as they were issued. `payNowUrl` is the customer's card-payment link (Stripe) when the company takes card payments and the document is open with something owed; otherwise null.",
     access: "read",
     http: "GET /companies/{company}/invoicing/documents/{documentId}",
     input: z.object({ company, documentId: id("document") }),
@@ -109,11 +110,14 @@ export const invoicingOperations = [
         const doc = await getDocument(tx, input.documentId);
         if (!doc) return null;
         const related = await relatedDocuments(tx, doc.id);
-        const { shareToken: _token, storageKey: _key, data: _data, ...rest } = doc;
-        return { ...rest, related };
+        const settings = await getInvoicingSettings(tx);
+        const { shareToken, storageKey: _key, data: _data, ...rest } = doc;
+        const payNow = shareToken && payNowOpen(doc, settings) ? payNowUrl(shareToken) : null;
+        return { ...rest, related, payNow };
       });
       if (!result) throw notFoundError("document");
-      return { ...result, pdfUrl: pdfUrl(origin, input.company, result.id) };
+      const { payNow, ...doc } = result;
+      return { ...doc, pdfUrl: pdfUrl(origin, input.company, doc.id), payNowUrl: payNow };
     },
   }),
 

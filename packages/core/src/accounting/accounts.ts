@@ -139,5 +139,7 @@ export const SYSTEM_ACCOUNT_KEYS = [
   "opening_balance_equity",
   "inventory_write_offs",
   "supplier_deposits",
+  "stripe_clearing",
+  "stripe_fees",
 ] as const;
 export type SystemAccountKey = (typeof SYSTEM_ACCOUNT_KEYS)[number];

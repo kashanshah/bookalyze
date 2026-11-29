@@ -2,6 +2,7 @@ export * from "./emails";
 export * from "./kinds";
 export * from "./late-fees";
 export * from "./numbering";
+export * from "./pay-now";
 export * from "./plans";
 export * from "./posting";
 export * from "./recurring";

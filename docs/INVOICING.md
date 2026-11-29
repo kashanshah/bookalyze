@@ -162,6 +162,10 @@ Kinds that post (`postsToBooks`), using `prepareJournalEntry`, `postJournalEntry
 | Sales receipt | Dr the bank or cash account; Cr income and tax |
 | Payment | Dr bank (or Stripe clearing), Cr Accounts receivable. An exchange difference goes to `fx_gain` / `fx_loss`. |
 | Void | `reverseJournalEntry` |
+| Pay now payment (PR 7) | Dr Stripe clearing (`stripe_clearing`, 1060), Cr Accounts receivable |
+| Stripe fee | Dr Stripe fees (`stripe_fees`, the processing-fee account), Cr Stripe clearing |
+| Stripe refund | A negative payment: Dr Accounts receivable, Cr Stripe clearing, at the payment's rate |
+| Stripe payout | The bank deposit is moved from income to Stripe clearing when matched |
 
 - Journal sources `invoice` and `invoice_payment` (migration 0104).
 - Quotes, proformas and delivery notes never post.
@@ -224,6 +228,14 @@ Rules:
    (`?plan=invoicing`).
 7. **Stripe Connect Pay now.** OAuth for Standard accounts, Checkout on the connected account with
    `application_fee_amount`, Connect webhooks, Stripe clearing, and payout matching.
+   - **Done (PR 7).** Migration `0109_invoicing_connect`. Off until the Connect env vars are set.
+   - Settings → Card payments: connect, status (card payments, payouts, what Stripe still
+     needs), refresh, disconnect, and the latest payouts with Match deposits and Undo.
+   - Direct charges with the 1% fee (0% with Invoicing Pro). Amounts Stripe can't charge exactly
+     (KWD not in tens of fils) get no Pay button.
+   - The webhook records payments, fees, refunds (negative payments), disputes (event and email),
+     account changes and payouts, each event once. Payouts are matched automatically when exactly
+     one deposit fits; otherwise in Banking, or Match deposits.
 8. **Amazon in Invoicing.** Order invoices become documents (`source = marketplace_order`), with a
    data migration. The order dialog uses templates. Invoice requests move under Invoicing. The old
    renderer is retired.
@@ -242,8 +254,18 @@ Rules:
 - **Stripe products and prices** for these lookup keys: `invoicing_free_month` / `_year` ($0),
   `invoicing_pro_month` / `_year`, and `books_invoicing_pro_month` / `_year`. Test mode first, then
   live, before PR 6 ships.
-- **Stripe Connect:** enable it on the platform account, then set `STRIPE_CONNECT_CLIENT_ID` and
-  the Connect webhook secret (PR 7).
+- **Stripe Connect** (PR 7), test mode first, then live (steps in `docs/SETUP.md`):
+  - Enable Connect on the platform account; under OAuth, turn on OAuth for Standard accounts and
+    add the redirect URI `https://app.bookalyze.com/api/stripe/connect/callback` (and
+    `http://localhost:3000/api/stripe/connect/callback` in test mode).
+  - Set `STRIPE_CONNECT_CLIENT_ID` (`ca_…`, from Connect → Settings → OAuth).
+  - Add a webhook endpoint `https://app.bookalyze.com/api/stripe/connect/webhook` listening to
+    **Events on Connected accounts**: `checkout.session.completed`,
+    `checkout.session.async_payment_succeeded`, `payment_intent.succeeded`, `charge.updated`,
+    `charge.refunded`, `charge.dispute.created`, `account.updated`,
+    `account.application.deauthorized`, `payout.paid`, `payout.failed`. Its signing secret →
+    `STRIPE_CONNECT_WEBHOOK_SECRET`.
+  - Fill in the platform profile and branding Stripe shows on its consent page.
 - **Vercel:** check the Chromium function's size and cold start on a preview (PR 2 is in). The
   PDF and preview routes set `maxDuration = 60`; raise their memory in Vercel if printing is
   slow.

@@ -262,6 +262,25 @@ Test mode until the owner decides otherwise. Nothing is gated before `BILLING_ST
    `billing_accounts.starts_on` (owner only, by SQL).
 6. Tax on subscriptions (Stripe Tax or not) is the owner's call; nothing here turns it on.
 
+## Stripe Connect (Invoicing Pay now)
+
+Lets companies connect their own Stripe account so customers pay invoices by card. Off until both
+`STRIPE_SECRET_KEY` and `STRIPE_CONNECT_CLIENT_ID` are set; Settings then shows Connect Stripe.
+
+1. Stripe dashboard (same platform account and mode as billing) → **Connect** → get started as a
+   platform. **Connect → Settings → OAuth**: turn on OAuth for Standard accounts, add the redirect
+   URIs `http://localhost:3000/api/stripe/connect/callback` (test) and
+   `https://app.bookalyze.com/api/stripe/connect/callback`. The client ID (`ca_…`) →
+   `STRIPE_CONNECT_CLIENT_ID`. The redirect is built from `BETTER_AUTH_URL`.
+2. **Developers → Webhooks → Add endpoint** `https://app.bookalyze.com/api/stripe/connect/webhook`,
+   **listen to events on Connected accounts**, with `checkout.session.completed`,
+   `checkout.session.async_payment_succeeded`, `payment_intent.succeeded`, `charge.updated`,
+   `charge.refunded`, `charge.dispute.created`, `account.updated`,
+   `account.application.deauthorized`, `payout.paid` and `payout.failed`. Its signing secret →
+   `STRIPE_CONNECT_WEBHOOK_SECRET` (separate from `STRIPE_WEBHOOK_SECRET`). Locally:
+   `stripe listen --forward-connect-to localhost:3000/api/stripe/connect/webhook`.
+3. `STRIPE_CONNECT_URL` (optional) overrides `https://connect.stripe.com` for tests.
+
 ## Google sign-in
 
 1. Google Cloud Console → create (or pick) a project → **APIs & Services → OAuth consent screen**:

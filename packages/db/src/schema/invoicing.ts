@@ -1,5 +1,6 @@
 import {
   BUILTIN_TEMPLATE_NAMES,
+  type ConnectAccountSnapshot,
   DOCUMENT_STATUSES,
   INVOICE_DOCUMENT_KINDS,
   LINE_TYPES,
@@ -121,6 +122,12 @@ export const invoicingSettings = pgTable(
     /** Stripe Connect: the company's own Stripe account, once connected. */
     stripeAccountId: text("stripe_account_id"),
     stripeAccountStatus: text("stripe_account_status"),
+    /** What Stripe last said about the account (charges, payouts, what's still due). */
+    stripeAccount: jsonb("stripe_account").$type<ConnectAccountSnapshot | null>(),
+    stripeConnectedAt: timestamp("stripe_connected_at", { withTimezone: true }),
+    stripeConnectedBy: uuid("stripe_connected_by").references(() => user.id, {
+      onDelete: "set null",
+    }),
     updatedBy: uuid("updated_by").references(() => user.id, { onDelete: "set null" }),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
@@ -553,8 +560,14 @@ export const documentPayments = pgTable(
     creditDocumentId: uuid("credit_document_id"),
     journalEntryId: uuid("journal_entry_id"),
     stripePaymentIntentId: text("stripe_payment_intent_id"),
-    /** Card fees, when known (Stripe). */
+    stripeChargeId: text("stripe_charge_id"),
+    stripeCheckoutSessionId: text("stripe_checkout_session_id"),
+    /** Card fees, when known (Stripe): in `feeCurrency`, posted by `feeEntryId`. */
     fee: numeric("fee", { precision: 24, scale: 4 }),
+    feeCurrency: char("fee_currency", { length: 3 }),
+    feeEntryId: uuid("fee_entry_id"),
+    /** A refund (a negative amount) of this earlier payment, e.g. a Stripe refund. */
+    refundOfPaymentId: uuid("refund_of_payment_id"),
     voidedAt: timestamp("voided_at", { withTimezone: true }),
     createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -585,7 +598,24 @@ export const documentPayments = pgTable(
       columns: [t.organizationId, t.journalEntryId],
       foreignColumns: [journalEntries.organizationId, journalEntries.id],
     }),
-    check("document_payments_amount_positive", sql`${t.amount} > 0`),
+    foreignKey({
+      name: "document_payments_fee_entry_fk",
+      columns: [t.organizationId, t.feeEntryId],
+      foreignColumns: [journalEntries.organizationId, journalEntries.id],
+    }),
+    foreignKey({
+      name: "document_payments_refund_of_fk",
+      columns: [t.organizationId, t.refundOfPaymentId],
+      foreignColumns: [t.organizationId, t.id],
+    }),
+    index("document_payments_refund_of_idx")
+      .on(t.refundOfPaymentId)
+      .where(sql`${t.refundOfPaymentId} is not null`),
+    // Money in is positive; only a refund of an earlier payment goes below zero.
+    check(
+      "document_payments_amount_valid",
+      sql`${t.amount} > 0 or (${t.amount} < 0 and ${t.refundOfPaymentId} is not null)`,
+    ),
     check("document_payments_method_valid", sql`${t.method} in (${inList(PAYMENT_METHODS)})`),
     check("document_payments_fx_rate_positive", sql`${t.fxRate} is null or ${t.fxRate} > 0`),
     tenantIsolationPolicy("document_payments", t.organizationId),

@@ -34,6 +34,7 @@ const REVIEWED_DIRECT_USE = [
   "server/reviews.ts", // review_request_orgs() for the hourly job; the rest in withOrg()
   "server/invoicing-jobs.ts", // invoicing_due_orgs() for the hourly job; the rest in withOrg() via loadSystemOrgContext()
   "server/invoicing-hosted.ts", // document_by_token() for the customer's link; the document is read in withOrg()
+  "server/stripe-connect.ts", // invoicing_org_for_stripe_account() for the Connect webhook; the rest in withOrg()
   "server/inbound-email.ts", // invoice_inbox_org() to find the company of a forwarded email; the rest in withOrg()
   "app/account/api-keys/page.tsx", // api_keys via withUser(); listUserOrgs()
   "app/account/api-keys/actions.ts", // api_keys via withUser(); listUserOrgs()

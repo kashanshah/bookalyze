@@ -28,7 +28,8 @@ import * as m23 from "@/app/o/[slug]/inventory/purchase-orders/actions";
 import * as m24 from "@/app/o/[slug]/inventory/reorder/actions";
 import * as m25 from "@/app/o/[slug]/inventory/stock/actions";
 import * as m26 from "@/app/o/[slug]/invoicing/actions";
-import * as m27 from "@/app/o/[slug]/reviews/actions";
+import * as m27 from "@/app/o/[slug]/invoicing/settings/payment-actions";
+import * as m28 from "@/app/o/[slug]/reviews/actions";
 
 export type ActionFn = (slug: string, ...args: unknown[]) => Promise<unknown>;
 
@@ -1845,12 +1846,44 @@ export const ACTION_CATALOG: CatalogAction[] = [
     fn: m26.saveSendingSettingsAction as unknown as ActionFn,
   },
   {
+    name: "refreshStripeAccountAction",
+    area: "invoicing/settings",
+    module: "invoicing",
+    params: [],
+    doc: "Reads the connected Stripe account's status again (charges, payouts, what's still due).",
+    fn: m27.refreshStripeAccountAction as unknown as ActionFn,
+  },
+  {
+    name: "disconnectStripeAction",
+    area: "invoicing/settings",
+    module: "invoicing",
+    params: [],
+    doc: "Disconnects the company's Stripe account: Pay now stops; payments already taken stay.",
+    fn: m27.disconnectStripeAction as unknown as ActionFn,
+  },
+  {
+    name: "matchStripePayoutsAction",
+    area: "invoicing/settings",
+    module: "invoicing",
+    params: [],
+    doc: "Matches Stripe payouts to their bank deposits where exactly one deposit fits.",
+    fn: m27.matchStripePayoutsAction as unknown as ActionFn,
+  },
+  {
+    name: "unmatchStripePayoutAction",
+    area: "invoicing/settings",
+    module: "invoicing",
+    params: ["payoutId: string"],
+    doc: "Undoes a payout's match: the bank deposit goes back to how it was.",
+    fn: m27.unmatchStripePayoutAction as unknown as ActionFn,
+  },
+  {
     name: "askReviewsAction",
     area: "reviews",
     module: "reviews",
     params: ["input: z.input<typeof askSchema>"],
     doc: "Sends Amazon's \"Request a Review\" now, for the given orders or (with `all`) for orders whose window is open. Amazon allows about one a second, so a call handles what fits in ~45 seconds: call again while `more` is true.",
-    fn: m27.askReviewsAction as unknown as ActionFn,
+    fn: m28.askReviewsAction as unknown as ActionFn,
   },
   {
     name: "checkReviewEligibilityAction",
@@ -1858,7 +1891,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "reviews",
     params: ["orderId: string"],
     doc: "Asks Amazon whether it takes a review request for the order now (nothing is sent), and keeps the answer on the order. Anyone who can see review requests may check.",
-    fn: m27.checkReviewEligibilityAction as unknown as ActionFn,
+    fn: m28.checkReviewEligibilityAction as unknown as ActionFn,
   },
   {
     name: "skipReviewsAction",
@@ -1866,7 +1899,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "reviews",
     params: ["ids: string[]"],
     doc: "\"Don't ask\": leaves the orders out of automatic and bulk requests.",
-    fn: m27.skipReviewsAction as unknown as ActionFn,
+    fn: m28.skipReviewsAction as unknown as ActionFn,
   },
   {
     name: "restoreReviewsAction",
@@ -1874,7 +1907,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "reviews",
     params: ["ids: string[]"],
     doc: "Puts orders back among those to ask (undoes \"Don't ask\", or after a failure).",
-    fn: m27.restoreReviewsAction as unknown as ActionFn,
+    fn: m28.restoreReviewsAction as unknown as ActionFn,
   },
   {
     name: "saveReviewSettingsAction",
@@ -1882,6 +1915,6 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "reviews",
     params: ["input: ReviewSettings"],
     doc: "Saves the automatic request settings, then plans requests under them straight away.",
-    fn: m27.saveReviewSettingsAction as unknown as ActionFn,
+    fn: m28.saveReviewSettingsAction as unknown as ActionFn,
   },
 ];

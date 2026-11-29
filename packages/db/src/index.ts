@@ -46,6 +46,7 @@ export * from "./settlements";
 export * from "./sku-pnl";
 export * from "./stock-overview";
 export * from "./stock-removals";
+export * from "./stripe-connect";
 export * from "./support";
 export * from "./tax";
 export * from "./transactions";

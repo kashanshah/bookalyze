@@ -168,7 +168,7 @@ except `/me`, `/companies` and `/actions`.
 | Reconciliation | `GET bank-accounts/{id}/reconciliation`, `POST bank-accounts/{id}/reconciliations` (start), `PATCH reconciliations/{id}` (statement), `POST reconciliations/{id}/cleared`, `…/finish`, `…/cancel`, `…/undo` |
 | Reports | `GET reports/profit-and-loss`, `balance-sheet`, `trial-balance`, `general-ledger`, `sales-tax`, `your-stake`, `transactions` |
 | Purchasing | `GET purchase-orders`, `GET purchase-orders/{id}`, `POST purchase-orders/{id}/payments` |
-| Invoicing | `GET/POST invoicing/documents` (create from names; `issue: true` to issue at once), `GET invoicing/documents/{id}` (with `pdfUrl`), `POST invoicing/documents/{id}/issue`, `…/payments`, `…/void`, `…/convert`, `POST …/send` (email with the PDF), `POST invoicing/recurring` (repeat an invoice on a schedule), `GET invoicing/customers/{id}/statement`, `POST …/statement/send`, `GET/POST invoicing/items`, `GET invoicing/presets`, `GET invoicing/templates` |
+| Invoicing | `GET/POST invoicing/documents` (create from names; `issue: true` to issue at once), `GET invoicing/documents/{id}` (with `pdfUrl`, and `payNowUrl` when the company takes card payments through Stripe), `POST invoicing/documents/{id}/issue`, `…/payments`, `…/void`, `…/convert`, `POST …/send` (email with the PDF), `POST invoicing/recurring` (repeat an invoice on a schedule), `GET invoicing/customers/{id}/statement`, `POST …/statement/send`, `GET/POST invoicing/items`, `GET invoicing/presets`, `GET invoicing/templates` |
 | Everything else | `GET /actions`, `POST /companies/{company}/actions/{action}` (see below) |
 
 **Owner money.** A contribution is a deposit categorised to 3000 Owner contributions. A drawing is a

@@ -34,6 +34,7 @@ import { hasInvoicingPro, type InvoicingContext } from "./invoicing";
 import { renderBrandOf, renderDocument } from "./invoicing-render";
 import { logError } from "./log";
 import { loadSystemOrgContext, orgAdminEmails } from "./org";
+import { payNowOpen } from "./stripe-connect";
 
 /**
  * The customer's page for a document (`/d/<token>`): no sign-in, found only by its long random
@@ -81,7 +82,10 @@ export type HostedView = {
   /** The document as it prints. */
   html: string;
   paymentInstructions: string | null;
-  /** Pay now (Stripe Connect, PR 7): null until the company's Stripe account is connected. */
+  /**
+   * Pay now (Stripe Connect): the link that starts Checkout, while the document is open and the
+   * company's Stripe account takes payments; null otherwise.
+   */
   payNow: { url: string } | null;
   quote: {
     canAnswer: boolean;
@@ -211,9 +215,7 @@ export const loadHostedDocument = cache(async (token: string): Promise<HostedVie
     html: rendered.html,
     paymentInstructions:
       info.payable && isOpen(status) ? (settings?.paymentInstructions ?? null) : null,
-    // PR 7 (Stripe Connect) fills in the Checkout link for an open, payable document once the
-    // company's Stripe account is active; until then the page shows no Pay now button.
-    payNow: null,
+    payNow: payNowOpen(doc, settings) ? { url: `/d/${token}/pay` } : null,
     quote:
       kind === "quote"
         ? {

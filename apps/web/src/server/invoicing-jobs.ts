@@ -25,6 +25,7 @@ import { hasInvoicingPro, type InvoicingContext } from "./invoicing";
 import { addLateFee, runRecurringProfile, sendReminder } from "./invoicing-send";
 import { logError, logWarn } from "./log";
 import { loadSystemOrgContext } from "./org";
+import { matchStripePayoutsNow } from "./stripe-connect";
 
 /**
  * The invoicing job (docs/INVOICING.md §2), hourly on the :00 slot with the other jobs, so the
@@ -84,6 +85,12 @@ export async function runOrgInvoicing(
 ): Promise<Omit<InvoicingJobTally, "companies">> {
   const out = { recurring: 0, reminders: 0, lateFees: 0, failed: 0 };
   const { date: today, hour } = nowIn(ctx.profile.timezone);
+
+  // Stripe payouts waiting for their bank deposit: matched whenever exactly one deposit fits.
+  // Any hour, since it only touches the company's own books and sends nothing.
+  const payouts = await matchStripePayoutsNow(ctx);
+  if (!payouts.ok) logWarn("job.invoicing_payout_match_failed", { orgId: ctx.org.id });
+
   if (hour < INVOICING_JOB_FIRST_HOUR) return out;
 
   const { settings, profiles, candidates } = await inOrg(ctx, async (tx) => ({

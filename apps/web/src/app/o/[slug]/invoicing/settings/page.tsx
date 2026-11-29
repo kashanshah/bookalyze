@@ -12,6 +12,9 @@ import { nowIn } from "@/lib/dates";
 import { inOrg } from "@/server/accounting";
 import { getInvoicingContext, hasInvoicingPro } from "@/server/invoicing";
 import { isOrgAdmin } from "@/server/org";
+import { loadPaymentsPanel } from "@/server/stripe-connect";
+import { PaymentsSettings } from "../_components/payments-settings";
+import { paymentsView } from "../_components/payments-view";
 import { SendingSettingsForm, type SendingValues } from "../_components/sending-settings";
 import { SeriesRow, SettingsForm } from "../_components/settings-forms";
 
@@ -19,15 +22,19 @@ export const metadata: Metadata = { title: "Invoicing settings" };
 
 export default async function InvoicingSettingsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ stripe?: string; message?: string }>;
 }) {
   const { slug } = await params;
+  const query = await searchParams;
   const ctx = await getInvoicingContext(slug);
   const canManage = isOrgAdmin(ctx);
   const today = nowIn(ctx.profile.timezone).date;
   const emailsPro = hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customEmails);
   const lateFeesPro = hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.lateFees);
+  const payments = await loadPaymentsPanel(ctx);
   const { settings, accounts, series } = await inOrg(ctx, async (tx) => ({
     settings: await getInvoicingSettings(tx),
     accounts: await invoicingAccountOptions(tx),
@@ -76,6 +83,21 @@ export default async function InvoicingSettingsPage({
           currency={ctx.profile.baseCurrency}
           pro={{ schedule: emailsPro, lateFees: lateFeesPro, emails: emailsPro }}
           initial={sendingInitial(settings)}
+        />
+      </section>
+
+      <section id="payments" className="grid scroll-mt-24 gap-6 border-t pt-10">
+        <div>
+          <h2 className="font-semibold text-lg">Card payments</h2>
+          <p className="mt-1 max-w-2xl text-muted-foreground text-sm">
+            Let customers pay invoices online with Stripe. Payments land in your own Stripe account
+            and are recorded against the invoice by themselves.
+          </p>
+        </div>
+        <PaymentsSettings
+          slug={slug}
+          canManage={canManage}
+          view={paymentsView(payments, query.stripe, query.message)}
         />
       </section>
 

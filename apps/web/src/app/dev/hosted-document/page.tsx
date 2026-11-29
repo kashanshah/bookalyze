@@ -8,7 +8,7 @@ import {
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { HostedView } from "@/server/invoicing-hosted";
-import { HostedDocumentView } from "../../d/_components/hosted-view";
+import { HostedDocumentView, type PayReturn } from "../../d/_components/hosted-view";
 
 export const metadata = { title: "Hosted document", robots: { index: false } };
 
@@ -28,7 +28,7 @@ type Sample = (typeof STATES)[number];
 export default async function HostedDocumentPreview({
   searchParams,
 }: {
-  searchParams: Promise<{ state?: string; badge?: string }>;
+  searchParams: Promise<{ state?: string; badge?: string; pay?: string; return?: string }>;
 }) {
   if (process.env.NODE_ENV === "production" && process.env.EMAIL_DEV_LOG !== "true") notFound();
   const sp = await searchParams;
@@ -92,7 +92,11 @@ export default async function HostedDocumentPreview({
       quote || sample === "paid" || sample === "void"
         ? null
         : "Interac e-Transfer to billing@maple.example\nor wire to RBC 00012-003-1234567, reference INV-0042.",
-    payNow: null,
+    // Pay now shows on open invoices unless ?pay=0 (no Stripe account connected).
+    payNow:
+      !quote && sp.pay !== "0" && ["open", "overdue", "partly_paid"].includes(sample)
+        ? { url: "#" }
+        : null,
     quote: quote
       ? {
           canAnswer: sample === "quote",
@@ -105,6 +109,8 @@ export default async function HostedDocumentPreview({
     badge: sp.badge !== "0",
     pdfUrl: "#",
   };
+  const payReturn: PayReturn =
+    (["paid", "cancelled", "unavailable", "busy"] as const).find((r) => r === sp.return) ?? null;
   return (
     <div>
       <nav className="flex flex-wrap gap-2 border-b bg-card px-4 py-2 text-xs">
@@ -117,8 +123,21 @@ export default async function HostedDocumentPreview({
             {s}
           </Link>
         ))}
+        <span className="text-muted-foreground">·</span>
+        {(["paid", "cancelled", "unavailable"] as const).map((r) => (
+          <Link
+            key={r}
+            href={`/dev/hosted-document?state=${sample}&return=${r}`}
+            className={r === payReturn ? "font-semibold text-foreground" : "text-muted-foreground"}
+          >
+            back: {r}
+          </Link>
+        ))}
+        <Link href={`/dev/hosted-document?state=${sample}&pay=0`} className="text-muted-foreground">
+          no Stripe
+        </Link>
       </nav>
-      <HostedDocumentView view={view} preview />
+      <HostedDocumentView view={view} preview payReturn={payReturn} />
     </div>
   );
 }

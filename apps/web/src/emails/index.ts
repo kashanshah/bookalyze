@@ -2,6 +2,7 @@ import { ComplianceReminder } from "./compliance-reminder";
 import { Invitation } from "./invitation";
 import { CreditNoteEmail } from "./invoicing/credit-note-email";
 import { InvoiceEmail } from "./invoicing/invoice-email";
+import { PaymentNotice } from "./invoicing/payment-notice";
 import { QuoteAnswered } from "./invoicing/quote-answered";
 import { QuoteEmail } from "./invoicing/quote-email";
 import { ReceiptEmail } from "./invoicing/receipt-email";
@@ -27,6 +28,7 @@ export const emailTemplates = {
   "invoicing-reminder": { title: "Invoicing: reminder", component: ReminderEmail },
   "invoicing-statement": { title: "Invoicing: statement", component: StatementEmail },
   "invoicing-quote-answered": { title: "Invoicing: quote answered", component: QuoteAnswered },
+  "invoicing-payment-notice": { title: "Invoicing: Pay now notice", component: PaymentNotice },
 } as const;
 
 export type EmailTemplateKey = keyof typeof emailTemplates;

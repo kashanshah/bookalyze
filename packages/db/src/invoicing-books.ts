@@ -777,6 +777,11 @@ export async function removeDocumentPayment(tx: Transaction, input: Ctx & { paym
   if (payment.creditDocumentId) {
     throw new InvoicingError("This is a credit note. Void the credit note to take it off.");
   }
+  if (payment.stripePaymentIntentId || payment.refundOfPaymentId) {
+    throw new InvoicingError(
+      "This came through Stripe. Refund it in your Stripe dashboard and the refund shows here by itself.",
+    );
+  }
   if (payment.journalEntryId) await reverse(tx, input.orgId, input.userId, payment.journalEntryId);
   await tx
     .update(documentPayments)

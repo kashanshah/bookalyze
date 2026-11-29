@@ -108,7 +108,7 @@ export function hostedUrl(token: string): string {
 const LOGO_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 
 /** The company as its emails show it: name, accent and logo (sent inline, never fetched). */
-function emailBrandOf(
+export function emailBrandOf(
   brand: DocumentBrand,
   name: string,
 ): { company: CompanyBrand; attachments: EmailAttachment[] } {
@@ -133,7 +133,7 @@ function emailBrandOf(
 }
 
 /** The name a document was issued under (its frozen seller), else the company's. */
-function sellerName(doc: Pick<DocumentDetail, "data">, ctx: InvoicingContext): string {
+export function sellerName(doc: Pick<DocumentDetail, "data">, ctx: InvoicingContext): string {
   const seller = (doc.data as { seller?: { tradeName?: string | null; legalName?: string | null } })
     .seller;
   return seller?.tradeName || seller?.legalName || ctx.org.name;

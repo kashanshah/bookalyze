@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { loadHostedDocument } from "@/server/invoicing-hosted";
-import { HostedDocumentView } from "../_components/hosted-view";
+import { HostedDocumentView, type PayReturn } from "../_components/hosted-view";
 
 /** Never indexed, and the link never leaks to sites the page links to. */
 export async function generateMetadata({
@@ -26,11 +26,21 @@ export async function generateMetadata({
 /** A customer's page for a document they were sent: view, download, pay or answer. */
 export default async function HostedDocumentPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ token: string }>;
+  searchParams: Promise<{ paid?: string; cancelled?: string; pay?: string }>;
 }) {
   const { token } = await params;
+  const sp = await searchParams;
   const view = await loadHostedDocument(token);
   if (!view) notFound();
-  return <HostedDocumentView view={view} />;
+  return <HostedDocumentView view={view} payReturn={payReturnOf(sp)} />;
+}
+
+function payReturnOf(sp: { paid?: string; cancelled?: string; pay?: string }): PayReturn {
+  if (sp.paid === "1") return "paid";
+  if (sp.cancelled === "1") return "cancelled";
+  if (sp.pay === "unavailable" || sp.pay === "busy") return sp.pay;
+  return null;
 }

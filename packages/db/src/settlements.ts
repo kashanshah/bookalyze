@@ -768,7 +768,7 @@ export type DepositCandidate = {
  * clearing account and not turned down (`notDismissed`, a condition on the entry `e`), that fit
  * the payout (core `depositFit`): exactly its amount in its currency, or, paid in another
  * currency, close to it at that day's rate. Exact ones first, then by date (closest to `anchor`).
- * Shared by Amazon settlements and Noon payouts.
+ * Shared by Amazon settlements, Noon, eBay, Walmart and Stripe payouts.
  */
 export async function depositCandidates(
   tx: Transaction,
@@ -836,6 +836,8 @@ export async function depositCandidates(
       and not exists (select 1 from ebay_payouts x
         where x.deposit_original_entry_id = e.id and x.deposit_entry_id is not null)
       and not exists (select 1 from walmart_settlements x
+        where x.deposit_original_entry_id = e.id and x.deposit_entry_id is not null)
+      and not exists (select 1 from stripe_payouts x
         where x.deposit_original_entry_id = e.id and x.deposit_entry_id is not null)
       ${input.onlyEntryId ? sql`and e.id = ${input.onlyEntryId}` : sql``}
     order by abs(e.date - ${anchor}::date), e.date, e.entry_number

@@ -17,7 +17,11 @@ Cursor, Copilot…).
     security@amazon.com within 24 hours): [`docs/SECURITY.md`](SECURITY.md).
   - The public site, pricing, billing and support tickets (in progress): [`docs/GROWTH-PLAN.md`](GROWTH-PLAN.md).
 
-_Last updated: 2026-11-29, Invoicing sending (PR 4 of docs/INVOICING.md): emailing documents
+_Last updated: 2026-11-29, Invoicing Pay now (PR 7 of docs/INVOICING.md): companies connect their
+own Stripe account (Connect OAuth), customers pay open invoices by card from the hosted page, and
+payments, Stripe fees, refunds, disputes and payouts reach the books by themselves through the
+Connect webhook (all off until the Connect env vars are set). Before that, the same day, Invoicing
+sending (PR 4): emailing documents
 with the PDF, the customer's hosted page (view, PDF, accept or decline a quote), payment
 reminders, recurring invoices, late fees as debit notes, customer statements, and three more MCP
 operations. Before that, the same day, the Invoicing app (PR 3): screens, the editor
@@ -1151,6 +1155,57 @@ steps and its column names; adding software is a data change in `IMPORT_SOURCES`
   quote answers, reminder and recurring claims, statements; not run locally), and the e2e
   invoicing flow now sends the invoice, opens the link from the mail log and sees "Opened by the
   customer".
+
+### Invoicing, PR 7: Stripe Connect Pay now (2026-11-29)
+
+Everything is off until `STRIPE_SECRET_KEY` and `STRIPE_CONNECT_CLIENT_ID` are set (Settings
+says card payments are coming); payments are recorded only with `STRIPE_CONNECT_WEBHOOK_SECRET`.
+
+- **Core** (`invoicing/pay-now.ts`): Stripe's decimals per currency (zero-decimal JPY…,
+  three-decimal KWD… in multiples of 10), `toStripeAmount` refuses what can't be charged exactly,
+  the platform fee (1% free, 0% with `invoicing.no_platform_fee`, rounded half away from zero to
+  what the currency can charge, never more than the charge), the signed OAuth state, the account
+  snapshot and status, and `connectEventAction` (a Connect event → what to do).
+- **Connecting** (Invoicing → Settings → Card payments, `#payments`): an admin clicks Connect
+  Stripe → `/api/stripe/connect/start` (a nonce cookie, plus a state HMAC'd with
+  `BETTER_AUTH_SECRET` naming the company, the person and a 30-minute expiry) → Stripe's OAuth for
+  Standard accounts → `/api/stripe/connect/callback` (state, cookie, company and admin all checked
+  before the code is exchanged). One Stripe account belongs to one company. Refresh reads the
+  account again; Disconnect deauthorizes and forgets it (taken payments stay).
+- **Pay now**: open, payable documents with something owed get a Pay button on the hosted page
+  when the account takes payments. `/d/{token}/pay` (rate limited, bots and prefetch skipped)
+  makes a Checkout Session on the connected account (direct charge) for what's owed, with
+  `application_fee_amount`, metadata `organization_id`, `document_id` and `document_token`, an
+  idempotency key per 5 minutes, and back to `?paid=1` or `?cancelled=1`. `payNowAmount()` is the
+  hook for payment-schedule milestones (PR 5). `get_invoice_document` returns `payNowUrl`.
+- **Webhook** `/api/stripe/connect/webhook` ("Events on Connected accounts"): signature checked
+  with `STRIPE_CONNECT_WEBHOOK_SECRET`; the company comes from the event's account
+  (`invoicing_org_for_stripe_account()`), and the metadata's company must match. Each event is
+  claimed once in `stripe_connect_events`, in the same transaction as its work.
+  - **Paid** (Checkout completed or async succeeded, or a PaymentIntent with our metadata): a
+    payment into the `stripe_clearing` system account (1060, created on first use), once per
+    PaymentIntent, a receipt to the customer and a note to the company. A payment that no longer
+    fits (paid meanwhile, void) is kept as an `unapplied` event and emailed to the company.
+  - **Fee**: Stripe's fee from the balance transaction → Dr `stripe_fees` (adopts the chart's
+    payment processing fee account), Cr Stripe clearing, once (`fee_entry_id`). A fee in a third
+    currency without a rate is saved but not posted (logged).
+  - **Refunds**: a negative `document_payments` row (`refund_of_payment_id`), Dr receivable,
+    Cr clearing at the payment's rate, for what's new on Stripe's running total. Stripe payments
+    and refunds can't be removed by hand.
+  - **Disputes**: an event on the document and an email to the company (its billing email in
+    Invoicing settings, otherwise its owners and admins).
+  - **account.updated / deauthorized**: the snapshot and status, or forgetting the account.
+  - **Payouts**: saved in `stripe_payouts`; matched to the bank deposit of the same amount when
+    exactly one fits (`depositCandidates` + `moveDepositToClearing`), then by the hourly
+    invoicing job for 14 days, or by Match deposits in Settings; Undo restores the deposit.
+- **Migration** `0109_invoicing_connect`: Stripe columns on settings and payments (refunds may be
+  negative), `stripe_connect_events`, `stripe_payouts`, `invoicing_org_for_stripe_account()`, and
+  `invoicing_due_orgs()` also returning companies with unmatched payouts.
+- **Previews**: `/dev/hosted-document` (Pay button, `?return=paid|cancelled|unavailable|busy`,
+  `?pay=0`) and `/dev/payments-settings` (off, new, active, restricted, as a member).
+- **Tests**: core `pay-now.test.ts` (amounts, fees with JPY/KWD/0%, state, events, refunds); db
+  `stripe-connect.test.ts` (account lookup, clearing on demand, events once, payment once per
+  PaymentIntent, fee once, incremental refunds, payouts).
 
 ### Phase 3, slice 3: Amazon review requests
 

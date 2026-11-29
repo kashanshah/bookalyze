@@ -13,5 +13,6 @@ export * from "./invoicing";
 export * from "./organization";
 export * from "./reconciliation";
 export * from "./reference";
+export * from "./stripe-connect";
 export * from "./support";
 export * from "./tax";
