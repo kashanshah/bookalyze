@@ -20,6 +20,8 @@ export const metadata: Metadata = {
   },
   description: DESCRIPTION,
   applicationName: "Bookalyze",
+  // Bing Webmaster Tools (bookalyze.com@gmail.com). Google Search Console is verified by DNS.
+  verification: { other: { "msvalidate.01": "7ED382CD9221F9AD51EE6BAFFD05AB9D" } },
   alternates: { canonical: "/" },
   openGraph: {
     type: "website",
