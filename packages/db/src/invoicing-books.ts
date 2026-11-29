@@ -1026,3 +1026,122 @@ export async function customerBalances(
       ]),
   );
 }
+
+// ---------------------------------------------------------------------------------------------
+// Customers and accounts for the screens
+
+/**
+ * Finds a customer by name (case aside) or adds one. A vendor with that name becomes "both", so
+ * the same company can be bought from and sold to.
+ */
+export async function addCustomer(
+  tx: Transaction,
+  input: {
+    orgId: string;
+    userId: string | null;
+    name: string;
+    email?: string | null;
+    address?: string | null;
+    taxNumber?: string | null;
+  },
+): Promise<{ id: string; name: string; created: boolean }> {
+  const name = input.name.trim();
+  if (!name) throw new InvoicingError("Enter the customer's name.", "name");
+  const [found] = await tx
+    .select({ id: contacts.id, name: contacts.name, type: contacts.type, email: contacts.email })
+    .from(contacts)
+    .where(sql`lower(${contacts.name}) = lower(${name})`)
+    .orderBy(sql`case ${contacts.type} when 'customer' then 0 when 'both' then 1 else 2 end`)
+    .limit(1);
+  if (found) {
+    await tx
+      .update(contacts)
+      .set({
+        isArchived: false,
+        type: found.type === "vendor" ? "both" : found.type,
+        ...(input.email && !found.email ? { email: input.email } : {}),
+      })
+      .where(eq(contacts.id, found.id));
+    return { id: found.id, name: found.name, created: false };
+  }
+  const [created] = await tx
+    .insert(contacts)
+    .values({
+      organizationId: input.orgId,
+      type: "customer",
+      name,
+      email: input.email ?? null,
+      address: input.address ?? null,
+      taxNumber: input.taxNumber ?? null,
+      createdBy: input.userId,
+    })
+    .returning({ id: contacts.id, name: contacts.name });
+  if (!created) throw new InvoicingError("The customer wasn't saved.", "name");
+  return { ...created, created: true };
+}
+
+/** Finds a customer by email (case aside), for agents that know only the email. */
+export async function findCustomerByEmail(
+  tx: Transaction,
+  email: string,
+): Promise<{ id: string; name: string } | null> {
+  const [row] = await tx
+    .select({ id: contacts.id, name: contacts.name })
+    .from(contacts)
+    .where(sql`lower(${contacts.email}) = lower(${email.trim()})`)
+    .orderBy(sql`case ${contacts.type} when 'customer' then 0 when 'both' then 1 else 2 end`)
+    .limit(1);
+  return row ?? null;
+}
+
+export type InvoicingAccountOption = {
+  id: string;
+  name: string;
+  code: string | null;
+  currency: string | null;
+};
+
+/**
+ * Accounts the Invoicing screens choose from: where money is received (bank, cash, money in
+ * transit) and the income accounts lines can be credited to.
+ */
+export async function invoicingAccountOptions(
+  tx: Transaction,
+): Promise<{ money: InvoicingAccountOption[]; income: InvoicingAccountOption[] }> {
+  const rows = await tx
+    .select({
+      id: accounts.id,
+      name: accounts.name,
+      code: accounts.code,
+      currency: accounts.currency,
+      type: accounts.type,
+      subtype: accounts.subtype,
+    })
+    .from(accounts)
+    .where(eq(accounts.isArchived, false))
+    .orderBy(asc(accounts.code), asc(accounts.name));
+  const pick = ({ id, name, code, currency }: (typeof rows)[number]) => ({
+    id,
+    name,
+    code,
+    currency,
+  });
+  return {
+    money: rows
+      .filter((a) => a.subtype === "cash_bank" || a.subtype === "money_in_transit")
+      .map(pick),
+    income: rows.filter((a) => a.type === "income").map(pick),
+  };
+}
+
+/** Fixes a draft's template before it's issued, so the printout never changes later. */
+export async function freezeDraftTemplate(
+  tx: Transaction,
+  id: string,
+  template: { builtinTemplate: string | null; templateId: string | null },
+): Promise<void> {
+  await tx
+    .update(documents)
+    .set(template)
+    .where(and(eq(documents.id, id), eq(documents.status, "draft")));
+}
