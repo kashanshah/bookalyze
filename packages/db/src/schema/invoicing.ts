@@ -108,6 +108,13 @@ export const invoicingSettings = pgTable(
       .$type<{ key: string; label: string; on: "document" | "line" | "customer" }[]>()
       .notNull()
       .default([]),
+    /**
+     * The company's contact details printed on its documents (the company profile has none).
+     * Blank leaves them off.
+     */
+    sellerEmail: text("seller_email"),
+    sellerPhone: text("seller_phone"),
+    sellerWebsite: text("seller_website"),
     /** Send a copy of each emailed document to the sender. */
     copyMe: boolean("copy_me").notNull().default(false),
     /** Stripe Connect: the company's own Stripe account, once connected. */
@@ -127,6 +134,10 @@ export const invoicingSettings = pgTable(
     }),
     check("invoicing_settings_terms_valid", sql`${t.defaultTerms} in (${inList(PAYMENT_TERMS)})`),
     check("invoicing_settings_tax_mode_valid", sql`${t.taxMode} in ('exclusive', 'inclusive')`),
+    check(
+      "invoicing_settings_seller_contact_length",
+      sql`coalesce(length(${t.sellerEmail}), 0) <= 200 and coalesce(length(${t.sellerPhone}), 0) <= 60 and coalesce(length(${t.sellerWebsite}), 0) <= 200`,
+    ),
     uniqueIndex("invoicing_settings_stripe_account_key")
       .on(t.stripeAccountId)
       .where(sql`${t.stripeAccountId} is not null`),

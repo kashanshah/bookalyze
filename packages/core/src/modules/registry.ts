@@ -192,8 +192,7 @@ export const modules: Record<ModuleKey, ModuleManifest> = {
       { label: "Templates", href: "/invoicing/templates" },
       { label: "Settings", href: "/invoicing/settings" },
     ],
-    // Until its screens ship (docs/INVOICING.md, PR 3).
-    status: "coming_soon",
+    status: "available",
   },
   invoicing_pro: {
     key: "invoicing_pro",
@@ -235,7 +234,12 @@ export function isModuleKey(value: string): value is ModuleKey {
 }
 
 /** Modules enabled for a newly created organization. */
-export const DEFAULT_ENABLED_MODULES: readonly ModuleKey[] = ["accounting", "banking", "entity"];
+export const DEFAULT_ENABLED_MODULES: readonly ModuleKey[] = [
+  "accounting",
+  "banking",
+  "entity",
+  "invoicing",
+];
 
 /** Modules enabled for a company that signs up for invoicing only (the free plan). */
 export const INVOICING_ONLY_MODULES: readonly ModuleKey[] = ["invoicing"];

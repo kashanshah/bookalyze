@@ -57,6 +57,8 @@ type InventoryKey = Extract<
   | "supplier_deposits"
   | "fx_gain"
   | "fx_loss"
+  | "accounts_receivable"
+  | "uncategorized_income"
 >;
 
 /**

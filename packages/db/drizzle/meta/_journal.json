@@ -736,6 +736,13 @@
       "when": 1795909545738,
       "tag": "0104_invoicing",
       "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1795912782721,
+      "tag": "0105_invoicing_app",
+      "breakpoints": true
     }
   ]
 }
