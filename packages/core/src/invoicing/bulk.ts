@@ -146,15 +146,18 @@ export function guessBulkMapping(
   const mapping: BulkMapping = {};
   const used = new Set<number>();
   const names = headers.map(norm);
+  // Exact names for every field first, so "Due date" isn't taken by "Date" (which would match it
+  // loosely), and "Customer email" isn't taken by "Customer".
   for (const field of BULK_FIELDS) {
-    const words = SYNONYMS[field];
-    // Exact first, so "customer email" isn't taken by "customer".
-    let index = names.findIndex((n, i) => !used.has(i) && words.includes(n));
-    if (index === -1 && field !== "group" && field !== "customerName") {
-      index = names.findIndex(
-        (n, i) => !used.has(i) && words.some((w) => n === w || n.endsWith(` ${w}`)),
-      );
-    }
+    const index = names.findIndex((n, i) => !used.has(i) && SYNONYMS[field].includes(n));
+    mapping[field] = index === -1 ? null : index;
+    if (index !== -1) used.add(index);
+  }
+  for (const field of BULK_FIELDS) {
+    if (mapping[field] !== null || field === "group" || field === "customerName") continue;
+    const index = names.findIndex(
+      (n, i) => !used.has(i) && SYNONYMS[field].some((w) => n.endsWith(` ${w}`)),
+    );
     mapping[field] = index === -1 ? null : index;
     if (index !== -1) used.add(index);
   }
@@ -278,6 +281,9 @@ export function planBulkDocuments(input: {
         : input.defaultTerms && isPaymentTerms(input.defaultTerms)
           ? input.defaultTerms
           : null;
+      if (terms === "custom" && !dueDate) {
+        problem("terms", "Custom terms need a due date.");
+      }
       if (termsRaw && !terms) {
         problem(
           "terms",

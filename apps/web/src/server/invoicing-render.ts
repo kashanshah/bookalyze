@@ -43,6 +43,7 @@ import { inOrg } from "@/server/accounting";
 import { type BrandFile, type DocumentBrand, loadDocumentBrand } from "@/server/brand";
 import { env } from "@/server/env";
 import { hasInvoicingPro, type InvoicingContext } from "@/server/invoicing";
+import { inlineTemplateAssets, templateAssetPrefix } from "@/server/invoicing-templates";
 import { sellerOf } from "@/server/order-invoices";
 import { PDF_FONT_BASE, type PdfLetterhead, renderPdf } from "@/server/pdf-render";
 
@@ -280,9 +281,15 @@ async function render(
     },
   };
   const model = buildRenderModel(input);
-  const html = renderDocumentHtml(model, template, {
+  const rendered = renderDocumentHtml(model, template, {
     fontBaseUrl: target === "pdf" ? PDF_FONT_BASE : BROWSER_FONT_BASE,
+    assetPrefixes: [templateAssetPrefix()],
   });
+  // The PDF printer loads nothing from the network: uploaded template images go in as data: URIs.
+  const html =
+    target === "pdf" && template.engine === "html"
+      ? await inlineTemplateAssets(rendered, ctx.org.id)
+      : rendered;
   const name = doc.numberText ?? `Draft ${model.title.toLowerCase()}`;
   return {
     html,
@@ -432,6 +439,8 @@ export async function loadPreviewContext(ctx: InvoicingContext): Promise<{
   settings: RenderSettings;
   templates: PreviewTemplate[];
   missingAddress: boolean;
+  /** Where uploaded template images load from, for `renderDocumentHtml`'s `assetPrefixes`. */
+  assetPrefixes: string[];
 }> {
   return inOrg(ctx, async (tx) => {
     const basics = await renderBasics(tx, ctx, "screen");
@@ -462,6 +471,7 @@ export async function loadPreviewContext(ctx: InvoicingContext): Promise<{
       settings: basics.printSettings,
       templates,
       missingAddress: basics.missingAddress,
+      assetPrefixes: [templateAssetPrefix()],
     };
   });
 }

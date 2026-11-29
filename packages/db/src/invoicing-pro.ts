@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import type { Database, Transaction } from "./client";
 import { InvoicingError } from "./invoicing";
 import { contacts } from "./schema/accounting";
-import { documents, invoicingCustomers } from "./schema/invoicing";
+import { documentLines, documents, invoicingCustomers } from "./schema/invoicing";
 
 /**
  * Invoicing Pro per customer (docs/INVOICING.md §3, PR 5): the template, labels and custom field
@@ -154,4 +154,25 @@ export async function customerPortalByToken(
   );
   const row = result.rows[0];
   return row ? { orgId: row.organization_id, contactId: row.contact_id } : null;
+}
+
+/** A document's lines (id and data), in order: for freezing line custom fields at issue. */
+export async function listDocumentLines(
+  tx: Transaction,
+  documentId: string,
+): Promise<{ id: string; data: Record<string, unknown> }[]> {
+  return tx
+    .select({ id: documentLines.id, data: documentLines.data })
+    .from(documentLines)
+    .where(eq(documentLines.documentId, documentId))
+    .orderBy(documentLines.position);
+}
+
+/** Replaces one draft line's data (custom field snapshot at issue). */
+export async function setDocumentLineData(
+  tx: Transaction,
+  lineId: string,
+  data: Record<string, unknown>,
+): Promise<void> {
+  await tx.update(documentLines).set({ data }).where(eq(documentLines.id, lineId));
 }

@@ -28,7 +28,10 @@ import * as m23 from "@/app/o/[slug]/inventory/purchase-orders/actions";
 import * as m24 from "@/app/o/[slug]/inventory/reorder/actions";
 import * as m25 from "@/app/o/[slug]/inventory/stock/actions";
 import * as m26 from "@/app/o/[slug]/invoicing/actions";
-import * as m27 from "@/app/o/[slug]/reviews/actions";
+import * as m27 from "@/app/o/[slug]/invoicing/bulk/actions";
+import * as m28 from "@/app/o/[slug]/invoicing/customers/[id]/actions";
+import * as m29 from "@/app/o/[slug]/invoicing/templates/actions";
+import * as m30 from "@/app/o/[slug]/reviews/actions";
 
 export type ActionFn = (slug: string, ...args: unknown[]) => Promise<unknown>;
 
@@ -1845,12 +1848,84 @@ export const ACTION_CATALOG: CatalogAction[] = [
     fn: m26.saveSendingSettingsAction as unknown as ActionFn,
   },
   {
+    name: "checkBulkCsv",
+    area: "invoicing/bulk",
+    module: "invoicing",
+    params: ["csv: string","mapping: BulkMapping"],
+    doc: "Checks a bulk-invoicing CSV against the company's saved items, tax rates, custom fields and defaults, and returns the documents it would make and every problem by file line. Changes nothing.",
+    fn: m27.checkBulkCsv as unknown as ActionFn,
+  },
+  {
+    name: "createBulkDocuments",
+    area: "invoicing/bulk",
+    module: "invoicing",
+    params: ["input: BulkCreateInput"],
+    doc: "Makes some of a bulk-invoicing CSV's documents (by `keys`, about ten at a time): drafts, or issued invoices, or issued and emailed with the saved message. Invoicing Pro. The CSV is checked again on the server; documents with problems are never made.",
+    fn: m27.createBulkDocuments as unknown as ActionFn,
+  },
+  {
+    name: "saveCustomerTemplate",
+    area: "invoicing/customers/[id]",
+    module: "invoicing",
+    params: ["input: z.input<typeof templateSchema>"],
+    doc: "Chooses the template a customer's new documents print with: the company default, a built-in one, or one of the company's saved templates (Invoicing Pro).",
+    fn: m28.saveCustomerTemplate as unknown as ActionFn,
+  },
+  {
+    name: "saveCustomerLabels",
+    area: "invoicing/customers/[id]",
+    module: "invoicing",
+    params: ["input: z.input<typeof labelsSchema>"],
+    doc: "Renames or translates printed labels for one customer, over the company's own (\"Bill to\" → \"Facturer à\"). Blank ones are dropped. Invoicing Pro.",
+    fn: m28.saveCustomerLabels as unknown as ActionFn,
+  },
+  {
+    name: "saveCustomerFieldValues",
+    area: "invoicing/customers/[id]",
+    module: "invoicing",
+    params: ["input: z.input<typeof fieldsSchema>"],
+    doc: "Saves a customer's custom field values (\"Account number\"…), checked against Settings. Invoicing Pro.",
+    fn: m28.saveCustomerFieldValues as unknown as ActionFn,
+  },
+  {
+    name: "setCustomerPortalLink",
+    area: "invoicing/customers/[id]",
+    module: "invoicing",
+    params: ["input: z.input<typeof portalSchema>"],
+    doc: "Makes a customer's portal link (a new one stops the old link working) or turns it off. Invoicing Pro. Returns the link's path.",
+    fn: m28.setCustomerPortalLink as unknown as ActionFn,
+  },
+  {
+    name: "saveInvoiceTemplateAction",
+    area: "invoicing/templates",
+    module: "invoicing",
+    params: ["input: unknown"],
+    doc: "Creates a custom template (Invoicing Pro), or saves changes to one (`id`). `engine` is \"design\" (a `design` from the template designer) or \"html\" (`html` and optional `css` with {{placeholders}}). Answers with the template's id and `problems`: notes on what was tidied or will be removed when printing.",
+    fn: m29.saveInvoiceTemplateAction as unknown as ActionFn,
+  },
+  {
+    name: "duplicateInvoiceTemplateAction",
+    area: "invoicing/templates",
+    module: "invoicing",
+    params: ["id: string"],
+    doc: "Makes a copy of a custom template, named \"… (copy)\" (Invoicing Pro).",
+    fn: m29.duplicateInvoiceTemplateAction as unknown as ActionFn,
+  },
+  {
+    name: "setInvoiceTemplateArchivedAction",
+    area: "invoicing/templates",
+    module: "invoicing",
+    params: ["id: string","archived: boolean"],
+    doc: "Archives a custom template (`archived: true`) or restores it. Documents that use it keep their look; it stops being the default for any kind of document.",
+    fn: m29.setInvoiceTemplateArchivedAction as unknown as ActionFn,
+  },
+  {
     name: "askReviewsAction",
     area: "reviews",
     module: "reviews",
     params: ["input: z.input<typeof askSchema>"],
     doc: "Sends Amazon's \"Request a Review\" now, for the given orders or (with `all`) for orders whose window is open. Amazon allows about one a second, so a call handles what fits in ~45 seconds: call again while `more` is true.",
-    fn: m27.askReviewsAction as unknown as ActionFn,
+    fn: m30.askReviewsAction as unknown as ActionFn,
   },
   {
     name: "checkReviewEligibilityAction",
@@ -1858,7 +1933,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "reviews",
     params: ["orderId: string"],
     doc: "Asks Amazon whether it takes a review request for the order now (nothing is sent), and keeps the answer on the order. Anyone who can see review requests may check.",
-    fn: m27.checkReviewEligibilityAction as unknown as ActionFn,
+    fn: m30.checkReviewEligibilityAction as unknown as ActionFn,
   },
   {
     name: "skipReviewsAction",
@@ -1866,7 +1941,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "reviews",
     params: ["ids: string[]"],
     doc: "\"Don't ask\": leaves the orders out of automatic and bulk requests.",
-    fn: m27.skipReviewsAction as unknown as ActionFn,
+    fn: m30.skipReviewsAction as unknown as ActionFn,
   },
   {
     name: "restoreReviewsAction",
@@ -1874,7 +1949,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "reviews",
     params: ["ids: string[]"],
     doc: "Puts orders back among those to ask (undoes \"Don't ask\", or after a failure).",
-    fn: m27.restoreReviewsAction as unknown as ActionFn,
+    fn: m30.restoreReviewsAction as unknown as ActionFn,
   },
   {
     name: "saveReviewSettingsAction",
@@ -1882,6 +1957,6 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "reviews",
     params: ["input: ReviewSettings"],
     doc: "Saves the automatic request settings, then plans requests under them straight away.",
-    fn: m27.saveReviewSettingsAction as unknown as ActionFn,
+    fn: m30.saveReviewSettingsAction as unknown as ActionFn,
   },
 ];

@@ -38,6 +38,29 @@ const discount = z
   .nullish()
   .transform((v) => (v && v.value !== "" && !/^-?0*(\.0*)?$/.test(v.value) ? v : null));
 
+/** Custom field values by key: `{ project_code: "PRJ-118" }`. */
+const customFieldValues = z
+  .record(
+    z.string().regex(/^[a-z][a-z0-9_]{0,39}$/, "Unknown field."),
+    z.string().max(500, "Keep it under 500 characters."),
+  )
+  .nullish()
+  .transform((v) => v ?? {});
+
+/** Deposits and milestones (Invoicing Pro): amounts are worked out on the server. */
+export const scheduleSchema = z
+  .array(
+    z.object({
+      label: z.string().trim().min(1, "Name each payment.").max(80),
+      kind: z.enum(["percent", "amount"]),
+      value: positive,
+      dueDate: isoDate,
+    }),
+  )
+  .max(12, "At most 12 payments.")
+  .nullish()
+  .transform((v) => v ?? []);
+
 export const documentLineSchema = z.object({
   type: z.enum(LINE_TYPES),
   itemId: optionalUuid,
@@ -48,6 +71,8 @@ export const documentLineSchema = z.object({
   discount,
   taxRateIds: z.array(z.uuid()).max(5, "At most 5 taxes on a line.").default([]),
   accountId: optionalUuid,
+  /** Line custom field values by key (Invoicing Pro); checked against Settings on the server. */
+  customFields: customFieldValues,
   data: z
     .object({
       sku: text(80),
@@ -105,6 +130,8 @@ export const documentInputSchema = z
       .nullish()
       .transform((v) => v ?? null),
     templateId: optionalUuid,
+    customFields: customFieldValues,
+    schedule: scheduleSchema,
     lines: z.array(documentLineSchema).max(500, "At most 500 lines."),
   })
   .superRefine((value, ctx) => {

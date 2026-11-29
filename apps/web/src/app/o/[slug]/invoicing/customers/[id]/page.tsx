@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { inOrg } from "@/server/accounting";
 import { getInvoicingContext } from "@/server/invoicing";
 import { DocumentStatusBadge } from "../../_components/status-badge";
+import { CustomerProSection } from "./_components/customer-pro-section";
 
 export const metadata: Metadata = { title: "Customer" };
 
@@ -167,6 +168,8 @@ export default async function CustomerPage({
           </ul>
         )}
       </section>
+
+      <CustomerProSection ctx={ctx} contactId={id} customerName={contact.name} />
     </div>
   );
 }
