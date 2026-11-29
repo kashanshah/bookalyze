@@ -233,6 +233,10 @@ describe("documents", () => {
     expect(overdue.total).toBe(1);
     const counts = await scoped((tx) => documentStatusCounts(tx, ["invoice"], "2027-01-15"));
     expect(counts).toMatchObject({ issued: 1, overdue: 1 });
+    // Reminders look a week ahead of today, so move the due date into that window.
+    await owner.db.execute(
+      `update documents set issue_date = current_date, due_date = current_date where id = '${id}'`,
+    );
     expect(await invoicingDueOrgs(app.db)).toContain(orgId);
   });
 
