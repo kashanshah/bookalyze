@@ -2,6 +2,7 @@ export * from "./bulk";
 export * from "./custom-fields";
 export * from "./early-discount";
 export * from "./emails";
+export * from "./exports";
 export * from "./kinds";
 export * from "./late-fees";
 export * from "./marketplace";
