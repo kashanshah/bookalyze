@@ -29,6 +29,7 @@ export type CategoryId =
   | "marketplaces"
   | "payouts"
   | "banking"
+  | "invoicing"
   | "invoices"
   | "reviews"
   | "accounting"

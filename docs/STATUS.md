@@ -983,6 +983,35 @@ steps and its column names; adding software is a data change in `IMPORT_SOURCES`
   kinds, numbering, packages); db `invoicing.test.ts` (series, concurrency, drafts, the issue
   check, tokens, payments, lists, isolation, items, presets, settings).
 
+### Invoicing, PR 10: marketing (2026-11-29)
+
+Public site only (`apps/marketing`, `packages/core/src/site`). It describes Invoicing as planned in
+`docs/INVOICING.md`, so it should go live with PRs 2–7, not before.
+
+- **`/invoicing`:** landing page. A live invoice in the hero (template and country pickers; draft →
+  sent → viewed → paid; totals from core `computeTotals`), document kinds, the six templates, tax
+  by country (bilingual Arabic), send/viewed/paid and reminders, the journal entry, AI assistants,
+  Free vs Pro, FAQ. Sign-up links use `?plan=invoicing` (`INVOICING_SIGN_UP_URL`), which the app
+  reads from PR 6.
+- **Feature pages:** `invoicing`, `invoice-templates`, `online-payments` (Feature `plans` and
+  `free`); Amazon invoices says it's part of Invoicing; AI assistants mentions any invoice.
+- **Home** (chip, card, highlight), **Features** (Invoicing group), **Pricing** (an "Invoicing,
+  free forever" card beside Pro; Books + Invoicing Pro under "Packages in between"; FAQ).
+- **Nav:** Invoicing in `SITE_NAV`, three entries in `SITE_FEATURES`; footer links to Invoicing,
+  the free generator and the blog.
+- **Guides:** new "Invoicing" category, 12 guides (`content/guides/invoicing.ts`). The old
+  "invoices" category is now "Marketplace buyer invoices".
+- **Blog** (new, `/blog`, `/blog/[slug]`, `content/blog/`): six posts, BlogPosting JSON-LD, in the
+  sitemap, llms.txt and llms-full.txt. Tax facts (UAE, Canada) checked against official sources in
+  November 2026.
+- **Free generator** (`/tools/invoice-generator`, plus `uae-tax-invoice`, `canada-hst-invoice`,
+  `freelancer-invoice`, `us-invoice`): client-side form and live preview, draft kept in the
+  browser, "Download PDF" through the browser's print (A4, only the invoice prints), "Made with
+  Bookalyze" footer. It draws with its own `InvoicePaper`; switch it to core `renderDocumentHtml`
+  once PR 2 lands.
+- **Tests:** blog content, `lib/invoice` (money formatting, exact sample totals), features plans
+  vs module, pricing vs `BILLING_PACKAGES`, sitemap and llms entries.
+
 ### Phase 3, slice 3: Amazon review requests
 
 - **Review requests module is live** (Features → Review requests, needs Commerce). Sidebar:
@@ -3760,7 +3789,8 @@ Pick from the top. Each item is roughly one PR. Tick items here as they land.
 - [ ] PR 7: Stripe Connect Pay now.
 - [ ] PR 8: Amazon order invoices and invoice requests in Invoicing.
 - [ ] PR 9: invoicing reports.
-- [ ] PR 10: marketing. Landing page, feature pages, guides, blog, free generator.
+- [x] PR 10: marketing. Landing page, feature pages, guides, blog, free generator. (Copy describes
+  PRs 2–7; launch it with them.)
 
 ### Phase 1: remaining slices
 1. [x] **Period locks.** Done in slice 2.

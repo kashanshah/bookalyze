@@ -8,11 +8,12 @@ import { PricingTable } from "./pricing-table";
 export const metadata: Metadata = {
   title: "Pricing",
   description:
-    "Simple monthly packages per company: Books $9, Seller $19, Seller Plus $29, or Amazon review requests on their own for $9, with unlimited users, orders and marketplaces. 30 days free; cancel any time.",
+    "Simple monthly packages per company: Books $9, Seller $19, Seller Plus $29, Amazon review requests on their own for $9, and invoicing free forever (Invoicing Pro $9). Unlimited users, orders and marketplaces. 30 days free; cancel any time.",
   alternates: { canonical: "/pricing" },
 };
 
 const EVERY_PLAN = [
+  "Invoicing: every document, templates, reminders and Pay now",
   "As many teammates as you need",
   "No limits on orders, marketplaces or bank accounts",
   "No order-volume tiers: the price doesn't grow with your sales",
@@ -31,6 +32,10 @@ const FAQ: Question[] = [
   {
     q: "Is the trial per company?",
     a: "The 30 days are for your first company. Companies you add after that start on their plan straight away.",
+  },
+  {
+    q: "Is invoicing really free?",
+    a: "Yes. Invoicing on its own is $0 for good and needs no card: every kind of document, six templates, email, reminders, recurring invoices and Pay now (with a 1% platform fee on card payments). Every paid plan includes it too. Invoicing Pro ($9 a month, $15 with Books, included in Seller Plus) adds your own templates, no badge, no platform fee and the extras for sending a lot of invoices.",
   },
   {
     q: "Can I buy only review requests?",

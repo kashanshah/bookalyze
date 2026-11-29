@@ -1,4 +1,4 @@
-import { BILLING_PACKAGES, TRIAL_DAYS } from "@bookalyze/core";
+import { BILLING_PACKAGES, type PackageKey, TRIAL_DAYS } from "@bookalyze/core";
 import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -7,6 +7,11 @@ import { ButtonLink } from "@/components/button";
 import { ClosingCta } from "@/components/cta";
 import { Faq } from "@/components/faq";
 import { GuideLinks } from "@/components/guide-links";
+import {
+  InvoiceLivePreview,
+  PayNowPreview,
+  TemplatesPreview,
+} from "@/components/invoicing-previews";
 import {
   AssistantChatPreview,
   BankMatchPreview,
@@ -22,12 +27,15 @@ import {
 } from "@/components/previews";
 import { Checklist, Section, SectionHeading } from "@/components/section";
 import { FEATURES, type FeaturePicture, feature } from "@/content/features";
-import { SIGN_UP_URL } from "@/lib/site";
+import { INVOICING_SIGN_UP_URL, SIGN_UP_URL } from "@/lib/site";
 
 const PICTURES: Record<FeaturePicture, () => React.ReactNode> = {
   assistant: AssistantChatPreview,
   reviews: ReviewsPreview,
   invoice: InvoicePreview,
+  "invoice-live": InvoiceLivePreview,
+  templates: TemplatesPreview,
+  "pay-now": PayNowPreview,
   settlement: SettlementPreview,
   bank: BankMatchPreview,
   lots: LotsPreview,
@@ -68,7 +76,7 @@ export default async function FeaturePage({ params }: { params: Promise<{ slug: 
   if (!f) notFound();
   // The plans that include it, cheapest first, straight from the app's billing catalogue.
   const plans = Object.values(BILLING_PACKAGES)
-    .filter((p) => p.modules.includes(f.module))
+    .filter((p) => (f.plans ? f.plans.includes(p.key as PackageKey) : p.modules.includes(f.module)))
     .sort((a, b) => Number(a.monthly) - Number(b.monthly));
   const Picture = f.picture ? PICTURES[f.picture] : null;
   const howTo = f.guides[0];
@@ -89,7 +97,7 @@ export default async function FeaturePage({ params }: { params: Promise<{ slug: 
           <SectionHeading as="h1" align="start" title={f.name} lead={f.tagline} />
           <p className="max-w-2xl text-pretty text-muted-foreground leading-relaxed">{f.intro}</p>
           <div className="flex flex-wrap gap-3">
-            <ButtonLink href={SIGN_UP_URL} size="lg">
+            <ButtonLink href={f.free ? INVOICING_SIGN_UP_URL : SIGN_UP_URL} size="lg">
               Start free
               <ArrowRight className="rtl:rotate-180" />
             </ButtonLink>
@@ -113,15 +121,20 @@ export default async function FeaturePage({ params }: { params: Promise<{ slug: 
               >
                 <span className="font-medium">{p.name}</span>
                 <span className="tabular-nums">
-                  <span className="font-semibold">{dollars(p.monthly)}</span>
-                  <span className="text-muted-foreground text-xs"> a month</span>
+                  <span className="font-semibold">
+                    {p.monthly === "0.00" ? "Free" : dollars(p.monthly)}
+                  </span>
+                  {p.monthly === "0.00" ? null : (
+                    <span className="text-muted-foreground text-xs"> a month</span>
+                  )}
                 </span>
               </li>
             ))}
           </ul>
           <p className="text-muted-foreground text-sm leading-6">
-            Per company, in US dollars. {TRIAL_DAYS} days free with everything included; cancel any
-            time.{" "}
+            {f.free
+              ? "Per company, in US dollars. Free invoicing needs no card and never ends; every other plan includes it too."
+              : `Per company, in US dollars. ${TRIAL_DAYS} days free with everything included; cancel any time.`}{" "}
             <Link
               href="/pricing"
               className="font-medium text-primary underline-offset-4 hover:underline"

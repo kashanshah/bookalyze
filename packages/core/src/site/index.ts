@@ -25,6 +25,24 @@ export const SITE_FEATURES: readonly SiteMenuLink[] = [
     hint: "Your books inside ChatGPT, Claude and Gemini",
   },
   {
+    label: "Invoicing",
+    on: "site",
+    path: "/features/invoicing",
+    hint: "Invoices, quotes and every document, free",
+  },
+  {
+    label: "Invoice templates",
+    on: "site",
+    path: "/features/invoice-templates",
+    hint: "Six built-in designs, or your own",
+  },
+  {
+    label: "Online payments",
+    on: "site",
+    path: "/features/online-payments",
+    hint: "A Pay now button on every invoice",
+  },
+  {
     label: "Amazon review requests",
     on: "site",
     path: "/features/review-requests",
@@ -95,6 +113,7 @@ export const SITE_FEATURES: readonly SiteMenuLink[] = [
 /** The site's top navigation. */
 export const SITE_NAV: readonly SiteNavItem[] = [
   { label: "AI assistants", on: "site", path: "/features/ai-assistants" },
+  { label: "Invoicing", on: "site", path: "/invoicing" },
   { label: "Marketplaces", on: "site", path: "/marketplaces" },
   { label: "Features", on: "site", path: "/features", menu: SITE_FEATURES },
   { label: "Pricing", on: "site", path: "/pricing" },
@@ -125,6 +144,8 @@ export const SITE_FOOTER_COLUMNS: readonly { title: string; links: readonly Site
       { label: "AI assistants", on: "site", path: "/features/ai-assistants" },
       { label: "Marketplaces", on: "site", path: "/marketplaces" },
       { label: "Features", on: "site", path: "/features" },
+      { label: "Invoicing", on: "site", path: "/invoicing" },
+      { label: "Free invoice generator", on: "site", path: "/tools/invoice-generator" },
       { label: "Review requests", on: "site", path: "/features/review-requests" },
       { label: "Amazon invoices", on: "site", path: "/features/amazon-invoices" },
       { label: "Pricing", on: "site", path: "/pricing" },
@@ -136,6 +157,7 @@ export const SITE_FOOTER_COLUMNS: readonly { title: string; links: readonly Site
     title: "Resources",
     links: [
       { label: "Guides", on: "site", path: "/guides" },
+      { label: "Blog", on: "site", path: "/blog" },
       {
         label: "Connect ChatGPT, Claude or Gemini",
         on: "site",

@@ -1,6 +1,8 @@
+import { POSTS } from "../content/blog";
 import { COUNTRIES } from "../content/countries";
 import { FEATURES } from "../content/features";
 import { GUIDES } from "../content/guides";
+import { GENERATOR_PAGES } from "../content/invoice-templates";
 import { MARKETPLACES } from "../content/marketplaces";
 import { SITE_URL } from "./site";
 
@@ -10,6 +12,9 @@ export type SitemapEntry = { url: string; priority: number };
 export function sitemapEntries(base = SITE_URL): SitemapEntry[] {
   const pages: { path: string; priority: number }[] = [
     { path: "", priority: 1 },
+    { path: "/invoicing", priority: 0.9 },
+    { path: "/tools/invoice-generator", priority: 0.8 },
+    ...GENERATOR_PAGES.map((p) => ({ path: `/tools/invoice-generator/${p.slug}`, priority: 0.7 })),
     { path: "/features", priority: 0.8 },
     ...FEATURES.map((f) => ({ path: `/features/${f.slug}`, priority: 0.7 })),
     { path: "/pricing", priority: 0.8 },
@@ -19,6 +24,8 @@ export function sitemapEntries(base = SITE_URL): SitemapEntry[] {
     ...COUNTRIES.map((c) => ({ path: `/sellers/${c.slug}`, priority: 0.8 })),
     { path: "/guides", priority: 0.7 },
     ...GUIDES.map((g) => ({ path: `/guides/${g.slug}`, priority: 0.6 })),
+    { path: "/blog", priority: 0.6 },
+    ...POSTS.map((p) => ({ path: `/blog/${p.slug}`, priority: 0.6 })),
     { path: "/developers", priority: 0.6 },
     { path: "/help", priority: 0.6 },
     { path: "/contact", priority: 0.5 },

@@ -1,6 +1,13 @@
 import { BILLING_PACKAGES } from "@bookalyze/core";
 import { describe, expect, it } from "vitest";
-import { PACKAGES, REVIEWS_ONLY, SELLER_EXTRAS } from "./pricing";
+import {
+  BOOKS_INVOICING_PRO,
+  INVOICING_FREE,
+  INVOICING_PRO,
+  PACKAGES,
+  REVIEWS_ONLY,
+  SELLER_EXTRAS,
+} from "./pricing";
 
 /** The site's prices are the app's (packages/core billing), so they can't drift apart. */
 describe("pricing", () => {
@@ -27,5 +34,19 @@ describe("pricing", () => {
       usd(only.monthly),
       usd(only.yearly),
     ]);
+  });
+
+  it("shows the app's invoicing packages: free, Pro, and Books with Pro", () => {
+    const keys = [
+      [INVOICING_FREE, "invoicing_free"],
+      [INVOICING_PRO, "invoicing_pro"],
+      [BOOKS_INVOICING_PRO, "books_invoicing_pro"],
+    ] as const;
+    for (const [shown, key] of keys) {
+      const item = BILLING_PACKAGES[key];
+      expect(shown.name).toBe(item.name);
+      expect([shown.monthly, shown.yearly]).toEqual([usd(item.monthly), usd(item.yearly)]);
+    }
+    expect(BILLING_PACKAGES.seller_plus.modules).toContain("invoicing_pro");
   });
 });
