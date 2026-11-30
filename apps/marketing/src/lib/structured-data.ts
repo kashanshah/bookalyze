@@ -64,15 +64,9 @@ const monthly = (name: string, price: number, description: string) => ({
   name,
   price: usd(price),
   priceCurrency: "USD",
-  description,
+  // Google rejects UnitPriceSpecification on software offers, so the billing period is in words.
+  description: price ? `${description} Billed per company per month.` : description,
   url: `${SITE_URL}/pricing`,
-  priceSpecification: {
-    "@type": "UnitPriceSpecification",
-    price: usd(price),
-    priceCurrency: "USD",
-    unitText: "per company per month",
-    billingDuration: "P1M",
-  },
 });
 
 /** The product and its prices, from the same table as the pricing page. Home and Pricing. */
