@@ -72,15 +72,21 @@ async function company(
   return orgId;
 }
 
+// Issued documents must carry a number (check documents_numbered_when_issued).
+let documentNumber = 0;
+
 async function issued(
   orgId: string,
   issuedAt: Date,
   extra: Partial<typeof schema.documents.$inferInsert> = {},
 ) {
+  documentNumber += 1;
   await owner.db.insert(schema.documents).values({
     organizationId: orgId,
     kind: "invoice",
     status: "sent",
+    number: documentNumber,
+    numberText: `INV-${String(documentNumber).padStart(4, "0")}`,
     currency: "USD",
     issueDate: issuedAt.toISOString().slice(0, 10),
     issuedAt,
