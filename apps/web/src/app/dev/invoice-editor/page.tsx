@@ -72,6 +72,14 @@ export default async function InvoiceEditorDevPage({
           showOnPdf: true,
         },
         { key: "phase", label: "Phase", type: "text", on: "line", options: [], showOnPdf: true },
+        {
+          key: "bank_details",
+          label: "Bank details",
+          type: "textarea",
+          on: "document",
+          options: [],
+          showOnPdf: true,
+        },
       ]
     : [];
   const today = "2026-11-29";
@@ -104,7 +112,13 @@ export default async function InvoiceEditorDevPage({
       shipTo: null,
       exportDetails: null,
       template: "",
-      customFields: pro ? { project_code: "PRJ-118", site: "Toronto studio" } : {},
+      customFields: pro
+        ? {
+            project_code: "PRJ-118",
+            site: "Toronto studio",
+            bank_details: "Column National Association\nAccount 1234567\nRouting 121145349",
+          }
+        : {},
       schedule: pro
         ? [
             { label: "Deposit", kind: "percent", value: "30", dueDate: today },

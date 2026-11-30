@@ -162,12 +162,13 @@ ${design.accentBar === "top" ? `@page :first { ${["top-left-corner", "top-left",
 /* Parties and details */
 .parties { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 20pt; align-items: start; }
 .party .name { font-size: 1.1em; font-weight: 600; }
-.party .line { color: var(--muted); }
+.party .line { color: var(--muted); white-space: pre-line; }
 .party .empty { color: var(--muted); font-style: italic; }
 .meta-list { display: grid; gap: 3pt; }
 .meta-list .row { display: flex; justify-content: space-between; gap: 12pt; }
 .meta-list .row .label { color: var(--muted); }
 .meta-list .row .value { font-weight: 600; text-align: end; white-space: nowrap; }
+.meta-list .row .value.lines { white-space: pre-line; }
 .meta-list .label .ar { margin-inline-start: 4pt; font-size: 0.95em; }
 .meta-panel { background: var(--panel); border-radius: var(--radius); padding: 10pt 12pt; }
 .meta-grid { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
@@ -175,7 +176,7 @@ ${design.accentBar === "top" ? `@page :first { ${["top-left-corner", "top-left",
 .meta-grid .cell:last-child { border-inline-end: 0; }
 .meta-grid .label { font-size: 0.78em; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
 .meta-grid .label .ar { text-transform: none; letter-spacing: 0; display: block; }
-.meta-grid .value { font-weight: 600; margin-top: 2pt; }
+.meta-grid .value { font-weight: 600; margin-top: 2pt; white-space: pre-line; }
 
 /* Lines */
 table.lines { width: 100%; border-collapse: collapse; }
@@ -183,7 +184,7 @@ table.lines th { font-size: 0.78em; font-weight: 600; text-transform: ${upper}; 
 table.lines th .ar { display: block; text-transform: none; letter-spacing: 0; font-size: 1.1em; font-weight: 700; margin-top: 1pt; }
 table.lines th.num { text-align: end; }
 table.lines td { padding: 6pt 8pt; vertical-align: top; }
-table.lines td.nowrap { white-space: nowrap; }
+table.lines td.field.nowrap { white-space: nowrap; }
 table.lines tr { break-inside: avoid; }
 table.lines thead { display: table-header-group; }
 table.lines.head-accent th { background: var(--accent); color: var(--on-accent); }
@@ -196,7 +197,8 @@ table.lines.rows-striped tbody tr.item:nth-child(even) td { background: var(--pa
 table.lines td.desc { width: 100%; }
 table.lines .desc .main { font-weight: 500; }
 table.lines .desc .more { color: var(--muted); white-space: pre-line; }
-table.lines .desc .sub { color: var(--muted); font-size: 0.88em; margin-top: 1pt; }
+table.lines .desc .sub { color: var(--muted); font-size: 0.88em; margin-top: 1pt; white-space: pre-line; }
+table.lines td.field { white-space: pre-line; }
 table.lines td.pos { color: var(--muted); width: 1%; }
 table.lines tr.heading td { font-weight: 600; padding-top: 10pt; color: var(--text); }
 table.lines tr.text td { color: var(--muted); white-space: pre-line; }
@@ -378,7 +380,7 @@ function metaHtml(model: RenderModel, block: MetaBlock, bilingual: boolean): str
   return `<div class="meta-list${block.style === "panel" ? " meta-panel" : ""}">${rows
     .map(
       (r) =>
-        `<div class="row"><span class="label">${bi(r.label, bilingual)}</span><span class="value">${escapeHtml(r.value)}</span></div>`,
+        `<div class="row"><span class="label">${bi(r.label, bilingual)}</span><span class="value${r.value.includes("\n") ? " lines" : ""}">${escapeHtml(r.value)}</span></div>`,
     )
     .join("")}</div>`;
 }
@@ -461,7 +463,7 @@ function cell(
   if (key) {
     const value = line.customFields.find((f) => f.key === key)?.value ?? "";
     // Short values (codes, dates) stay on one line; longer text wraps like the description.
-    return `<td class="field${value.length <= 20 ? " nowrap" : ""}">${escapeHtml(value)}</td>`;
+    return `<td class="field${value.length <= 20 && !value.includes("\n") ? " nowrap" : ""}">${escapeHtml(value)}</td>`;
   }
   switch (column as BuiltinLineColumn) {
     case "position":
