@@ -4,7 +4,10 @@
  * Bookalyze, what does it cost, who makes it". Everything here comes from the same content the pages
  * show (pricing.ts, FAQs, guides), so the two can't drift apart.
  */
+
+import { ratingSummary } from "@bookalyze/core";
 import { INVOICING_FREE, INVOICING_PRO, PACKAGES, REVIEWS_ONLY } from "../content/pricing";
+import type { SiteReview } from "./reviews";
 import { CONTACT_EMAIL, SIGN_UP_URL, SITE_URL } from "./site";
 
 export type JsonLdObject = Record<string, unknown>;
@@ -69,8 +72,42 @@ const monthly = (name: string, price: number, description: string) => ({
   url: `${SITE_URL}/pricing`,
 });
 
-/** The product and its prices, from the same table as the pricing page. Home and Pricing. */
-export function softwareApplication(base = SITE_URL): JsonLdObject {
+/** How many reviews the page shows, and so how many go in its structured data. */
+export const REVIEWS_SHOWN = 9;
+
+/**
+ * The stars and reviews, when there are published ones. Google needs them to be the reviews the
+ * page shows (components/customer-reviews.tsx), written on this site, never copied from G2.
+ */
+function ratings(reviews: readonly SiteReview[]): JsonLdObject {
+  const summary = ratingSummary(reviews);
+  if (!summary) return {};
+  return {
+    aggregateRating: {
+      "@type": "AggregateRating",
+      ratingValue: summary.average,
+      ratingCount: summary.count,
+      bestRating: 5,
+      worstRating: 1,
+    },
+    review: reviews.slice(0, REVIEWS_SHOWN).map((r) => ({
+      "@type": "Review",
+      reviewRating: { "@type": "Rating", ratingValue: r.rating, bestRating: 5, worstRating: 1 },
+      author: { "@type": "Person", name: r.displayName },
+      datePublished: r.publishedAt.slice(0, 10),
+      ...(r.comment ? { reviewBody: r.comment } : {}),
+    })),
+  };
+}
+
+/**
+ * The product and its prices, from the same table as the pricing page, and its published reviews.
+ * Home and Pricing.
+ */
+export function softwareApplication(
+  base = SITE_URL,
+  reviews: readonly SiteReview[] = [],
+): JsonLdObject {
   return {
     "@type": "SoftwareApplication",
     "@id": id("software", base),
@@ -99,6 +136,7 @@ export function softwareApplication(base = SITE_URL): JsonLdObject {
       monthly(REVIEWS_ONLY.name, REVIEWS_ONLY.monthly, REVIEWS_ONLY.forWhom),
       monthly(INVOICING_PRO.name, INVOICING_PRO.monthly, INVOICING_PRO.forWhom),
     ],
+    ...ratings(reviews),
   };
 }
 

@@ -18,6 +18,7 @@ import Link from "next/link";
 import { ButtonLink } from "@/components/button";
 import { CountryCards } from "@/components/countries";
 import { ClosingCta } from "@/components/cta";
+import { CustomerReviews } from "@/components/customer-reviews";
 import { Faq, type Question } from "@/components/faq";
 import { MoneyFlow } from "@/components/flow";
 import { InView } from "@/components/in-view";
@@ -38,6 +39,7 @@ import {
   WisePreview,
 } from "@/components/previews";
 import { Checklist, Section, SectionHeading } from "@/components/section";
+import { publishedReviews } from "@/lib/reviews";
 import { cn, SIGN_UP_URL } from "@/lib/site";
 import { softwareApplication } from "@/lib/structured-data";
 
@@ -160,10 +162,14 @@ const FAQ: Question[] = [
   },
 ];
 
-export default function HomePage() {
+// Published reviews come from the app; the page is rebuilt with them at most once an hour.
+export const revalidate = 3600;
+
+export default async function HomePage() {
+  const reviews = await publishedReviews();
   return (
     <>
-      <JsonLd data={[softwareApplication()]} />
+      <JsonLd data={[softwareApplication(undefined, reviews)]} />
       {/* Hero: the message centred, the product below it */}
       <section className="relative overflow-hidden">
         <div
@@ -516,8 +522,10 @@ export default function HomePage() {
         </div>
       </Section>
 
+      <CustomerReviews reviews={reviews} tint />
+
       {/* FAQ */}
-      <Section tint className="grid gap-12">
+      <Section tint={!reviews.length} className="grid gap-12">
         <SectionHeading eyebrow="Questions" title="Frequently asked" />
         <Faq items={FAQ} />
       </Section>

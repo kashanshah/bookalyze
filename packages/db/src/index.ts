@@ -37,6 +37,7 @@ export * from "./noon-stock";
 export * from "./noon-transactions";
 export * from "./oauth";
 export * from "./prices";
+export * from "./product-reviews";
 export * from "./purchase-books";
 export * from "./purchase-payments";
 export * from "./purchasing";

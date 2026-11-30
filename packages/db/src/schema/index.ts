@@ -11,6 +11,7 @@ export * from "./imports";
 export * from "./inventory";
 export * from "./invoicing";
 export * from "./organization";
+export * from "./product-reviews";
 export * from "./reconciliation";
 export * from "./reference";
 export * from "./stripe-connect";

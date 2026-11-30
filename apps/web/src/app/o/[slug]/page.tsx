@@ -24,6 +24,7 @@ import { AssistantRemindersSlot } from "./assistant-reminders-slot";
 import { AssistantsNudge } from "./assistants-nudge";
 import { Attention, AttentionSkeleton } from "./attention";
 import { HideGettingStarted } from "./hide-getting-started";
+import { ReviewAskSlot } from "./review-ask-slot";
 import { SalesGlance } from "./sales-glance";
 
 function greeting(hour: number) {
@@ -214,6 +215,10 @@ export default async function OrgHomePage({
 
       <Suspense fallback={null}>
         <AssistantsNudge userId={ctx.session.user.id} base={base} company={ctx.org.name} />
+      </Suspense>
+
+      <Suspense fallback={null}>
+        <ReviewAskSlot user={ctx.session.user} slug={slug} helpHref={`${base}/help`} />
       </Suspense>
 
       {showCommerce && p ? (

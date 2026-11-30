@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   title: { template: "%s · Admin", default: "Admin" },
 };
 
-/** Overview, People, the support desk and Growth, for platform admins only (everyone else gets a 404). */
+/** Overview, People, the support desk, Growth and Reviews, for platform admins only (everyone else gets a 404). */
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   await requireSupportAgent();
   return (
@@ -34,6 +34,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             </Link>
             <Link href="/admin/growth" className="text-muted-foreground hover:text-foreground">
               Growth
+            </Link>
+            <Link href="/admin/reviews" className="text-muted-foreground hover:text-foreground">
+              Reviews
             </Link>
             <Link href="/" className="text-muted-foreground hover:text-foreground">
               Back to app

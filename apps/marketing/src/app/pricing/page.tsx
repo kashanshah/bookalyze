@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ClosingCta } from "@/components/cta";
+import { CustomerReviews } from "@/components/customer-reviews";
 import { Faq, type Question } from "@/components/faq";
 import { JsonLd } from "@/components/json-ld";
 import { Checklist, Section, SectionHeading } from "@/components/section";
+import { publishedReviews } from "@/lib/reviews";
 import { CONTACT_EMAIL } from "@/lib/site";
 import { breadcrumbs, softwareApplication } from "@/lib/structured-data";
 import { PricingTable } from "./pricing-table";
@@ -92,10 +94,16 @@ const FAQ: Question[] = [
   },
 ];
 
-export default function PricingPage() {
+// Published reviews come from the app; the page is rebuilt with them at most once an hour.
+export const revalidate = 3600;
+
+export default async function PricingPage() {
+  const reviews = await publishedReviews();
   return (
     <>
-      <JsonLd data={[softwareApplication(), breadcrumbs([["Pricing", "/pricing"]])]} />
+      <JsonLd
+        data={[softwareApplication(undefined, reviews), breadcrumbs([["Pricing", "/pricing"]])]}
+      />
       <Section className="grid gap-14">
         <div className="fade-in-0 slide-in-from-bottom-3 animate-in duration-700">
           <SectionHeading
@@ -114,7 +122,9 @@ export default function PricingPage() {
         </div>
       </Section>
 
-      <Section tint className="grid gap-12">
+      <CustomerReviews reviews={reviews} tint />
+
+      <Section tint={!reviews.length} className="grid gap-12">
         <SectionHeading eyebrow="Questions" title="About pricing" />
         <Faq items={FAQ} />
       </Section>

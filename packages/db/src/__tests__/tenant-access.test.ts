@@ -51,6 +51,11 @@ const REVIEWED_DIRECT_USE = [
   "app/admin/growth/page.tsx", // platform_funnel(), platform_signup_sources() and platform_invoicing(): totals only, for platform admins
   "app/admin/people/page.tsx", // platform_people(): sign-ups for platform admins, never a company's books
   "app/admin/page.tsx", // platform_overview() and platform_daily(): totals only, for platform admins
+  "app/admin/reviews/page.tsx", // product_reviews via withSupportDesk() (listProductReviews), user, organization names
+  "app/admin/reviews/actions.ts", // product_reviews via withSupportDesk() (setProductReviewStatus)
+  "app/o/[slug]/review-actions.ts", // product_reviews via withUser() (saveProductReview); no tenant data
+  "server/product-reviews.ts", // product_reviews via withUser() (myProductReview); no tenant data
+  "app/api/public/reviews/route.ts", // published_product_reviews(): what bookalyze.com shows, no person or company
 ];
 
 const webSrc = fileURLToPath(new URL("../../../../apps/web/src", import.meta.url));
