@@ -15,6 +15,7 @@ import {
   lineNaColumns,
   parseCustomFieldDefs,
   parseEarlyDiscount,
+  payNowTurnedOff,
   readCustomFieldValues,
   readDocumentEarlyDiscount,
   readSchedule,
@@ -35,6 +36,7 @@ import { referenceOptions } from "@/lib/reference-options";
 import { inOrg } from "@/server/accounting";
 import { hasInvoicingPro, type InvoicingContext } from "@/server/invoicing";
 import { loadPreviewContext } from "@/server/invoicing-render";
+import { connectReady } from "@/server/stripe-connect";
 import type { EditorData, EditorValues } from "./editor-types";
 
 /** The editor's values for a stored draft. */
@@ -79,6 +81,7 @@ export function valuesOfDocument(doc: DocumentDetail): EditorValues {
       dueDate,
     })),
     earlyDiscount: editorEarlyDiscount(data),
+    payNow: !payNowTurnedOff(data),
     paidIntoAccountId: "",
     paidMethod: "card",
     lines: doc.lines.map((l) => {
@@ -170,6 +173,7 @@ export async function loadEditorData(
         customFields: {},
         schedule: [],
         earlyDiscount: { mode: "default", percent: "", days: "" },
+        payNow: true,
         lines: [],
         paidIntoAccountId: "",
         paidMethod: "card",
@@ -236,6 +240,10 @@ export async function loadEditorData(
     earlyDiscountDefault: hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.earlyDiscounts)
       ? parseEarlyDiscount(settings?.earlyDiscount)
       : null,
+    payNowReady:
+      connectReady() &&
+      Boolean(settings?.stripeAccountId) &&
+      settings?.stripeAccountStatus === "active",
     assetPrefixes: preview.assetPrefixes,
     preview: {
       seller: preview.seller,

@@ -19,6 +19,7 @@ import {
   type LateFeeRule,
   lateFeeSummary,
   parseDecimal,
+  payNowTurnedOff,
   type RecurringFrequency,
   recurringPreview,
   renderStatementHtml,
@@ -339,7 +340,10 @@ async function deliver(
   if (!doc.shareToken) return fail("Issue it first, then send it.");
   const url = hostedUrl(doc.shareToken);
   const vars = varsFor(ctx, doc, today(ctx), url);
-  const payNow = Boolean(settings?.stripeAccountId) && settings?.stripeAccountStatus === "active";
+  const payNow =
+    Boolean(settings?.stripeAccountId) &&
+    settings?.stripeAccountStatus === "active" &&
+    !payNowTurnedOff(doc.data);
   const parts = partsFor(input.emailKind, doc, vars, loaded.relatedNumber, payNow);
   const { company, attachments } = emailBrandOf(brand, sellerName(doc, ctx));
 

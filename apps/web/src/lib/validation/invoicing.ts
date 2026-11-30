@@ -164,6 +164,11 @@ export const documentInputSchema = z
     customFields: customFieldValues,
     schedule: scheduleSchema,
     earlyDiscount: earlyDiscountInputSchema,
+    /** Pay now on this document (on unless turned off; only shows once Stripe is connected). */
+    payNow: z
+      .boolean()
+      .nullish()
+      .transform((v) => v ?? true),
     lines: z.array(documentLineSchema).max(500, "At most 500 lines."),
   })
   .superRefine((value, ctx) => {

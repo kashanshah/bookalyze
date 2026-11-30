@@ -15,6 +15,7 @@ import {
 } from "../early-discount";
 import { documentKindInfo, type InvoiceDocumentKind } from "../kinds";
 import { lineNaColumns } from "../line-na";
+import { payNowTurnedOff } from "../pay-now";
 import { applyPaymentsToSchedule, type MilestoneState, readSchedule } from "../schedules";
 import type { DocumentStatus } from "../status";
 import { isPaymentTerms, PAYMENT_TERMS_LABELS } from "../terms";
@@ -487,6 +488,8 @@ export function buildRenderModel(input: RenderInput): RenderModel {
   const defs =
     document.status === "draft" && settings.customFieldDefs ? settings.customFieldDefs : null;
   const labelsArabic = arabicLabels();
+  // Pay now can be turned off on one document (core `payNowTurnedOff`).
+  const payNowShown = documentKindInfo(document.kind).payable && !payNowTurnedOff(document.data);
   const pair = (key: keyof ResolvedLabels): LabelPair => ({
     en: labels[key],
     ar: labelsArabic[key],
@@ -774,8 +777,8 @@ export function buildRenderModel(input: RenderInput): RenderModel {
     brandFooter: str(brand.footer),
     payment: {
       instructions: info.payable ? str(settings.paymentInstructions) : "",
-      payNowUrl: info.payable ? str(settings.payNow?.url) : "",
-      payNowEnabled: info.payable && Boolean(settings.payNow?.enabled),
+      payNowUrl: payNowShown ? str(settings.payNow?.url) : "",
+      payNowEnabled: payNowShown && Boolean(settings.payNow?.enabled),
     },
     brand: {
       accent,

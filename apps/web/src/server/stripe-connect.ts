@@ -22,6 +22,7 @@ import {
   nextMilestoneDue,
   PAY_NOW_SOURCE,
   parseDecimal,
+  payNowTurnedOff,
   platformFeeAmount,
   platformFeePercent,
   readSchedule,
@@ -378,6 +379,7 @@ export function payNowOpen(
 ): boolean {
   if (!connectReady() || !settings?.stripeAccountId) return false;
   if (settings.stripeAccountStatus !== "active") return false;
+  if (payNowTurnedOff(doc.data)) return false;
   const info = documentKindInfo(doc.kind as InvoiceDocumentKind);
   if (!info.payable || !isOpen(doc.status as never)) return false;
   return toStripeAmount(payNowCharge(doc), doc.currency) !== null;

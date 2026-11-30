@@ -7,6 +7,16 @@ import { FREE_PLATFORM_FEE_PERCENT } from "./plans";
  * webhook event means for the books. The web app does the calls and the writes.
  */
 
+/**
+ * Pay now turned off on one document (`data.payNow === false`): no Pay now button on its PDF or
+ * hosted page, no "View and pay" in its emails, and its pay link refuses. On by default.
+ */
+export function payNowTurnedOff(data: unknown): boolean {
+  return (
+    typeof data === "object" && data !== null && (data as { payNow?: unknown }).payNow === false
+  );
+}
+
 // ---------------------------------------------------------------------------------------------
 // Stripe amounts
 
