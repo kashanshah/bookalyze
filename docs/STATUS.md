@@ -1517,6 +1517,14 @@ Branch `claude/invoice-line-na`. No migration: the choice lives in `document_lin
   links to Settings → Custom fields. The preview sample gives every priced line made-up values.
 - Dev: `/dev/invoice-designer` has two line fields (`?fields=0` for none).
 
+### Invoice editor: replace and delete presets (2026-12-01)
+
+The server could already update (`savePresetFor` with an id) and delete (`removePreset`) presets;
+the editor now offers both. "Save these details as a preset…" asks for a new preset or which one
+to replace (replacing doesn't count toward free invoicing's limit, so at the limit the dialog opens
+on Replace instead of the upgrade). Presets → "Manage presets…" lists them, each with Delete and an
+inline Keep / Delete check.
+
 ### Custom fields: long text (2026-12-01)
 
 A fifth custom field type, `textarea` ("Long text (several lines)"): a multi-line box in the
