@@ -8,8 +8,16 @@ import type { NextConfig } from "next";
 config({ path: resolve(process.cwd(), "../../.env.local"), quiet: true });
 config({ path: resolve(process.cwd(), "../../.env"), quiet: true });
 
-/** What printing a document PDF needs on disk (src/server/pdf-render.ts). */
-const PDF_FILES = ["./public/invoice-fonts/**", "./node_modules/@sparticuz/chromium/bin/**"];
+/**
+ * What printing a document PDF needs on disk (src/server/pdf-render.ts). The Chromium binary is
+ * named by its real path in pnpm's store: `apps/web/node_modules/@sparticuz/chromium` is only a
+ * symlink, and tracing through it ships `bin/` where the running package never looks
+ * ("…/.pnpm/@sparticuz+chromium@…/bin does not exist").
+ */
+const PDF_FILES = [
+  "./public/invoice-fonts/**",
+  "../../node_modules/.pnpm/@sparticuz+chromium@*/node_modules/@sparticuz/chromium/bin/**",
+];
 
 const nextConfig: NextConfig = {
   transpilePackages: ["@bookalyze/core", "@bookalyze/db"],
