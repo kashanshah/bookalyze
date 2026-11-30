@@ -252,14 +252,7 @@ function LineRow({
   onRemove: () => void;
 }) {
   const [more, setMore] = useState(
-    Boolean(
-      line.discount ||
-        line.unit ||
-        line.accountId ||
-        line.hsCode ||
-        line.origin ||
-        Object.values(line.customFields).some(Boolean),
-    ),
+    Boolean(line.discount || line.unit || line.accountId || line.hsCode || line.origin),
   );
   const [saving, startSaving] = useTransition();
   const err = (field: string) => errors[`lines.${index}.${field}`];
@@ -535,6 +528,27 @@ function LineRow({
           {err("quantity") ?? err("unitPrice") ?? err("taxRateIds")}
         </p>
       ) : null}
+      {priced && line.type !== "discount" && lineFieldDefs.length ? (
+        <div className="grid @3xl:grid-cols-4 @md:grid-cols-2 grid-cols-[minmax(0,1fr)] gap-3">
+          {lineFieldDefs.map((d) => (
+            <div key={d.key} className="grid grid-cols-[minmax(0,1fr)] gap-1">
+              <label htmlFor={`${line.key}-cf-${d.key}`} className="text-muted-foreground text-xs">
+                {d.label}
+              </label>
+              <CustomFieldInput
+                def={d}
+                id={`${line.key}-cf-${d.key}`}
+                value={line.customFields[d.key] ?? ""}
+                invalid={Boolean(err(`customFields.${d.key}`))}
+                onChange={(v) => onChange({ customFields: { ...line.customFields, [d.key]: v } })}
+              />
+              {err(`customFields.${d.key}`) ? (
+                <p className="text-destructive text-xs">{err(`customFields.${d.key}`)}</p>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      ) : null}
       {more && priced ? (
         <div className="grid @3xl:grid-cols-4 @md:grid-cols-2 grid-cols-[minmax(0,1fr)] gap-3 rounded-lg bg-muted/40 p-3">
           <div className="grid grid-cols-[minmax(0,1fr)] gap-1">
@@ -641,23 +655,6 @@ function LineRow({
               </div>
             </>
           ) : null}
-          {lineFieldDefs.map((d) => (
-            <div key={d.key} className="grid grid-cols-[minmax(0,1fr)] gap-1">
-              <label htmlFor={`${line.key}-cf-${d.key}`} className="text-muted-foreground text-xs">
-                {d.label}
-              </label>
-              <CustomFieldInput
-                def={d}
-                id={`${line.key}-cf-${d.key}`}
-                value={line.customFields[d.key] ?? ""}
-                invalid={Boolean(err(`customFields.${d.key}`))}
-                onChange={(v) => onChange({ customFields: { ...line.customFields, [d.key]: v } })}
-              />
-              {err(`customFields.${d.key}`) ? (
-                <p className="text-destructive text-xs">{err(`customFields.${d.key}`)}</p>
-              ) : null}
-            </div>
-          ))}
         </div>
       ) : null}
     </li>

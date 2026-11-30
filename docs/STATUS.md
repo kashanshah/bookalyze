@@ -1517,6 +1517,11 @@ Branch `claude/invoice-line-na`. No migration: the choice lives in `document_lin
   links to Settings → Custom fields. The preview sample gives every priced line made-up values.
 - Dev: `/dev/invoice-designer` has two line fields (`?fields=0` for none).
 
+### Invoice editor: line custom fields on every line (2026-12-01)
+
+Line custom fields (Settings → Fields and labels, "Each line") now show on each priced line under
+Tax, not inside the line's ⋯ → "Unit, discount, account…" panel where nobody found them.
+
 ### Invoices: Pay now on or off per document (2026-12-01)
 
 Branch `claude/pay-now-toggle`. No migration: an invoice that turns it off keeps
