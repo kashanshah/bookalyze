@@ -22,6 +22,7 @@ import { Faq, type Question } from "@/components/faq";
 import { MoneyFlow } from "@/components/flow";
 import { InView } from "@/components/in-view";
 import { InvoiceLivePreview } from "@/components/invoicing-previews";
+import { JsonLd } from "@/components/json-ld";
 import { MarketplaceCards } from "@/components/marketplaces";
 import { PainsGrid } from "@/components/pains";
 import {
@@ -38,6 +39,7 @@ import {
 } from "@/components/previews";
 import { Checklist, Section, SectionHeading } from "@/components/section";
 import { cn, SIGN_UP_URL } from "@/lib/site";
+import { softwareApplication } from "@/lib/structured-data";
 
 const CONNECTS = [
   "ChatGPT",
@@ -161,6 +163,7 @@ const FAQ: Question[] = [
 export default function HomePage() {
   return (
     <>
+      <JsonLd data={[softwareApplication()]} />
       {/* Hero: the message centred, the product below it */}
       <section className="relative overflow-hidden">
         <div

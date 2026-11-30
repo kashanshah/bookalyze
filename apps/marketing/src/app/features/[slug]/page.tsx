@@ -12,6 +12,7 @@ import {
   PayNowPreview,
   TemplatesPreview,
 } from "@/components/invoicing-previews";
+import { JsonLd } from "@/components/json-ld";
 import {
   AssistantChatPreview,
   BankMatchPreview,
@@ -28,6 +29,7 @@ import {
 import { Checklist, Section, SectionHeading } from "@/components/section";
 import { FEATURES, type FeaturePicture, feature } from "@/content/features";
 import { INVOICING_SIGN_UP_URL, SIGN_UP_URL } from "@/lib/site";
+import { breadcrumbs } from "@/lib/structured-data";
 
 const PICTURES: Record<FeaturePicture, () => React.ReactNode> = {
   assistant: AssistantChatPreview,
@@ -83,6 +85,14 @@ export default async function FeaturePage({ params }: { params: Promise<{ slug: 
 
   return (
     <>
+      <JsonLd
+        data={[
+          breadcrumbs([
+            ["Features", "/features"],
+            [f.name, `/features/${f.slug}`],
+          ]),
+        ]}
+      />
       <Section className="grid gap-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-start">
         <div className="fade-in-0 slide-in-from-bottom-3 grid animate-in gap-6 duration-700">
           <nav aria-label="Breadcrumb" className="text-muted-foreground text-sm">

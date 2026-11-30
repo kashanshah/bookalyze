@@ -10,7 +10,7 @@ import {
   resolveSchedule,
   type TaxRef,
 } from "@bookalyze/core";
-import type { EditorData, EditorValues } from "./editor-types";
+import { type EditorData, type EditorValues, effectiveLine } from "./editor-types";
 
 const NUMBER = /^-?\d{1,16}(\.\d{1,4})?$/;
 const num = (value: string) => (NUMBER.test(value.trim()) ? value.trim() : "0");
@@ -33,7 +33,7 @@ export function editorTotals(values: EditorValues, rates: EditorData["taxRates"]
       shipping: values.shipping.trim()
         ? { amount: num(values.shipping), taxes: taxes(values.shippingTaxRateIds) }
         : null,
-      lines: values.lines.map((l) => ({
+      lines: values.lines.map(effectiveLine).map((l) => ({
         type: l.type,
         quantity: isPricedLine(l.type) ? num(l.quantity) : "0",
         unitPrice: isPricedLine(l.type) ? num(l.unitPrice) : "0",
@@ -118,7 +118,7 @@ export function editorPreviewHtml(
           ...previewEarlyDiscount(values),
         },
       },
-      lines: values.lines.map((l) => ({
+      lines: values.lines.map(effectiveLine).map((l) => ({
         type: l.type,
         description: l.description,
         quantity: num(l.quantity),
@@ -131,6 +131,7 @@ export function editorPreviewHtml(
           hsCode: l.hsCode,
           origin: l.origin,
           weight: l.weight,
+          na: l.na,
           customFieldValues: l.customFields,
         },
       })),

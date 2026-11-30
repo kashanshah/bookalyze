@@ -1,0 +1,186 @@
+/**
+ * Schema.org structured data (JSON-LD) for the public site. Search engines use it for rich results
+ * and to know which company and product a page is about; AI assistants read it to answer "what is
+ * Bookalyze, what does it cost, who makes it". Everything here comes from the same content the pages
+ * show (pricing.ts, FAQs, guides), so the two can't drift apart.
+ */
+import { INVOICING_FREE, INVOICING_PRO, PACKAGES, REVIEWS_ONLY } from "../content/pricing";
+import { CONTACT_EMAIL, SIGN_UP_URL, SITE_URL } from "./site";
+
+export type JsonLdObject = Record<string, unknown>;
+
+const id = (name: string, base = SITE_URL) => `${base}/#${name}`;
+
+/**
+ * Bookalyze's listings on other sites. `sameAs` tells search engines and assistants that these
+ * pages describe the same product as this site. Add each new listing once it's live.
+ */
+export const LISTINGS = [
+  "https://www.g2.com/products/bookalyze/reviews",
+  "https://www.saashub.com/bookalyze",
+] as const;
+
+export const DESCRIPTION =
+  "Free invoicing for any business, and accounting for Amazon, Walmart, Noon and eBay sellers: settlements posted to the books, payouts matched to bank deposits, stock and FIFO cost of goods sold, profit per channel and per product after ads, for several companies in several countries.";
+
+/** The company behind the product. On every page, through the root layout. */
+export function organization(base = SITE_URL): JsonLdObject {
+  return {
+    "@type": "Organization",
+    "@id": id("organization", base),
+    name: "Bookalyze",
+    legalName: "Teknoffice Technologies Inc.",
+    url: base,
+    logo: `${base}/apple-touch-icon.png`,
+    email: CONTACT_EMAIL,
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: "1219 Quest Circle",
+      addressLocality: "Mississauga",
+      addressRegion: "ON",
+      postalCode: "L5N 8B9",
+      addressCountry: "CA",
+    },
+    sameAs: [...LISTINGS],
+  };
+}
+
+/** The site itself. On every page, through the root layout. */
+export function website(base = SITE_URL): JsonLdObject {
+  return {
+    "@type": "WebSite",
+    "@id": id("website", base),
+    name: "Bookalyze",
+    url: base,
+    publisher: { "@id": id("organization", base) },
+    inLanguage: "en",
+  };
+}
+
+const usd = (price: number) => price.toFixed(2);
+
+const monthly = (name: string, price: number, description: string) => ({
+  "@type": "Offer",
+  name,
+  price: usd(price),
+  priceCurrency: "USD",
+  // Google rejects UnitPriceSpecification on software offers, so the billing period is in words.
+  description: price ? `${description} Billed per company per month.` : description,
+  url: `${SITE_URL}/pricing`,
+});
+
+/** The product and its prices, from the same table as the pricing page. Home and Pricing. */
+export function softwareApplication(base = SITE_URL): JsonLdObject {
+  return {
+    "@type": "SoftwareApplication",
+    "@id": id("software", base),
+    name: "Bookalyze",
+    url: base,
+    description: DESCRIPTION,
+    applicationCategory: "BusinessApplication",
+    applicationSubCategory: "Accounting software",
+    operatingSystem: "Web browser",
+    installUrl: SIGN_UP_URL,
+    publisher: { "@id": id("organization", base) },
+    featureList: [
+      "Free invoicing: invoices, tax invoices, quotes, credit notes, receipts and recurring invoices",
+      "Amazon, Walmart, Noon and eBay settlements posted to the books",
+      "Marketplace payouts matched to bank deposits",
+      "Bank reconciliation, sales tax and multi-currency",
+      "Stock, purchase orders, landed cost and FIFO cost of goods sold",
+      "Profit per channel and per product, after ads",
+      "Several companies in several countries, each with its own books and team",
+      "Amazon review requests and buyer invoices",
+      "Use your books from ChatGPT, Claude or Gemini (MCP)",
+    ],
+    offers: [
+      monthly(INVOICING_FREE.name, INVOICING_FREE.monthly, INVOICING_FREE.forWhom),
+      ...PACKAGES.map((p) => monthly(p.name, p.monthly, p.forWhom)),
+      monthly(REVIEWS_ONLY.name, REVIEWS_ONLY.monthly, REVIEWS_ONLY.forWhom),
+      monthly(INVOICING_PRO.name, INVOICING_PRO.monthly, INVOICING_PRO.forWhom),
+    ],
+  };
+}
+
+/**
+ * A page's questions and answers. Only answers that are plain text go in: an answer written as
+ * markup can't be copied word for word, and the structured data must match what the page shows.
+ */
+export function faqPage(items: readonly { q: string; a: unknown }[]): JsonLdObject | undefined {
+  const plain = items.filter((i): i is { q: string; a: string } => typeof i.a === "string");
+  if (!plain.length) return undefined;
+  return {
+    "@type": "FAQPage",
+    mainEntity: plain.map((i) => ({
+      "@type": "Question",
+      name: i.q,
+      acceptedAnswer: { "@type": "Answer", text: i.a },
+    })),
+  };
+}
+
+/** The trail from Home to this page. Each step is `[name, path]`; the last is the page itself. */
+export function breadcrumbs(
+  steps: readonly (readonly [string, string])[],
+  base = SITE_URL,
+): JsonLdObject {
+  return {
+    "@type": "BreadcrumbList",
+    itemListElement: [["Home", ""] as const, ...steps].map(([name, path], i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      name,
+      item: `${base}${path}`,
+    })),
+  };
+}
+
+/** A how-to guide. Guides describe the app as it is, so there's no publish date to give. */
+export function guideArticle(
+  g: { slug: string; title: string; summary: string },
+  base = SITE_URL,
+): JsonLdObject {
+  const url = `${base}/guides/${g.slug}`;
+  return {
+    "@type": "TechArticle",
+    headline: g.title,
+    description: g.summary,
+    url,
+    mainEntityOfPage: url,
+    inLanguage: "en",
+    about: { "@id": id("software", base) },
+    author: { "@id": id("organization", base) },
+    publisher: { "@id": id("organization", base) },
+    image: `${base}/opengraph-image.png`,
+  };
+}
+
+/** A blog post, with its dates. */
+export function blogPosting(
+  p: { slug: string; title: string; summary: string; date: string; updated?: string },
+  base = SITE_URL,
+): JsonLdObject {
+  const url = `${base}/blog/${p.slug}`;
+  return {
+    "@type": "BlogPosting",
+    headline: p.title,
+    description: p.summary,
+    datePublished: p.date,
+    dateModified: p.updated ?? p.date,
+    url,
+    mainEntityOfPage: url,
+    inLanguage: "en",
+    author: { "@id": id("organization", base) },
+    publisher: { "@id": id("organization", base) },
+    image: `${base}/opengraph-image.png`,
+  };
+}
+
+/** One `<script type="application/ld+json">` body: objects joined in a graph. */
+export function jsonLdGraph(...objects: (JsonLdObject | undefined)[]): string {
+  const graph = objects.filter((o): o is JsonLdObject => o !== undefined);
+  return JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(
+    /</g,
+    "\\u003c",
+  );
+}

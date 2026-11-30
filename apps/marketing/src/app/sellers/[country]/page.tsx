@@ -5,11 +5,13 @@ import { notFound } from "next/navigation";
 import { ButtonLink } from "@/components/button";
 import { ClosingCta } from "@/components/cta";
 import { Faq } from "@/components/faq";
+import { JsonLd } from "@/components/json-ld";
 import { PainsGrid } from "@/components/pains";
 import { Section, SectionHeading } from "@/components/section";
 import { COUNTRIES, country } from "@/content/countries";
 import { marketplace } from "@/content/marketplaces";
 import { SIGN_UP_URL } from "@/lib/site";
+import { breadcrumbs } from "@/lib/structured-data";
 
 export function generateStaticParams() {
   return COUNTRIES.map((c) => ({ country: c.slug }));
@@ -37,6 +39,14 @@ export default async function CountryPage({ params }: { params: Promise<{ countr
 
   return (
     <>
+      <JsonLd
+        data={[
+          breadcrumbs([
+            ["Sellers", "/sellers"],
+            [c.name, `/sellers/${c.slug}`],
+          ]),
+        ]}
+      />
       <Section className="grid gap-8">
         <div className="fade-in-0 slide-in-from-bottom-3 grid animate-in gap-6 duration-700">
           <nav aria-label="Breadcrumb" className="text-muted-foreground text-sm">

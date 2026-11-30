@@ -1473,6 +1473,21 @@ Branch `claude/ai-invoicing`. No migration.
 - **Next:** invoicing-only companies have no screen to add a tax rate (Sales tax lives under
   Accounting), only `add_tax_rate`; the first-invoice guide still says Accounting → Sales tax.
 
+### Invoice lines: N/A columns (2026-11-30)
+
+Branch `claude/invoice-line-na`. No migration: the choice lives in `document_lines.data.na`
+(core `LINE_NA_COLUMNS`: quantity, unitPrice, discount, tax; `lineNaColumns()` reads it).
+
+- **Numbers follow the choice** (core `applyLineNa`, applied by the zod line schema and the editor's
+  `effectiveLine`): quantity N/A → 1, price N/A → 0 (the amount prints N/A too), discount N/A →
+  none, tax N/A → no taxes. Totals, posting and reports know nothing about N/A.
+- **Printout:** the render model prints the `notApplicable` label ("N/A" / "لا ينطبق") in those
+  columns; Pro label overrides can rename it.
+- **Editor:** line menu → "Doesn't apply (prints N/A)" with Qty (Hours on an hours line), Price
+  and amount, Discount, Tax. A N/A field shows a chip with ×; typing "N/A" in a box sets it.
+  Discount lines and headings can't use it. Copies keep `na`.
+- **Dev preview:** `/dev/invoice-editor` has a "Project management (included)" N/A line.
+
 ### Phase 3, slice 3: Amazon review requests
 
 - **Review requests module is live** (Features → Review requests, needs Commerce). Sidebar:
@@ -1962,7 +1977,14 @@ Branch `claude/ai-invoicing`. No migration.
   company they own: confirmed email, set up a company, gave a card, then in the trial, paying,
   payment failed, or cancelled (or cancelling); and the same by source. It reads totals through
   security-definer `platform_funnel()` and `platform_signup_sources()`, which never return a
-  person or a company, and leave out `PLATFORM_ADMIN_EMAILS`.
+  person or a company, and leave out `PLATFORM_ADMIN_EMAILS`. A company on free Invoicing (its
+  subscription has only the `invoicing_free` item) isn't "gave a card" or "paying", here or on
+  the Overview (migration `0112_invoicing_growth`).
+  **Invoicing** section, from `platform_invoicing()` (same migration): new companies now on free
+  Invoicing / with Invoicing Pro; companies whose first document was issued in the period;
+  companies issuing; documents issued (and invoices), made through the API or MCP (`source
+  api`), first emailed, paid in full; Pay now card payments. Amazon order invoices
+  (`marketplace_order`) and admins' companies are left out.
 - **Admin → Overview** (`/admin`, the admin area's home; "Admin dashboard" in a platform admin's
   account menu): people (new this week and in 30 days), active today / this week / in 30 days (a
   person is active on a day they signed in, by `session`, or changed something, by
@@ -1996,7 +2018,18 @@ Branch `claude/ai-invoicing`. No migration.
   - **Site** (`apps/marketing/src/lib/posthog.ts`, started from `growth.tsx`): a visitor ID in
     local storage only where `maySetSource` allows (otherwise memory, each page on its own),
     never a cookie; session recordings with inputs masked; `start_free_clicked` with the page and
-    where on it.
+    where on it. The free invoice generator (`components/invoice-generator.tsx`) sends
+    `invoice_generator_started` (first change in a visit) and `invoice_generator_downloaded`
+    (Download PDF), with the template and page only, to PostHog, GA and Vercel Analytics.
+  - **Server** (`apps/web/src/server/analytics.ts`, `productEvent()`): sent by the app's server
+    after the response (`after()`), so ad blockers can't drop them and API/MCP work counts.
+    `distinct_id` is the user ID (the same person as the browser's), or `company:<id>` for a
+    job or webhook; every event has `company` (ID), `via` (app / api / system), `internal`,
+    `surface: server`. Events: `document_created`, `document_issued` (kind, source, template),
+    `document_sent`, `document_pdf_downloaded` (downloads only, not inline views),
+    `invoice_payment_recorded` (method), `invoice_paid_online` (Pay now),
+    `plan_checkout_started` (package, interval, fromFreeInvoicing). Never amounts, names,
+    numbers or addresses.
 - **Google Analytics 4** on the site only (`apps/marketing/src/lib/ga.ts`, started from
   `growth.tsx`): property "bookalyze.com" (measurement ID `G-VJR5Q5V9QW`, override with
   `NEXT_PUBLIC_GA_ID`) under bookalyze.com@gmail.com, kashan0094@gmail.com also Administrator.
@@ -2007,6 +2040,19 @@ Branch `claude/ai-invoicing`. No migration.
   on bookalyze.com (`/?v=68713237329`, `/events.php?…`, `/stores.php?…`). The `.php` ones get
   Vercel's own 403; `/?<letter>=<8+ digits>` is rewritten to `/api/gone` (410, noindex) in
   `next.config.ts`, so Google drops them instead of indexing copies of the home page.
+- **Search and AI assistants (2026-11-30):** JSON-LD from `lib/structured-data.ts` through
+  `components/json-ld.tsx`, built from the same content as the pages: Organization (Teknoffice
+  Technologies Inc., address, `sameAs` = `LISTINGS`, add each new directory listing there) and
+  WebSite on every page; SoftwareApplication with every price on Home and Pricing; FAQPage
+  wherever `<Faq>` shows plain-text answers; BreadcrumbList on every nested page; TechArticle on
+  guides, BlogPosting on posts. Guides and posts name the social card. `robots.ts` names the
+  search and AI crawlers (GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot, Google-Extended…) as
+  allowed. The sitemap carries `lastmod` for blog posts. `/llms.txt` and `/llms-full.txt` open
+  with "Key facts" (company, marketplaces, countries, every price from `pricing.ts`).
+  **IndexNow:** key file `public/576a0ab…414.txt`; after a deploy that changes content, run
+  `pnpm --filter @bookalyze/marketing indexnow` to send every sitemap URL to Bing and friends
+  (Bing also feeds ChatGPT and Copilot search). Tests: marketing `structured-data.test.ts`,
+  `sitemap.test.ts`.
 - **Vercel Analytics events** (custom events need Vercel Pro; otherwise they're ignored):
   `Start free` on the site (any link to `/sign-up`, with the page and header/footer/page),
   `Sign up` (email form), `Plan chosen` (plan, interval) and `Card given` (back from Checkout).
