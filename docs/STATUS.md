@@ -1447,6 +1447,19 @@ refunds and matched deposits. Server code in `server/invoicing-money.ts`, screen
 - **Not verified against a database:** uploads, matching, refunds and the zip end to end; the new
   db test file only typechecks here.
 
+### Invoicing settings in tabs (2026-11-30)
+
+Branch `claude/invoicing-settings-tabs`. `/o/[slug]/invoicing/settings` is split into tabs:
+General (contact details, defaults, notes, footer, how to pay you, income account), Numbering,
+Payments (Stripe card payments, early-payment discount), Reminders and emails (reminders, late
+fees, emails: one form, one save, as before) and Fields and labels (Pro). The open tab is `?tab=`
+(`general` is the bare URL); switching uses `history.pushState`, so Back works and there's no
+server round trip. Panels stay mounted (`forceMount`), so unsaved edits survive switching tabs.
+Old anchors (`#sending`, `#payments`, `#early-discount`, `#custom-fields`, `#labels`) open the
+right tab; the Stripe Connect start/callback routes now send `?tab=payments`. New
+`components/ui/tabs.tsx` (Radix): the pill style of the payout tabs, scrolling sideways on a phone
+with the open tab kept in view. "How to pay you" stays on General because it saves with that form.
+
 ### AI invoicing: invoicing from Claude, ChatGPT and other MCP clients (2026-11-30)
 
 Branch `claude/ai-invoicing`. No migration.

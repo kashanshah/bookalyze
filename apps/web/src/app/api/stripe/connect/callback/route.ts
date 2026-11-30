@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
     const to = new URL(`/o/${state.slug}/invoicing/settings`, request.url);
     to.searchParams.set("stripe", result);
     if (message) to.searchParams.set("message", message.slice(0, 300));
-    to.hash = "payments";
+    to.searchParams.set("tab", "payments");
     return NextResponse.redirect(to, 303);
   };
   const ctx = await getInvoicingContext(state.slug);
