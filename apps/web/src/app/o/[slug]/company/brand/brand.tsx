@@ -187,6 +187,8 @@ export function BrandScreen({ view }: { view: BrandView }) {
   const [saving, startSave] = useTransition();
   const [preview, setPreview] = useState<string | null>(null);
   const [previewing, setPreviewing] = useState(false);
+  // Why the last preview failed, shown when there's no earlier preview to keep on screen.
+  const [previewFailed, setPreviewFailed] = useState<string | null>(null);
   const disabled = !view.canEdit;
 
   const input = useCallback(
@@ -234,7 +236,15 @@ export function BrandScreen({ view }: { view: BrandView }) {
           body: JSON.stringify(input()),
           signal: controller.signal,
         });
-        if (!response.ok) return;
+        if (!response.ok) {
+          setPreviewFailed(
+            response.status === 503
+              ? await response.text()
+              : "The preview couldn't be made. Your settings can still be saved.",
+          );
+          return;
+        }
+        setPreviewFailed(null);
         const url = URL.createObjectURL(await response.blob());
         setPreview((old) => {
           if (old) URL.revokeObjectURL(old);
@@ -607,6 +617,10 @@ export function BrandScreen({ view }: { view: BrandView }) {
               src={`${preview}#toolbar=0&navpanes=0&view=FitH`}
               className="size-full bg-white"
             />
+          ) : previewFailed && !previewing ? (
+            <div className="flex size-full items-center justify-center p-6 text-center text-muted-foreground text-sm">
+              {previewFailed}
+            </div>
           ) : (
             <div className="flex size-full items-center justify-center text-muted-foreground">
               <Spinner />

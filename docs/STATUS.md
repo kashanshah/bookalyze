@@ -1033,6 +1033,10 @@ steps and its column names; adding software is a data change in `IMPORT_SOURCES`
     paths). JavaScript off; the page is served from `https://document.bookalyze.invalid`; every
     request is intercepted and only `data:` URLs and our fonts (read from disk) load. The
     letterhead is drawn under the pages with pdf-lib, as before.
+    **Gotcha:** the Chromium binary ships only with the routes listed in `next.config.ts`
+    `outputFileTracingIncludes` (`PDF_FILES`). A new route or server action that prints must be
+    under one of them, or it fails only in production with "The PDF printer couldn't start"
+    (`@sparticuz/chromium/bin does not exist`). Check `.next/server/app/<route>.nft.json`.
   - `server/invoicing-render.ts`: `renderDocument(ctx, id)` and `renderDraftPreview(ctx, draft)`
     load the company, customer, tax rates, brand, settings and template. Custom templates need
     Pro for new documents; issued documents keep theirs. Labels need Pro; the badge prints
