@@ -91,8 +91,6 @@ export function DocumentEditor({ slug, data }: { slug: string; data: EditorData 
   const [upsell, setUpsell] = useState<Upsell>(null);
   const [rateHint, setRateHint] = useState<{ rate: string; asOf: string | null } | null>(null);
   const [pending, start] = useTransition();
-  const [origin, setOrigin] = useState("");
-  useEffect(() => setOrigin(window.location.origin), []);
 
   const info = documentKindInfo(values.kind);
   const set = <K extends keyof EditorValues>(key: K, value: EditorValues[K]) =>
@@ -101,8 +99,10 @@ export function DocumentEditor({ slug, data }: { slug: string; data: EditorData 
   const deferred = useDeferredValue(values);
   const previewData = useMemo(() => ({ ...data, customers }), [data, customers]);
   const html = useMemo(
-    () => editorPreviewHtml(deferred, previewData, `${origin}/invoice-fonts/`),
-    [deferred, previewData, origin],
+    // A path, not this page's origin: the frame's HTML must be the same from the first render, or
+    // the frame gets new HTML while it's still loading the first and can stay blank.
+    () => editorPreviewHtml(deferred, previewData, "/invoice-fonts/"),
+    [deferred, previewData],
   );
   const foreign = values.currency !== data.baseCurrency;
 
