@@ -23,7 +23,7 @@ import { Chip } from "./invoice-live";
 /**
  * The free invoice generator (/tools/invoice-generator): fill in the form and the invoice redraws
  * as you type, drawn by the app's own renderer (core `renderDocumentHtml`) with core's exact
- * totals, "Made with Bookalyze" always on. "Download PDF" prints just the invoice's frame (the
+ * totals, "Made with Bookalyze" on unless the visitor turns it off. "Download PDF" prints just the invoice's frame (the
  * browser's Save as PDF). Nothing is sent anywhere: a draft is kept in this browser only.
  */
 
@@ -124,7 +124,12 @@ export function InvoiceGenerator({
     setDraft((d) => ({ ...d, lines: d.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)) }));
 
   const html = useMemo(
-    () => renderPaperHtml(draftDocument(draft), { template: draft.template, accent: draft.accent }),
+    () =>
+      renderPaperHtml(draftDocument(draft), {
+        template: draft.template,
+        accent: draft.accent,
+        badge: !draft.hideBadge,
+      }),
     [draft],
   );
   const paper = useRef<InvoiceFrameHandle>(null);
@@ -183,6 +188,15 @@ export function InvoiceGenerator({
               </label>
             ))}
           </fieldset>
+          <label className="flex w-fit cursor-pointer items-center gap-2.5 text-sm">
+            <input
+              type="checkbox"
+              checked={!draft.hideBadge}
+              onChange={(e) => set("hideBadge", !e.target.checked)}
+              className="size-4 cursor-pointer rounded accent-primary"
+            />
+            Show “Made with Bookalyze” at the bottom
+          </label>
         </Group>
 
         <Group title="Invoice">
