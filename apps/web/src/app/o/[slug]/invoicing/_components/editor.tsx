@@ -10,6 +10,7 @@ import {
   INVOICE_DOCUMENT_KINDS,
   type InvoiceDocumentKind,
   isPaymentTerms,
+  lineNaColumns,
   PAYMENT_TERMS,
   PAYMENT_TERMS_LABELS,
 } from "@bookalyze/core";
@@ -188,6 +189,7 @@ export function DocumentEditor({ slug, data }: { slug: string; data: EditorData 
             discount: (l.discount as EditorValues["discount"]) ?? null,
             taxRateIds: (l.taxRateIds as string[]) ?? [],
             accountId: (l.accountId as string) ?? "",
+            na: lineNaColumns(l.data),
           }))
         : v.lines;
       const terms = str("terms") ?? v.terms;

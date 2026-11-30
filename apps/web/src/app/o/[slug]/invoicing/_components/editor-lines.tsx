@@ -4,12 +4,15 @@ import {
   type CustomFieldDef,
   type DocumentTotals,
   isPricedLine,
+  LINE_NA_COLUMNS,
+  type LineNaColumn,
   type LineType,
 } from "@bookalyze/core";
 import {
   ArrowDown,
   ArrowUp,
   BookmarkPlus,
+  Check,
   Heading,
   MoreHorizontal,
   Plus,
@@ -18,6 +21,7 @@ import {
   Tag,
   Trash2,
   Type,
+  X,
 } from "lucide-react";
 import { useId, useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -28,6 +32,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -58,6 +63,7 @@ export function newLine(type: LineType = "item"): EditorLine {
     origin: "",
     weight: "",
     customFields: {},
+    na: [],
   };
 }
 
@@ -259,6 +265,33 @@ function LineRow({
   const err = (field: string) => errors[`lines.${index}.${field}`];
   const priced = isPricedLine(line.type);
   const unpricedOnly = line.type === "heading" || line.type === "text" || line.type === "subtotal";
+  // N/A columns: for lines that sell something (not discount lines).
+  const naAllowed = priced && line.type !== "discount";
+  const isNa = (column: LineNaColumn) => naAllowed && line.na.includes(column);
+  // Turning a column N/A also clears what was typed in it (a half-typed "N/" included).
+  const cleared: Record<LineNaColumn, Partial<EditorLine>> = {
+    quantity: { quantity: "1" },
+    unitPrice: { unitPrice: "" },
+    discount: { discount: null },
+    tax: { taxRateIds: [] },
+  };
+  const setNa = (column: LineNaColumn, on: boolean) =>
+    onChange({
+      ...(on ? cleared[column] : {}),
+      na: LINE_NA_COLUMNS.filter((c) => (c === column ? on : line.na.includes(c))),
+    });
+  const qtyLabel = line.type === "hours" ? "Hours" : "Qty";
+  const priceLabel = line.type === "hours" ? "Rate" : "Price";
+  const naOptions: { column: LineNaColumn; label: string }[] = [
+    { column: "quantity", label: qtyLabel },
+    ...(showPrices
+      ? [
+          { column: "unitPrice" as const, label: `${priceLabel} and amount` },
+          { column: "discount" as const, label: "Discount" },
+          { column: "tax" as const, label: "Tax" },
+        ]
+      : []),
+  ];
 
   const pick = (item: EditorItem) =>
     onChange({
@@ -333,6 +366,22 @@ function LineRow({
             <BookmarkPlus /> Save to items
           </DropdownMenuItem>
         ) : null}
+        {naAllowed ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel>Doesn't apply (prints N/A)</DropdownMenuLabel>
+            {naOptions.map((o) => (
+              <DropdownMenuItem
+                key={o.column}
+                onSelect={() => setNa(o.column, !isNa(o.column))}
+                aria-checked={isNa(o.column)}
+                role="menuitemcheckbox"
+              >
+                <Check className={cn(!isNa(o.column) && "invisible")} /> {o.label}
+              </DropdownMenuItem>
+            ))}
+          </>
+        ) : null}
         <DropdownMenuItem onSelect={() => onMove(-1)} disabled={index === 0}>
           <ArrowUp /> Move up
         </DropdownMenuItem>
@@ -393,28 +442,50 @@ function LineRow({
         <div className="row-span-1 @3xl:hidden">{menu}</div>
         <div className="col-span-2 grid @3xl:contents grid-cols-3 gap-2">
           <div className="@3xl:block grid grid-cols-[minmax(0,1fr)] gap-1">
-            <span className="@3xl:sr-only text-muted-foreground text-xs">Qty</span>
-            <Input
-              inputMode="decimal"
-              value={line.quantity}
-              onChange={(e) => onChange({ quantity: e.target.value })}
-              className="tabular text-end"
-              aria-invalid={Boolean(err("quantity"))}
-              aria-label={`Line ${index + 1} quantity`}
-            />
+            <span className="@3xl:sr-only text-muted-foreground text-xs">{qtyLabel}</span>
+            {isNa("quantity") ? (
+              <NaChip
+                label={`Line ${index + 1} ${qtyLabel.toLowerCase()}`}
+                onClear={() => setNa("quantity", false)}
+              />
+            ) : (
+              <Input
+                inputMode="decimal"
+                value={line.quantity}
+                onChange={(e) =>
+                  naAllowed && NA_TYPED.test(e.target.value)
+                    ? setNa("quantity", true)
+                    : onChange({ quantity: e.target.value })
+                }
+                className="tabular text-end"
+                aria-invalid={Boolean(err("quantity"))}
+                aria-label={`Line ${index + 1} ${line.type === "hours" ? "hours" : "quantity"}`}
+              />
+            )}
           </div>
           {showPrices ? (
             <div className="@3xl:block grid grid-cols-[minmax(0,1fr)] gap-1">
-              <span className="@3xl:sr-only text-muted-foreground text-xs">Price</span>
-              <Input
-                inputMode="decimal"
-                value={line.unitPrice}
-                placeholder="0.00"
-                onChange={(e) => onChange({ unitPrice: e.target.value })}
-                className="tabular text-end"
-                aria-invalid={Boolean(err("unitPrice"))}
-                aria-label={`Line ${index + 1} price`}
-              />
+              <span className="@3xl:sr-only text-muted-foreground text-xs">{priceLabel}</span>
+              {isNa("unitPrice") ? (
+                <NaChip
+                  label={`Line ${index + 1} ${priceLabel.toLowerCase()}`}
+                  onClear={() => setNa("unitPrice", false)}
+                />
+              ) : (
+                <Input
+                  inputMode="decimal"
+                  value={line.unitPrice}
+                  placeholder="0.00"
+                  onChange={(e) =>
+                    naAllowed && NA_TYPED.test(e.target.value)
+                      ? setNa("unitPrice", true)
+                      : onChange({ unitPrice: e.target.value })
+                  }
+                  className="tabular text-end"
+                  aria-invalid={Boolean(err("unitPrice"))}
+                  aria-label={`Line ${index + 1} ${priceLabel.toLowerCase()}`}
+                />
+              )}
             </div>
           ) : (
             <span className="@3xl:block hidden" />
@@ -422,15 +493,19 @@ function LineRow({
           {showPrices ? (
             <div className="@3xl:col-auto col-span-3 @3xl:row-auto row-start-2">
               <span className="@3xl:sr-only mb-1 block text-muted-foreground text-xs">Tax</span>
-              <MultiCombobox
-                aria-label={`Line ${index + 1} taxes`}
-                options={taxOptions}
-                values={line.taxRateIds}
-                onChange={(ids) => onChange({ taxRateIds: ids })}
-                allLabel={taxOptions.length ? "No tax" : "No tax rates yet"}
-                disabled={taxOptions.length === 0}
-                invalid={Boolean(err("taxRateIds"))}
-              />
+              {isNa("tax") ? (
+                <NaChip label={`Line ${index + 1} tax`} onClear={() => setNa("tax", false)} />
+              ) : (
+                <MultiCombobox
+                  aria-label={`Line ${index + 1} taxes`}
+                  options={taxOptions}
+                  values={line.taxRateIds}
+                  onChange={(ids) => onChange({ taxRateIds: ids })}
+                  allLabel={taxOptions.length ? "No tax" : "No tax rates yet"}
+                  disabled={taxOptions.length === 0}
+                  invalid={Boolean(err("taxRateIds"))}
+                />
+              )}
             </div>
           ) : (
             <span className="@3xl:block hidden" />
@@ -438,12 +513,16 @@ function LineRow({
           {showPrices ? (
             <div className="@3xl:block grid grid-cols-[minmax(0,1fr)] gap-1 @3xl:pt-2.5 @3xl:text-end">
               <span className="@3xl:sr-only text-muted-foreground text-xs">Amount</span>
-              <Amount
-                value={amount?.amount ?? "0"}
-                currency={currency}
-                locale={locale}
-                className="@3xl:pt-0 pt-2 text-end text-sm"
-              />
+              {isNa("unitPrice") ? (
+                <span className="@3xl:pt-0 pt-2 text-end text-muted-foreground text-sm">N/A</span>
+              ) : (
+                <Amount
+                  value={amount?.amount ?? "0"}
+                  currency={currency}
+                  locale={locale}
+                  className="@3xl:pt-0 pt-2 text-end text-sm"
+                />
+              )}
             </div>
           ) : (
             <span className="@3xl:block hidden" />
@@ -470,39 +549,45 @@ function LineRow({
           {line.type !== "discount" ? (
             <div className="grid grid-cols-[minmax(0,1fr)] gap-1">
               <span className="text-muted-foreground text-xs">Discount on this line</span>
-              <div className="flex gap-2">
-                <Input
-                  aria-label="Line discount"
-                  inputMode="decimal"
-                  placeholder="0"
-                  value={line.discount?.value ?? ""}
-                  onChange={(e) =>
-                    onChange({
-                      discount: e.target.value
-                        ? { kind: line.discount?.kind ?? "percent", value: e.target.value }
-                        : null,
-                    })
-                  }
-                />
-                <Combobox
-                  aria-label="Line discount as"
-                  options={[
-                    { value: "percent", label: "%" },
-                    { value: "amount", label: currency },
-                  ]}
-                  value={line.discount?.kind ?? "percent"}
-                  onChange={(k) =>
-                    onChange({
-                      discount: {
-                        kind: k as "percent" | "amount",
-                        value: line.discount?.value ?? "",
-                      },
-                    })
-                  }
-                  searchable={false}
-                  wrapperClassName="w-24 shrink-0"
-                />
-              </div>
+              {isNa("discount") ? (
+                <NaChip label="Line discount" onClear={() => setNa("discount", false)} />
+              ) : (
+                <div className="flex gap-2">
+                  <Input
+                    aria-label="Line discount"
+                    inputMode="decimal"
+                    placeholder="0"
+                    value={line.discount?.value ?? ""}
+                    onChange={(e) =>
+                      naAllowed && NA_TYPED.test(e.target.value)
+                        ? setNa("discount", true)
+                        : onChange({
+                            discount: e.target.value
+                              ? { kind: line.discount?.kind ?? "percent", value: e.target.value }
+                              : null,
+                          })
+                    }
+                  />
+                  <Combobox
+                    aria-label="Line discount as"
+                    options={[
+                      { value: "percent", label: "%" },
+                      { value: "amount", label: currency },
+                    ]}
+                    value={line.discount?.kind ?? "percent"}
+                    onChange={(k) =>
+                      onChange({
+                        discount: {
+                          kind: k as "percent" | "amount",
+                          value: line.discount?.value ?? "",
+                        },
+                      })
+                    }
+                    searchable={false}
+                    wrapperClassName="w-24 shrink-0"
+                  />
+                </div>
+              )}
             </div>
           ) : null}
           <div className="@md:col-span-2 grid grid-cols-[minmax(0,1fr)] gap-1">
@@ -699,5 +784,24 @@ function ItemSuggest({
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** "N/A", "n/a", "NA": typed into a number box, the column becomes N/A. */
+const NA_TYPED = /^\s*n\s*\/?\s*a\s*$/i;
+
+/** A column that doesn't apply: shows N/A; pressing it brings the box back to type a value. */
+function NaChip({ label, onClear }: { label: string; onClear: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClear}
+      title="Doesn't apply, so it prints N/A. Press to enter a value instead."
+      aria-label={`${label}: N/A. Enter a value instead`}
+      className="flex h-10 w-full items-center justify-between gap-1 rounded-lg border border-input border-dashed bg-muted/40 px-3 text-muted-foreground text-sm transition-colors hover:border-foreground/20 hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/20"
+    >
+      <span className="font-medium">N/A</span>
+      <X className="size-3.5" aria-hidden />
+    </button>
   );
 }

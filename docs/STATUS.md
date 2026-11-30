@@ -1444,6 +1444,21 @@ refunds and matched deposits. Server code in `server/invoicing-money.ts`, screen
 - **Not verified against a database:** uploads, matching, refunds and the zip end to end; the new
   db test file only typechecks here.
 
+### Invoice lines: N/A columns (2026-11-30)
+
+Branch `claude/invoice-line-na`. No migration: the choice lives in `document_lines.data.na`
+(core `LINE_NA_COLUMNS`: quantity, unitPrice, discount, tax; `lineNaColumns()` reads it).
+
+- **Numbers follow the choice** (core `applyLineNa`, applied by the zod line schema and the editor's
+  `effectiveLine`): quantity N/A → 1, price N/A → 0 (the amount prints N/A too), discount N/A →
+  none, tax N/A → no taxes. Totals, posting and reports know nothing about N/A.
+- **Printout:** the render model prints the `notApplicable` label ("N/A" / "لا ينطبق") in those
+  columns; Pro label overrides can rename it.
+- **Editor:** line menu → "Doesn't apply (prints N/A)" with Qty (Hours on an hours line), Price
+  and amount, Discount, Tax. A N/A field shows a chip with ×; typing "N/A" in a box sets it.
+  Discount lines and headings can't use it. Copies keep `na`.
+- **Dev preview:** `/dev/invoice-editor` has a "Project management (included)" N/A line.
+
 ### Phase 3, slice 3: Amazon review requests
 
 - **Review requests module is live** (Features → Review requests, needs Commerce). Sidebar:
