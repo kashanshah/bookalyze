@@ -1,8 +1,10 @@
 import { isDarkColor, normalizeHexColor } from "../../commerce/brand";
 import {
+  type BuiltinLineColumn,
   DESIGN_FONTS,
   type DocumentDesign,
   type FooterBlock,
+  fieldColumnKey,
   type HeaderBlock,
   type LineColumn,
   type LinesBlock,
@@ -181,6 +183,7 @@ table.lines th { font-size: 0.78em; font-weight: 600; text-transform: ${upper}; 
 table.lines th .ar { display: block; text-transform: none; letter-spacing: 0; font-size: 1.1em; font-weight: 700; margin-top: 1pt; }
 table.lines th.num { text-align: end; }
 table.lines td { padding: 6pt 8pt; vertical-align: top; }
+table.lines td.nowrap { white-space: nowrap; }
 table.lines tr { break-inside: avoid; }
 table.lines thead { display: table-header-group; }
 table.lines.head-accent th { background: var(--accent); color: var(--on-accent); }
@@ -398,7 +401,7 @@ function partiesHtml(
   return `<section class="block parties avoid" style="--cols:${cols}">${cells.join("")}</section>`;
 }
 
-const COLUMN_LABEL: Record<LineColumn, LabelKey> = {
+const COLUMN_LABEL: Record<BuiltinLineColumn, LabelKey> = {
   position: "position",
   description: "description",
   quantity: "quantity",
@@ -421,10 +424,21 @@ const NUMERIC_COLUMNS = new Set<LineColumn>([
   "weight",
 ]);
 
+/** A custom-field column's heading: the field's label, from the first line that has it. */
+function fieldColumnLabel(model: RenderModel, key: string): string {
+  for (const line of model.lines) {
+    const field = line.customFields.find((f) => f.key === key);
+    if (field) return field.label;
+  }
+  return key;
+}
+
 /** The columns that print: the design's, less money for documents without prices, less empty ones. */
 export function visibleColumns(model: RenderModel, block: LinesBlock): LineColumn[] {
   const used = model.lineColumnsUsed;
   return block.columns.filter((c) => {
+    const key = fieldColumnKey(c);
+    if (key) return model.lines.some((l) => l.customFields.some((f) => f.key === key));
     if (!model.showPrices && PRICE_COLUMNS.includes(c)) return false;
     if (c === "unit") return used.unit;
     if (c === "discount") return used.discount;
@@ -441,14 +455,24 @@ function cell(
   column: LineColumn,
   block: LinesBlock,
   model: RenderModel,
+  asColumns: ReadonlySet<string>,
 ): string {
-  switch (column) {
+  const key = fieldColumnKey(column);
+  if (key) {
+    const value = line.customFields.find((f) => f.key === key)?.value ?? "";
+    // Short values (codes, dates) stay on one line; longer text wraps like the description.
+    return `<td class="field${value.length <= 20 ? " nowrap" : ""}">${escapeHtml(value)}</td>`;
+  }
+  switch (column as BuiltinLineColumn) {
     case "position":
       return `<td class="pos">${escapeHtml(line.position)}</td>`;
     case "description": {
       const subs = [
         block.showSku && line.sku ? `${model.labels.sku} ${line.sku}` : "",
-        ...line.customFields.map((f) => `${f.label}: ${f.value}`),
+        // Fields with a column of their own aren't repeated here.
+        ...line.customFields
+          .filter((f) => !asColumns.has(f.key))
+          .map((f) => `${f.label}: ${f.value}`),
       ].filter(Boolean);
       const [first = "", ...more] = line.description.split("\n");
       return `<td class="desc"><div class="main">${escapeHtml(first)}</div>${
@@ -478,15 +502,20 @@ function cell(
 
 function linesHtml(model: RenderModel, block: LinesBlock, bilingual: boolean): string {
   const columns = visibleColumns(model, block);
+  const asColumns = new Set(columns.map(fieldColumnKey).filter((k): k is string => k !== null));
   const head = columns
     .map((c) => {
+      const key = fieldColumnKey(c);
+      // A field's label is the company's own words, in one language: printed once.
+      if (key) return `<th>${escapeHtml(fieldColumnLabel(model, key))}</th>`;
+      const builtin = c as BuiltinLineColumn;
       const label =
-        c === "amount" || c === "price"
+        builtin === "amount" || builtin === "price"
           ? {
-              en: `${model.labels[COLUMN_LABEL[c]]}${c === "amount" ? ` (${model.currency})` : ""}`,
-              ar: model.labelsArabic[COLUMN_LABEL[c]],
+              en: `${model.labels[COLUMN_LABEL[builtin]]}${builtin === "amount" ? ` (${model.currency})` : ""}`,
+              ar: model.labelsArabic[COLUMN_LABEL[builtin]],
             }
-          : labelPair(model, COLUMN_LABEL[c]);
+          : labelPair(model, COLUMN_LABEL[builtin]);
       return `<th class="${NUMERIC_COLUMNS.has(c) ? "num" : ""}">${bi(label, bilingual)}</th>`;
     })
     .join("");
@@ -507,7 +536,7 @@ function linesHtml(model: RenderModel, block: LinesBlock, bilingual: boolean): s
           span - amountIndex - 1 > 0 ? `<td colspan="${span - amountIndex - 1}"></td>` : ""
         }</tr>`;
       }
-      return `<tr class="item${line.isDiscount ? " discount" : ""}">${columns.map((c) => cell(line, c, block, model)).join("")}</tr>`;
+      return `<tr class="item${line.isDiscount ? " discount" : ""}">${columns.map((c) => cell(line, c, block, model, asColumns)).join("")}</tr>`;
     })
     .join("");
   return `<section class="block"><table class="lines head-${block.headerStyle} rows-${block.rows}"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></section>`;

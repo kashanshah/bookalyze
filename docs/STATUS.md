@@ -1507,6 +1507,16 @@ Branch `claude/invoice-line-na`. No migration: the choice lives in `document_lin
   Discount lines and headings can't use it. Copies keep `na`.
 - **Dev preview:** `/dev/invoice-editor` has a "Project management (included)" N/A line.
 
+### Template designer: line custom fields as columns (2026-12-01)
+
+- A Lines block's `columns` can hold `field:<key>` (core `fieldColumn` / `fieldColumnKey`, at most
+  `MAX_FIELD_COLUMNS` = 6) next to the built-in ones. The heading is the field's label; a field
+  with a column isn't repeated under the description; a column no line has a value for is left out.
+- Designer → Lines → "Your line fields as columns" lists the company's line fields that print
+  (from `preview.settings.customFieldDefs`); they go right after the description. Without any, it
+  links to Settings → Custom fields. The preview sample gives every priced line made-up values.
+- Dev: `/dev/invoice-designer` has two line fields (`?fields=0` for none).
+
 ### Phase 3, slice 3: Amazon review requests
 
 - **Review requests module is live** (Features → Review requests, needs Commerce). Sidebar:
