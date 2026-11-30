@@ -29,6 +29,7 @@ import {
   parseCustomFieldDefs,
   parseEarlyDiscount,
   parseLabelOverrides,
+  payNowTurnedOff,
   printedCustomFields,
   readCustomFieldValues,
   readDocumentEarlyDiscount,
@@ -390,6 +391,9 @@ function applyProExtras(
   } else delete data.schedule;
   const earlyProblem = applyEarlyDiscount(ctx, data, values, info.payable);
   if (earlyProblem) return earlyProblem;
+  // Pay now is on unless turned off here (core `payNowTurnedOff`).
+  if (info.payable && !values.payNow) data.payNow = false;
+  else delete data.payNow;
   write.data = data;
   return null;
 }
@@ -967,6 +971,8 @@ export async function copyOf(
     customFields: readCustomFieldValues(data.customFieldValues),
     schedule: [],
     earlyDiscount: { mode: "default", percent: "", days: "" },
+    // A copy keeps its source's choice about Pay now.
+    payNow: !payNowTurnedOff(data),
     lines: lines.map((l) => ({
       type: l.type as LineType,
       itemId: l.itemId,

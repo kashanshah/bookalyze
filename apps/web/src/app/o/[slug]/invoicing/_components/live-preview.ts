@@ -116,6 +116,7 @@ export function editorPreviewHtml(
           customFieldValues: values.customFields,
           ...previewSchedule(values, data),
           ...previewEarlyDiscount(values),
+          ...(values.payNow ? {} : { payNow: false }),
         },
       },
       lines: values.lines.map(effectiveLine).map((l) => ({

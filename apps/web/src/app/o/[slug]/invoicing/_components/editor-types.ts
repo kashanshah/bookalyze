@@ -82,6 +82,8 @@ export type EditorValues = {
   schedule: EditorMilestone[];
   /** Early-payment discount (Invoicing Pro): the company's default, none, or its own terms. */
   earlyDiscount: { mode: "default" | "off" | "custom"; percent: string; days: string };
+  /** Payable documents: show the Pay now link (online card payment) when Stripe is connected. */
+  payNow: boolean;
   lines: EditorLine[];
   /** Sales receipts: the bank or cash account it was paid into, and how. */
   paidIntoAccountId: string;
@@ -140,6 +142,8 @@ export type EditorData = {
   earlyDiscountAllowed: boolean;
   /** The company's default, for the hint ("2% off if paid within 10 days"); null when none. */
   earlyDiscountDefault: { percent: string; days: number } | null;
+  /** Whether online card payments (Stripe) are connected, so Pay now can show. */
+  payNowReady: boolean;
   /** Where uploaded template images load from, for the preview. */
   assetPrefixes: string[];
   preview: {
@@ -178,6 +182,7 @@ export function toDocumentInput(v: EditorValues): DocumentInput {
     customFields: v.customFields,
     schedule: v.schedule.length ? v.schedule : [],
     earlyDiscount: v.earlyDiscount,
+    payNow: v.payNow,
     lines: v.lines.map(effectiveLine).map((l) => ({
       type: l.type,
       itemId: l.itemId || null,

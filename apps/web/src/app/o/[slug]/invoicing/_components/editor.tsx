@@ -811,6 +811,42 @@ export function DocumentEditor({ slug, data }: { slug: string; data: EditorData 
             </section>
           ) : null}
 
+          {/* Pay now: the online card payment link on the invoice, its page and its email */}
+          {info.payable && info.showsPrices ? (
+            <section className="grid gap-2 border-t pt-6">
+              <div className="flex items-center gap-3">
+                <Switch
+                  id="payNow"
+                  checked={values.payNow}
+                  onCheckedChange={(on) => set("payNow", on)}
+                />
+                <Label htmlFor="payNow" className="font-normal">
+                  Let the customer pay online (Pay now link)
+                </Label>
+              </div>
+              <p className="text-muted-foreground text-xs">
+                {data.payNowReady ? (
+                  values.payNow ? (
+                    "A Pay now button shows on the invoice, its page and the email, for card payment."
+                  ) : (
+                    "No Pay now button on this one. The customer pays you another way."
+                  )
+                ) : (
+                  <>
+                    Shows once you{" "}
+                    <Link
+                      href={`/o/${slug}/invoicing/settings?tab=payments`}
+                      className="underline underline-offset-2"
+                    >
+                      connect card payments
+                    </Link>
+                    .
+                  </>
+                )}
+              </p>
+            </section>
+          ) : null}
+
           {/* The rest of the page */}
           <section className="grid gap-4 border-t pt-6 sm:grid-cols-2">
             <Field label="Reference" htmlFor="reference" hint="Your own: a job or project number.">

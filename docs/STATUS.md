@@ -1517,6 +1517,19 @@ Branch `claude/invoice-line-na`. No migration: the choice lives in `document_lin
   links to Settings → Custom fields. The preview sample gives every priced line made-up values.
 - Dev: `/dev/invoice-designer` has two line fields (`?fields=0` for none).
 
+### Invoices: Pay now on or off per document (2026-12-01)
+
+Branch `claude/pay-now-toggle`. No migration: an invoice that turns it off keeps
+`documents.data.payNow = false` (core `payNowTurnedOff()`); on is the default and stores nothing.
+
+- **Editor:** payable documents with prices have "Let the customer pay online (Pay now link)",
+  on by default. Without Stripe connected the hint links to Settings → Payments.
+- **Off means off everywhere:** the render model (no button or link on the PDF and preview),
+  `payNowOpen()` (hosted page and `/d/[token]/pay`), and the send email.
+- Copies and conversions keep the choice. API/MCP `payNow` is optional and defaults to on, like
+  `earlyDiscount` (an update that leaves it out turns it back on).
+- **Dev preview:** `/dev/invoice-editor?stripe=0` shows the not-connected hint.
+
 ### Phase 3, slice 3: Amazon review requests
 
 - **Review requests module is live** (Features → Review requests, needs Commerce). Sidebar:

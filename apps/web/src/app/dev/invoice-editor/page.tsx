@@ -41,7 +41,7 @@ const line = (patch: Partial<EditorLine> & { key: string }): EditorLine => ({
 export default async function InvoiceEditorDevPage({
   searchParams,
 }: {
-  searchParams: Promise<{ kind?: string; empty?: string; pro?: string }>;
+  searchParams: Promise<{ kind?: string; empty?: string; pro?: string; stripe?: string }>;
 }) {
   if (process.env.NODE_ENV === "production" && process.env.EMAIL_DEV_LOG !== "true") notFound();
   const query = await searchParams;
@@ -155,6 +155,7 @@ export default async function InvoiceEditorDevPage({
       earlyDiscount: pro
         ? { mode: "custom", percent: "2", days: "10" }
         : { mode: "default", percent: "", days: "" },
+      payNow: true,
     },
     customers: [
       {
@@ -217,6 +218,7 @@ export default async function InvoiceEditorDevPage({
     schedulesAllowed: pro,
     earlyDiscountAllowed: pro,
     earlyDiscountDefault: pro ? { percent: "2", days: 10 } : null,
+    payNowReady: query.stripe !== "0",
     assetPrefixes: [],
     preview: {
       seller: sample.seller,
