@@ -60,6 +60,7 @@ import {
   type EditorValues,
   toDocumentInput,
 } from "./editor-types";
+import { IssueButton, SEND_AFTER_ISSUE } from "./issue-button";
 import { editorPreviewHtml, editorTotals } from "./live-preview";
 import { PreviewFrame } from "./preview-frame";
 import { PRO_PRICE, proUpgradeHref } from "./pro-upgrade";
@@ -218,7 +219,7 @@ export function DocumentEditor({ slug, data }: { slug: string; data: EditorData 
     toast.success(`${preset.name} applied`);
   };
 
-  const save = (issue: boolean) =>
+  const save = (issue: boolean, thenEmail = false) =>
     start(async () => {
       const input = toDocumentInput(values);
       const result = issue
@@ -256,7 +257,8 @@ export function DocumentEditor({ slug, data }: { slug: string; data: EditorData 
       } else {
         toast.success("Draft saved");
       }
-      router.push(`/o/${slug}/invoicing/documents/${savedId ?? documentId}`);
+      const page = `/o/${slug}/invoicing/documents/${savedId ?? documentId}`;
+      router.push(issue && thenEmail ? `${page}?${SEND_AFTER_ISSUE}=1` : page);
       router.refresh();
     });
 
@@ -369,9 +371,12 @@ export function DocumentEditor({ slug, data }: { slug: string; data: EditorData 
           <Button variant="outline" disabled={pending} onClick={() => save(false)}>
             Save draft
           </Button>
-          <Button disabled={pending} onClick={() => save(true)} className="hidden xl:inline-flex">
-            Issue {info.label.toLowerCase()}
-          </Button>
+          <IssueButton
+            label={info.label.toLowerCase()}
+            disabled={pending}
+            onIssue={(thenEmail) => save(true, thenEmail)}
+            className="hidden xl:inline-flex"
+          />
         </div>
       </div>
 
@@ -1005,7 +1010,10 @@ export function DocumentEditor({ slug, data }: { slug: string; data: EditorData 
       </div>
 
       {/* Phones: the total and Issue always within reach. */}
-      <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t bg-background/95 px-4 py-3 backdrop-blur xl:hidden">
+      <div
+        data-action-bar
+        className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t bg-background/95 px-4 py-3 backdrop-blur xl:hidden"
+      >
         <div className="grid">
           <span className="text-muted-foreground text-xs">Total</span>
           <Amount
@@ -1015,9 +1023,11 @@ export function DocumentEditor({ slug, data }: { slug: string; data: EditorData 
             className="font-semibold"
           />
         </div>
-        <Button disabled={pending} onClick={() => save(true)}>
-          Issue {info.label.toLowerCase()}
-        </Button>
+        <IssueButton
+          label={info.label.toLowerCase()}
+          disabled={pending}
+          onIssue={(thenEmail) => save(true, thenEmail)}
+        />
       </div>
 
       <CustomerDialog

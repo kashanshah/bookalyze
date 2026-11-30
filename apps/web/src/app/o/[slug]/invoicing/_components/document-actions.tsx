@@ -55,6 +55,7 @@ import {
   suggestInvoiceRateAction,
   voidDocumentAction,
 } from "../actions";
+import { IssueButton, SEND_AFTER_ISSUE } from "./issue-button";
 import { type SendDefaults, SendDialog } from "./send-dialog";
 
 export type DocumentActionsProps = {
@@ -78,6 +79,8 @@ export type DocumentActionsProps = {
   myEmail: string | null;
   /** A marketplace order's invoice: only its PDF here; everything else happens on the order. */
   marketplace?: { orderHref: string | null } | null;
+  /** Opens the email form on arrival (after "Issue and email…"). */
+  openSend?: boolean;
 };
 
 const METHODS = [
@@ -97,10 +100,21 @@ export function DocumentActions(props: DocumentActionsProps) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [dialog, setDialog] = useState<"pay" | "void" | "delete" | "issue" | "send" | null>(null);
+  // "Issue and email…" from a dialog that needs one more answer first (rate, paid into).
+  const [emailAfterIssue, setEmailAfterIssue] = useState(false);
   const info = INVOICE_DOCUMENT_KIND_INFO[kind];
   const label = props.numberText ?? `Draft ${info.label.toLowerCase()}`;
   const base = `/o/${slug}/invoicing`;
   const can = (a: DocumentAction) => actions.includes(a);
+
+  // Arriving from "Issue and email…": open the email form once, then drop `?send=1` so a reload
+  // doesn't open it again.
+  const sendReady = Boolean(props.openSend && props.sendDefaults && props.status !== "draft");
+  useEffect(() => {
+    if (!sendReady) return;
+    setDialog("send");
+    router.replace(`${base}/documents/${id}`, { scroll: false });
+  }, [sendReady, router, base, id]);
 
   const run = (
     work: () => Promise<{ ok: boolean; message?: string; id?: string }>,
@@ -147,24 +161,28 @@ export function DocumentActions(props: DocumentActionsProps) {
       Send
     </Button>
   );
+  const afterIssue = (thenEmail: boolean) =>
+    thenEmail ? `${base}/documents/${id}?${SEND_AFTER_ISSUE}=1` : null;
   const primary = can("issue") ? (
-    foreign || kind === "sales_receipt" ? (
-      <Button onClick={() => setDialog("issue")} disabled={pending}>
-        Issue {info.label.toLowerCase()}
-      </Button>
-    ) : (
-      <Button
-        disabled={pending}
-        onClick={() =>
-          run(async () => {
+    <IssueButton
+      label={info.label.toLowerCase()}
+      disabled={pending}
+      onIssue={(thenEmail) => {
+        if (foreign || kind === "sales_receipt") {
+          setEmailAfterIssue(thenEmail);
+          setDialog("issue");
+          return;
+        }
+        run(
+          async () => {
             const r = await issueDocumentAction(slug, id);
             return r.ok ? { ok: true } : r;
-          }, `${info.label} issued`)
-        }
-      >
-        Issue {info.label.toLowerCase()}
-      </Button>
-    )
+          },
+          `${info.label} issued`,
+          () => afterIssue(thenEmail),
+        );
+      }}
+    />
   ) : sendFirst ? (
     sendButton
   ) : can("record_payment") ? (
@@ -352,6 +370,7 @@ export function DocumentActions(props: DocumentActionsProps) {
       ) : null}
       <IssueDialog
         {...props}
+        thenEmail={emailAfterIssue}
         open={dialog === "issue"}
         onOpenChange={(o) => setDialog(o ? "issue" : null)}
       />
@@ -632,7 +651,12 @@ function PaymentDialog(
 
 /** Issuing what needs one more answer: the rate for another currency, or where a receipt was paid. */
 function IssueDialog(
-  props: DocumentActionsProps & { open: boolean; onOpenChange: (open: boolean) => void },
+  props: DocumentActionsProps & {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    /** Go on to the email form once issued. */
+    thenEmail: boolean;
+  },
 ) {
   const router = useRouter();
   const [fxRate, setFxRate] = useState("");
@@ -670,7 +694,11 @@ function IssueDialog(
               }
               toast.success(`${result.numberText} issued`);
               props.onOpenChange(false);
-              router.refresh();
+              if (props.thenEmail) {
+                router.push(
+                  `/o/${props.slug}/invoicing/documents/${props.id}?${SEND_AFTER_ISSUE}=1`,
+                );
+              } else router.refresh();
             });
           }}
         >
@@ -726,7 +754,7 @@ function IssueDialog(
               Cancel
             </Button>
             <Button type="submit" disabled={pending}>
-              {pending ? "Issuing…" : "Issue"}
+              {pending ? "Issuing…" : props.thenEmail ? "Issue and email…" : "Issue"}
             </Button>
           </DialogFooter>
         </form>
