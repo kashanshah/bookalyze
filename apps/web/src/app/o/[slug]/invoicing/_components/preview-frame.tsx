@@ -29,6 +29,16 @@ export function PreviewFrame({
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.5);
+  // A frame given new HTML before it finished loading the first can stay blank (Chrome), so
+  // start a fresh frame instead. Once it has loaded, new HTML just reloads it in place.
+  const loaded = useRef(false);
+  const firstHtml = useRef(html);
+  const [frameKey, setFrameKey] = useState(0);
+  useEffect(() => {
+    if (html === firstHtml.current || loaded.current) return;
+    firstHtml.current = html;
+    setFrameKey((k) => k + 1);
+  }, [html]);
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -45,6 +55,10 @@ export function PreviewFrame({
       style={{ height: PAGE_HEIGHT * pages * scale }}
     >
       <iframe
+        key={frameKey}
+        onLoad={() => {
+          loaded.current = true;
+        }}
         title={title}
         srcDoc={html}
         sandbox=""
