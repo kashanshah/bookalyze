@@ -10,6 +10,7 @@ import {
 } from "@bookalyze/core";
 import { getDb, saveBillingCustomer, withBillingWriter } from "@bookalyze/db";
 import { z } from "zod";
+import { productEvent } from "@/server/analytics";
 import { audit } from "@/server/audit";
 import { signupTrialDaysFor } from "@/server/billing";
 import { env } from "@/server/env";
@@ -120,6 +121,11 @@ export async function startCheckoutAction(slug: string, input: unknown): Promise
             successUrl: `${base}?checkout=done`,
             cancelUrl: `${base}?checkout=cancelled`,
           },
+    });
+    productEvent(ctx, "plan_checkout_started", {
+      package: choice.package,
+      interval: choice.interval,
+      fromFreeInvoicing: upgradingFromFree,
     });
     if (embedded && session.client_secret) return { ok: true, clientSecret: session.client_secret };
     if (session.url) return { ok: true, url: session.url };
