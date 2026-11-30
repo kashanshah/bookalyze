@@ -6,10 +6,12 @@ import { ButtonLink } from "@/components/button";
 import { ClosingCta } from "@/components/cta";
 import { Faq } from "@/components/faq";
 import { GuideLinks } from "@/components/guide-links";
+import { JsonLd } from "@/components/json-ld";
 import { Checklist, Section, SectionHeading } from "@/components/section";
 import { COUNTRIES } from "@/content/countries";
 import { MARKETPLACES, marketplace } from "@/content/marketplaces";
 import { SIGN_UP_URL } from "@/lib/site";
+import { breadcrumbs } from "@/lib/structured-data";
 
 export function generateStaticParams() {
   return MARKETPLACES.map((m) => ({ slug: m.slug }));
@@ -38,6 +40,14 @@ export default async function MarketplacePage({ params }: { params: Promise<{ sl
 
   return (
     <>
+      <JsonLd
+        data={[
+          breadcrumbs([
+            ["Marketplaces", "/marketplaces"],
+            [m.name, `/marketplaces/${m.slug}`],
+          ]),
+        ]}
+      />
       <Section className="grid gap-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-start">
         <div className="fade-in-0 slide-in-from-bottom-3 grid animate-in gap-6 duration-700">
           <nav aria-label="Breadcrumb" className="text-muted-foreground text-sm">

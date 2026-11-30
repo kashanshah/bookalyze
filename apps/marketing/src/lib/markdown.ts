@@ -1,8 +1,18 @@
 import { POSTS, type Post } from "../content/blog";
+import { COUNTRIES } from "../content/countries";
 import type { Feature } from "../content/features";
 import { FEATURES } from "../content/features";
 import { type Block, CATEGORIES, GUIDES, type Guide, guide } from "../content/guides";
-import { SITE_URL } from "./site";
+import { MARKETPLACES } from "../content/marketplaces";
+import {
+  BOOKS_INVOICING_PRO,
+  INVOICING_FREE,
+  INVOICING_PRO,
+  PACKAGES,
+  REVIEWS_ONLY,
+  SELLER_EXTRAS,
+} from "../content/pricing";
+import { CONTACT_EMAIL, SIGN_UP_URL, SITE_URL } from "./site";
 
 /**
  * The guides and feature pages as Markdown, for AI assistants and anyone who'd rather read plain
@@ -124,12 +134,44 @@ const ABOUT = [
   "",
 ];
 
+const usd = (n: number) => (n === 0 ? "free" : `US$${n}`);
+const plan = (p: { name: string; monthly: number; forWhom: string }) =>
+  `- ${p.name}: ${usd(p.monthly)}${p.monthly ? " per company per month" : ""}. ${p.forWhom}`;
+
+/**
+ * The facts an assistant is most often asked for, in one place: prices (from pricing.ts, the same
+ * table as /pricing), who makes it, where it works and how to start.
+ */
+export function keyFacts(base = SITE_URL): string[] {
+  return [
+    "## Key facts",
+    "",
+    `- Made by Teknoffice Technologies Inc., Mississauga, Ontario, Canada. Contact: ${CONTACT_EMAIL}`,
+    `- Marketplaces: ${MARKETPLACES.map((m) => m.name).join(", ")}`,
+    `- Seller countries with their own pages: ${COUNTRIES.map((c) => c.name).join(", ")}`,
+    "- Runs in the browser; several companies per account, each with its own books, currency and team",
+    "- Works from ChatGPT, Claude and Gemini through its MCP server",
+    `- Sign up: ${SIGN_UP_URL}. On paid plans the first company is free for 30 days`,
+    "",
+    `### Prices (${base}/pricing)`,
+    "",
+    plan(INVOICING_FREE),
+    plan(INVOICING_PRO),
+    ...PACKAGES.map(plan),
+    ...SELLER_EXTRAS.map((e) => `- ${e.name}: ${usd(e.monthly)} per company per month`),
+    plan(REVIEWS_ONLY),
+    `- ${BOOKS_INVOICING_PRO.name}: ${usd(BOOKS_INVOICING_PRO.monthly)} per company per month`,
+    "",
+  ];
+}
+
 /** /llms.txt: what Bookalyze is, and a link to every guide and feature in Markdown. */
 export function llmsTxt(base = SITE_URL): string {
   return [
     ...ABOUT,
     `Everything in one file: ${base}/llms-full.txt`,
     "",
+    ...keyFacts(base),
     ...CATEGORIES.flatMap((c) => {
       const guides = GUIDES.filter((g) => g.category === c.id);
       if (!guides.length) return [];
@@ -162,6 +204,7 @@ export function llmsTxt(base = SITE_URL): string {
 export function llmsFullTxt(base = SITE_URL): string {
   return [
     ...ABOUT,
+    ...keyFacts(base),
     ...GUIDES.flatMap((g) => [guideMarkdown(g, base), "---", ""]),
     ...FEATURES.flatMap((f) => [featureMarkdown(f, base), "---", ""]),
     ...POSTS.flatMap((p) => [postMarkdown(p, base), "---", ""]),
