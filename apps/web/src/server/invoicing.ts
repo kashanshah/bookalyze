@@ -24,6 +24,7 @@ import {
   isPaymentTerms,
   LABEL_MAX_LENGTH,
   type LineType,
+  matchTaxRate,
   parseCustomFieldDefs,
   parseEarlyDiscount,
   parseLabelOverrides,
@@ -1451,17 +1452,23 @@ export async function createDocumentForAgent(
         listPresets(tx),
         listTemplates(tx),
       ]);
-      const rateByName = new Map(rates.map((r) => [r.name.toLowerCase(), r.id]));
+      // "HST", "13%" or the full name: matched loosely, refused when it fits several.
       const taxIds = (names: string[] | undefined, field: string) =>
         (names ?? []).map((n) => {
-          const found = rateByName.get(n.toLowerCase());
-          if (!found) {
+          const match = matchTaxRate(rates, n);
+          if (match.kind === "found") return match.rate.id;
+          if (match.kind === "ambiguous") {
             throw new InvoicingError(
-              `There's no tax rate called "${n}". Use one of: ${rates.map((r) => r.name).join(", ") || "none set up yet"}.`,
+              `"${n}" could be ${match.rates.map((r) => `"${r.name}"`).join(" or ")}. Say which.`,
               field,
             );
           }
-          return found;
+          throw new InvoicingError(
+            rates.length
+              ? `There's no tax rate called "${n}". Use one of: ${rates.map((r) => r.name).join(", ")}, or add it with add_tax_rate.`
+              : `No tax rates are set up yet, so "${n}" can't be charged. Add it first (assistants: add_tax_rate with its name and percentage), then try again.`,
+            field,
+          );
         });
 
       let preset: Record<string, unknown> = {};
@@ -1497,16 +1504,18 @@ export async function createDocumentForAgent(
         }
       }
 
-      let contactId: string | null = null;
-      if (a.customer.email && !a.customer.name) {
-        contactId = (await findCustomerByEmail(tx, a.customer.email))?.id ?? null;
-        if (!contactId) {
-          return fail(
-            "No customer has that email. Give the customer's name too, and they'll be added.",
-            "customer.name",
-          );
-        }
-      } else if (a.customer.name) {
+      // The email is the surer match ("Acme" and "Acme Inc." with one address are one
+      // customer), so it's tried first; the name finds or adds the customer otherwise.
+      let contactId: string | null = a.customer.email
+        ? ((await findCustomerByEmail(tx, a.customer.email))?.id ?? null)
+        : null;
+      if (!contactId && !a.customer.name) {
+        return fail(
+          "No customer has that email. Give the customer's name too, and they'll be added.",
+          "customer.name",
+        );
+      }
+      if (!contactId && a.customer.name) {
         const saved = await addCustomer(tx, {
           ...actor(ctx),
           name: a.customer.name,

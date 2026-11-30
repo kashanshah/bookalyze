@@ -204,11 +204,17 @@ export function unwrap<T>(result: T): Exclude<T, Failure> {
     for (const [line, message] of Object.entries(result.lineErrors ?? {})) {
       fields[`lines.${line}`] = message;
     }
-    const first = Object.entries(fields)[0];
+    const entries = Object.entries(fields);
+    const listed = entries.map(([field, why]) => `${field}: ${why}`).join("; ");
+    // Screens say "Check the highlighted fields."; an agent has no highlight, so name them.
+    let message = result.message ?? "That couldn't be saved.";
+    if (entries.length && (!result.message || message === "Check the highlighted fields.")) {
+      message = `Fix ${entries.length === 1 ? "this field" : "these fields"}: ${listed}`;
+    }
     throw new ApiError(
       422,
       "invalid_request",
-      result.message ?? (first ? `${first[0]}: ${first[1]}` : "That couldn't be saved."),
+      message,
       Object.keys(fields).length || result.upgradeUrl
         ? {
             ...(Object.keys(fields).length ? { fields } : {}),

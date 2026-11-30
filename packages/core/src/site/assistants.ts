@@ -183,6 +183,7 @@ export function assistantFor(appName: string): AssistantId | null {
 export function examplePrompts(company: string): string[] {
   return [
     `What was ${company}'s profit last month, and what changed from the month before?`,
+    `Invoice Harbour Studio (accounts@harbourstudio.example) from ${company} for 12 hours of design at 85.00 an hour, due in 14 days. Show me the draft first.`,
     `Categorise this week's uncategorised transactions in ${company}.`,
     `Reconcile the main bank account in ${company} to today's balance.`,
     `Which expenses grew the most in ${company} this quarter?`,
