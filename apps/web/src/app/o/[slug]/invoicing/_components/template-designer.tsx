@@ -457,7 +457,7 @@ function BlocksPanel({
                 setOver(null);
               }}
               className={cn(
-                "flex cursor-pointer items-center gap-2 rounded-lg border bg-card py-1.5 ps-2 pe-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/30",
+                "flex min-w-0 cursor-pointer items-center gap-2 rounded-lg border bg-card py-1.5 ps-2 pe-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/30",
                 selected === i ? "border-primary" : "hover:border-foreground/20",
                 over === i && dragFrom.current !== i && "border-primary border-dashed",
               )}
