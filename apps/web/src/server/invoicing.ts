@@ -26,6 +26,7 @@ import {
   type LineType,
   lineNaColumns,
   matchTaxRate,
+  mergeLabelOverrides,
   parseCustomFieldDefs,
   parseEarlyDiscount,
   parseLabelOverrides,
@@ -331,10 +332,51 @@ async function draftWrite(
   };
 }
 
+/** Two sets of custom field values match when what's filled in is the same. */
+function sameFieldValues(a: Record<string, string>, b: Record<string, string>): boolean {
+  const filled = (r: Record<string, string>) =>
+    Object.entries(r)
+      .map(([k, v]) => [k, v.trim()] as const)
+      .filter(([, v]) => v)
+      .sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0));
+  return JSON.stringify(filled(a)) === JSON.stringify(filled(b));
+}
+
+/** A decimal written the same way: "10.50" and "10.5" match. */
+function sameDecimal(a: string, b: string): boolean {
+  const norm = (v: string) => {
+    const t = v.trim();
+    return t.includes(".") ? t.replace(/0+$/, "").replace(/\.$/, "") : t;
+  };
+  return norm(a) === norm(b);
+}
+
+/** The schedule sent matches the one stored (the editor sends back what it loaded). */
+function sameSchedule(
+  wanted: readonly ScheduleMilestoneInput[],
+  stored: readonly ScheduleMilestoneInput[],
+): boolean {
+  return (
+    wanted.length === stored.length &&
+    wanted.every((m, i) => {
+      const s = stored[i];
+      return (
+        s !== undefined &&
+        m.label.trim() === s.label.trim() &&
+        m.kind === s.kind &&
+        m.dueDate === s.dueDate &&
+        sameDecimal(m.value, s.value)
+      );
+    })
+  );
+}
+
 /**
  * The Invoicing Pro parts of a draft: custom field values (the document's and each line's) and a
  * payment schedule. With Pro they're checked against Settings and the total; without it, values
- * already on the draft are kept as they are (the independence rule) and new ones are refused.
+ * already on the draft are kept as they are (the independence rule) and new or changed ones are
+ * refused. The editor sends back what it loaded, so a draft saved while on Pro can still be saved
+ * after Pro ends.
  */
 function applyProExtras(
   ctx: InvoicingContext,
@@ -342,11 +384,11 @@ function applyProExtras(
   values: DocumentValues,
   current: Record<string, unknown> | null,
   defs: readonly CustomFieldDef[],
+  currentLines: readonly { data: Record<string, unknown> | null }[] = [],
 ): InvoicingFail | null {
   const data: Record<string, unknown> = { ...(write.data ?? {}) };
   const fieldsPro = hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customFields);
   const typedDoc = Object.values(values.customFields).some((v) => v.trim());
-  const typedLines = values.lines.some((l) => Object.values(l.customFields).some((v) => v.trim()));
   if (fieldsPro) {
     const errors: Record<string, string> = {};
     const doc = checkCustomFieldValues(defs, "document", values.customFields);
@@ -363,17 +405,35 @@ function applyProExtras(
     });
     const first = Object.values(errors)[0];
     if (first) return { ok: false, message: first, errors };
-  } else if (typedDoc || typedLines) {
-    return needsPro(ctx, "Custom fields", typedDoc ? "customFields" : "lines");
-  } else if (current?.customFieldValues) {
-    data.customFieldValues = current.customFieldValues;
+  } else {
+    const storedDoc = readCustomFieldValues(current?.customFieldValues);
+    if (typedDoc && !sameFieldValues(values.customFields, storedDoc)) {
+      return needsPro(ctx, "Custom fields", "customFields");
+    }
+    if (current?.customFieldValues) data.customFieldValues = current.customFieldValues;
+    const storedLines = currentLines.map((l) => readCustomFieldValues(l.data?.customFieldValues));
+    for (const [i, line] of write.lines.entries()) {
+      const typed = values.lines[i]?.customFields ?? {};
+      if (!Object.values(typed).some((v) => v.trim())) continue;
+      const kept = storedLines.find((stored) => sameFieldValues(typed, stored));
+      if (!kept) return needsPro(ctx, "Custom fields", "lines");
+      line.data = {
+        ...((line.data as Record<string, unknown> | undefined) ?? {}),
+        customFieldValues: kept,
+      };
+    }
   }
 
   const info = documentKindInfo(values.kind);
   const schedulesPro = hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.schedules);
   let wanted: ScheduleMilestoneInput[] = values.schedule;
-  if (wanted.length && !schedulesPro) return needsPro(ctx, "A payment schedule", "schedule");
-  if (!wanted.length && !schedulesPro) wanted = readSchedule(current?.schedule);
+  if (!schedulesPro) {
+    const stored = readSchedule(current?.schedule);
+    if (wanted.length && !sameSchedule(wanted, stored)) {
+      return needsPro(ctx, "A payment schedule", "schedule");
+    }
+    wanted = stored;
+  }
   if (wanted.length && !info.payable) {
     return fail("Only documents the customer pays can have a payment schedule.", "schedule");
   }
@@ -401,7 +461,7 @@ function applyProExtras(
 /**
  * A draft's early-payment discount (`data.earlyDiscount`): its own terms, `{ off: true }`, or
  * nothing (the company's default applies when it's issued). Without Invoicing Pro, what's on the
- * draft stays as it is and new terms are refused.
+ * draft stays as it is and new or changed terms are refused.
  */
 function applyEarlyDiscount(
   ctx: InvoicingContext,
@@ -412,7 +472,13 @@ function applyEarlyDiscount(
   const wanted = values.earlyDiscount;
   const pro = hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.earlyDiscounts);
   if (!pro) {
-    if (wanted.mode === "custom") {
+    const stored = readDocumentEarlyDiscount(data);
+    const unchanged =
+      stored !== null &&
+      stored !== "off" &&
+      sameDecimal(wanted.percent, stored.percent) &&
+      Number(wanted.days) === stored.days;
+    if (wanted.mode === "custom" && !unchanged) {
       return needsPro(ctx, "An early-payment discount", "earlyDiscount");
     }
     return null;
@@ -435,6 +501,52 @@ function applyEarlyDiscount(
   }
   data.earlyDiscount = checked.terms;
   return null;
+}
+
+/**
+ * A draft made by Bookalyze rather than typed (a recurring run, a copy) without the Pro parts the
+ * company no longer has: a custom template, custom field values, a payment schedule and its own
+ * early-payment terms. Saving them would be refused, and the run would fail every time.
+ */
+export function withoutLapsedPro(ctx: InvoicingContext, values: DocumentValues): DocumentValues {
+  const has = (f: InvoicingProFeature) => hasInvoicingPro(ctx, f);
+  const fields = has(INVOICING_PRO_FEATURES.customFields);
+  return {
+    ...values,
+    templateId: has(INVOICING_PRO_FEATURES.customTemplates) ? values.templateId : null,
+    customFields: fields ? values.customFields : {},
+    schedule: has(INVOICING_PRO_FEATURES.schedules) ? values.schedule : [],
+    earlyDiscount:
+      has(INVOICING_PRO_FEATURES.earlyDiscounts) || values.earlyDiscount.mode !== "custom"
+        ? values.earlyDiscount
+        : { mode: "default", percent: "", days: "" },
+    lines: values.lines.map((l) => (fields ? l : { ...l, customFields: {} })),
+  };
+}
+
+/**
+ * A copy's Pro parts (Duplicate, Convert): custom field values carried over (those Settings still
+ * accepts) and Pay now as the source had it, or dropped when Pro has ended.
+ */
+async function applyCopiedExtras(
+  tx: Transaction,
+  ctx: InvoicingContext,
+  write: DocumentWrite,
+  values: DocumentValues,
+): Promise<void> {
+  const settings = await getInvoicingSettings(tx);
+  const defs = parseCustomFieldDefs(settings?.customFields);
+  const kept = withoutLapsedPro(ctx, values);
+  const clean: DocumentValues = {
+    ...kept,
+    customFields: checkCustomFieldValues(defs, "document", kept.customFields).values,
+    lines: kept.lines.map((l) => ({
+      ...l,
+      customFields: checkCustomFieldValues(defs, "line", l.customFields).values,
+    })),
+  };
+  const problem = applyProExtras(ctx, write, clean, null, defs);
+  if (problem) throw new ProblemError(problem);
 }
 
 /** A custom template on free invoicing is refused, with the upgrade link. */
@@ -464,8 +576,6 @@ export async function saveDocumentDraft(
   const parsed = documentInputSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   const values = parsed.data;
-  const proProblem = templateProblem(ctx, values.templateId);
-  if (proProblem) return proProblem;
   try {
     const row = await inOrg(ctx, async (tx) => {
       if (values.contactId && !(await getContact(tx, values.contactId))) {
@@ -476,7 +586,18 @@ export async function saveDocumentDraft(
       }
       const current = id ? await getDocumentRow(tx, id) : null;
       if (id && !current) throw new InvoicingError("This document no longer exists.");
+      // A custom template already on the draft stays after Pro ends (it prints a built-in one
+      // until Pro is back); choosing one needs Pro.
+      const proProblem =
+        values.templateId && values.templateId === current?.templateId
+          ? null
+          : templateProblem(ctx, values.templateId);
+      if (proProblem) throw new ProblemError(proProblem);
       const settings = await getInvoicingSettings(tx);
+      const currentLines =
+        id && !hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customFields)
+          ? await listDocumentLines(tx, id)
+          : [];
       const write = await draftWrite(tx, values, {
         data: { ...(current?.data ?? {}), ...(options.data ?? {}) },
         ...(options.source ? { source: options.source } : {}),
@@ -493,6 +614,7 @@ export async function saveDocumentDraft(
         values,
         current?.data ?? null,
         parseCustomFieldDefs(settings?.customFields),
+        currentLines,
       );
       if (extrasProblem) throw new ProblemError(extrasProblem);
       const saved = id
@@ -584,12 +706,13 @@ function frozenTemplate(
   pro: boolean,
   customer?: { builtinTemplate: string | null; templateId: string | null } | null,
 ): { builtinTemplate: string | null; templateId: string | null } {
-  if (doc.templateId) return { builtinTemplate: null, templateId: doc.templateId };
+  // Without Pro a custom template on the draft is passed over, as the preview does.
+  if (doc.templateId && pro) return { builtinTemplate: null, templateId: doc.templateId };
   if (doc.builtinTemplate) return { builtinTemplate: doc.builtinTemplate, templateId: null };
   // The customer's own template (Invoicing Pro) comes before the company's default for the kind.
   if (customer?.templateId && pro)
     return { builtinTemplate: null, templateId: customer.templateId };
-  if (customer?.builtinTemplate && isBuiltinTemplateName(customer.builtinTemplate)) {
+  if (pro && customer?.builtinTemplate && isBuiltinTemplateName(customer.builtinTemplate)) {
     return { builtinTemplate: customer.builtinTemplate, templateId: null };
   }
   const preferred = defaults?.[doc.kind] ?? null;
@@ -657,8 +780,7 @@ export async function issueDocumentNow(
   const rate = await rateFor(ctx, head.currency, head.issueDate, parsed.data.fxRate);
   if (!rate.ok) return rate;
   const pro = hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customTemplates);
-  const proProblem = templateProblem(ctx, head.templateId);
-  if (proProblem) return proProblem;
+  const fieldsPro = hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customFields);
   try {
     const result = await inOrg(ctx, async (tx) => {
       const [settings, sellerInfo, brand, contact] = await Promise.all([
@@ -675,7 +797,8 @@ export async function issueDocumentNow(
         id,
         frozenTemplate(head, settings?.defaultTemplates, pro, customerTemplate),
       );
-      const defs = parseCustomFieldDefs(settings?.customFields);
+      // Without Pro nothing custom prints, as in the preview (the independence rule).
+      const defs = fieldsPro ? parseCustomFieldDefs(settings?.customFields) : [];
       const customerRow = head.contactId ? await getInvoicingCustomer(tx, head.contactId) : null;
       const docValues = readCustomFieldValues(head.data.customFieldValues);
       const customerValues = readCustomFieldValues(customerRow?.customFields);
@@ -713,6 +836,8 @@ export async function issueDocumentNow(
           nameArabic: brand.nameArabic,
         },
         ...frozenEarlyDiscount(ctx, head, settings?.earlyDiscount),
+        // Renamed labels as they are now, so later changes (or Pro ending) don't reword it.
+        labels: fieldsPro ? mergeLabelOverrides(settings?.labels, customerRow?.labels) : {},
       };
       const issued = await issueDocument(tx, {
         ...actor(ctx),
@@ -1002,9 +1127,7 @@ export async function duplicateDocument(
     const created = await inOrg(ctx, async (tx) => {
       const copy = await copyOf(tx, ctx, id, null);
       if (!copy) throw new InvoicingError("This document no longer exists.");
-      if (copy.values.templateId && !hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customTemplates)) {
-        copy.values.templateId = null;
-      }
+      copy.values = withoutLapsedPro(ctx, copy.values);
       const write = await draftWrite(tx, copy.values, { data: {} }).catch((error) => {
         // An archived tax rate on the old document: copy without it rather than fail.
         if (error instanceof InvoicingError) {
@@ -1014,6 +1137,7 @@ export async function duplicateDocument(
         }
         throw error;
       });
+      await applyCopiedExtras(tx, ctx, write, copy.values);
       const row = await createDocument(tx, { ...actor(ctx), document: write });
       await logged(tx, ctx, "invoicing.document_duplicated", row.id, {
         from: copy.source.numberText ?? copy.source.id,
@@ -1023,6 +1147,7 @@ export async function duplicateDocument(
     });
     return { ok: true, id: created.id };
   } catch (error) {
+    if (error instanceof ProblemError) return error.problem;
     return friendly(error);
   }
 }
@@ -1060,6 +1185,7 @@ export async function convertDocument(
         source: "converted",
         relatedDocumentId: id,
       });
+      await applyCopiedExtras(tx, ctx, write, copy.values);
       const row = await createDocument(tx, { ...actor(ctx), document: write });
       const next = statusAfterConversion(from, kind.data);
       const status = head.status as DocumentStatus;
@@ -1081,6 +1207,7 @@ export async function convertDocument(
     });
     return { ok: true, id: created.id };
   } catch (error) {
+    if (error instanceof ProblemError) return error.problem;
     return friendly(error);
   }
 }

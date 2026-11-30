@@ -119,7 +119,11 @@ async function resolveTemplate(
   settings: InvoicingSettingsRow | null,
   customer: InvoicingCustomerRow | null = null,
 ): Promise<{ template: RenderTemplate; pageSize: DocumentPageSize }> {
-  let templateId = choice.templateId;
+  // Custom templates need Invoicing Pro. A document already issued with one keeps its look after
+  // Pro ends; drafts fall back to a built-in template (the independence rule), as issuing does.
+  const pro = hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customTemplates);
+  let templateId =
+    choice.templateId && (pro || choice.status !== "draft") ? choice.templateId : null;
   let builtin = choice.builtinTemplate;
   // A draft without its own template uses the customer's (Pro), then the kind's default.
   if (!templateId && !builtin && customer && choice.status === "draft") {
@@ -133,9 +137,6 @@ async function resolveTemplate(
     if (preferred && isBuiltinTemplateName(preferred)) builtin = preferred;
     else if (preferred && UUID.test(preferred)) templateId = preferred;
   }
-  // Custom templates need Invoicing Pro. A document already issued with one keeps its look after
-  // Pro ends; new documents fall back to a built-in template (the independence rule).
-  const pro = hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customTemplates);
   if (templateId && (pro || choice.status !== "draft")) {
     const row = await getTemplate(tx, templateId);
     if (row && row.engine === "html" && row.html) {
@@ -166,6 +167,10 @@ type Parts = {
   };
   lines: (Omit<RenderLineInput, "taxes"> & { taxRateIds: readonly string[] })[];
 };
+
+function isLabelOverrides(raw: unknown): raw is Record<string, string> {
+  return Boolean(raw) && typeof raw === "object" && !Array.isArray(raw);
+}
 
 /** The brand a document was issued with (`data.brand`), over the live one. */
 function issuedBrand(brand: RenderBrand, data: Record<string, unknown>): RenderBrand {
@@ -278,10 +283,14 @@ async function render(
     brand: issuedBrand(basics.brand, doc.data),
     settings: {
       ...basics.printSettings,
+      // An issued document prints the labels it was issued with (`data.labels`); older ones,
+      // issued before labels were kept, and drafts use the live ones.
       labels:
-        pro && customer
-          ? mergeLabelOverrides(basics.printSettings.labels, customer.labels)
-          : basics.printSettings.labels,
+        doc.status !== "draft" && isLabelOverrides(doc.data.labels)
+          ? doc.data.labels
+          : pro && customer
+            ? mergeLabelOverrides(basics.printSettings.labels, customer.labels)
+            : basics.printSettings.labels,
       payNow: basics.printSettings.payNow
         ? {
             enabled: true,

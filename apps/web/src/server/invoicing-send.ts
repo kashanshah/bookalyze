@@ -91,6 +91,7 @@ import {
   saveDocumentDraft,
   today,
   validId,
+  withoutLapsedPro,
 } from "./invoicing";
 import { emailAttachmentsFor } from "./invoicing-money";
 import { documentPdfBytes } from "./invoicing-pdf";
@@ -551,7 +552,9 @@ export async function addLateFee(
     title: "Late fee",
     reference: invoice.numberText,
     notes: `Late fee on ${invoice.numberText ?? "an overdue invoice"}: ${lateFeeSummary(fee.rule, invoice.currency)}.`,
+    // The invoice's look: its built-in or custom template (late fees are Pro, like templates).
     builtinTemplate: invoice.builtinTemplate,
+    templateId: invoice.templateId,
     lines: [
       {
         type: "service",
@@ -899,7 +902,7 @@ export async function runRecurringProfile(
 
   const values = invoiceFromBlueprint(profile, on, ctx.profile.baseCurrency);
   const saved = values.success
-    ? await saveDocumentDraft(ctx, values.data, undefined, {
+    ? await saveDocumentDraft(ctx, withoutLapsedPro(ctx, values.data), undefined, {
         source: "recurring",
         recurringProfileId: profile.id,
         data: { recurring: { profileId: profile.id, on } },
@@ -1176,11 +1179,18 @@ export async function saveSendingSettings(
   if (!lateFeesOn && v.lateFee) return needsPro(ctx, "Late fees", "lateFee");
   try {
     await inOrg(ctx, async (tx) => {
+      // Without Pro the form sends the usual days; a schedule set while on Pro is kept for later.
+      const storedDays = customEmailsOn
+        ? null
+        : ((await getInvoicingSettings(tx))?.reminders?.days ?? null);
       await saveInvoicingSettings(tx, {
         orgId: ctx.org.id,
         userId: actor(ctx).userId,
         patch: {
-          reminders: { enabled: v.remindersEnabled, days: days.length ? days : defaultDays },
+          reminders: {
+            enabled: v.remindersEnabled,
+            days: storedDays ?? (days.length ? days : defaultDays),
+          },
           copyMe: v.copyMe,
           ...(lateFeesOn ? { lateFee: v.lateFee } : {}),
           ...(customEmailsOn ? { emailTemplates: templates } : {}),
