@@ -2143,6 +2143,21 @@ Branch `claude/pay-now-toggle`. No migration: an invoice that turns it off keeps
   `pnpm --filter @bookalyze/marketing indexnow` to send every sitemap URL to Bing and friends
   (Bing also feeds ChatGPT and Copilot search). Tests: marketing `structured-data.test.ts`,
   `sitemap.test.ts`.
+- **Reviews of Bookalyze (2026-12-01):** `product_reviews` (db `schema/product-reviews.ts`,
+  migration 0113), one per person. The company home page asks a week after sign-up
+  (`review-ask.tsx`, rules in core `reviews/`): stars, a comment, the name to show and permission
+  to show it on bookalyze.com. "Not now" sets a 30-day cookie. People who give 4–5 stars are then
+  offered G2's review form (`G2_REVIEW_URL`) with their words to copy. Row-level security: a
+  person reads and writes only their own review and only as "new" (a rewrite goes back to new);
+  **Admin → Reviews** publishes or hides them through `withSupportDesk()`, and publishing needs
+  their permission (a check constraint). The app serves published ones at `/api/public/reviews`
+  (`published_product_reviews()`: stars, words, chosen name and line, date; no person or
+  company). bookalyze.com reads that hourly (`lib/reviews.ts`, Home and Pricing `revalidate =
+  3600`) and shows "What customers say" with `aggregateRating` and `review` in the
+  SoftwareApplication JSON-LD, only once something is published. Google only accepts ratings
+  collected on our own site, so G2's stars never go in the markup. Tests: core
+  `product-reviews.test.ts`, db `product-reviews.test.ts` (RLS), marketing
+  `structured-data.test.ts`.
 - **Vercel Analytics events** (custom events need Vercel Pro; otherwise they're ignored):
   `Start free` on the site (any link to `/sign-up`, with the page and header/footer/page),
   `Sign up` (email form), `Plan chosen` (plan, interval) and `Card given` (back from Checkout).

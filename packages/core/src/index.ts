@@ -15,5 +15,6 @@ export * from "./modules/registry";
 export * from "./money";
 export * from "./pagination";
 export * from "./password";
+export * from "./reviews";
 export * from "./site";
 export * from "./support";

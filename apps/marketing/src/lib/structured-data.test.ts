@@ -9,6 +9,7 @@ import {
   guideArticle,
   jsonLdGraph,
   organization,
+  REVIEWS_SHOWN,
   softwareApplication,
   website,
 } from "./structured-data";
@@ -72,5 +73,32 @@ describe("structured data", () => {
     const parsed = JSON.parse(json);
     expect(parsed["@context"]).toBe("https://schema.org");
     expect(parsed["@graph"]).toHaveLength(2);
+  });
+
+  it("adds stars and reviews only when there are published ones, matching what the page shows", () => {
+    expect(softwareApplication(BASE)).not.toHaveProperty("aggregateRating");
+    const reviews = Array.from({ length: 12 }, (_, i) => ({
+      rating: i === 0 ? 3 : 5,
+      comment: i === 1 ? null : `Review ${i}`,
+      displayName: `Seller ${i}`,
+      displayDetail: null,
+      publishedAt: "2026-12-01T10:00:00.000Z",
+    }));
+    const app = softwareApplication(BASE, reviews);
+    expect(app.aggregateRating).toEqual({
+      "@type": "AggregateRating",
+      ratingValue: "4.8",
+      ratingCount: 12,
+      bestRating: 5,
+      worstRating: 1,
+    });
+    const shown = app.review as Record<string, unknown>[];
+    expect(shown).toHaveLength(REVIEWS_SHOWN);
+    expect(shown[0]).toMatchObject({
+      author: { "@type": "Person", name: "Seller 0" },
+      datePublished: "2026-12-01",
+      reviewBody: "Review 0",
+    });
+    expect(shown[1]).not.toHaveProperty("reviewBody");
   });
 });
