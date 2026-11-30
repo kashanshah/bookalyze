@@ -27,4 +27,21 @@ describe("sitemap", () => {
     expect(xml).toContain("<priority>1.0</priority>");
     expect(xml).toContain("<priority>0.6</priority>");
   });
+
+  it("dates blog posts by their last update, and nothing else", () => {
+    const xml = sitemapXml([
+      { url: "https://bookalyze.com/blog/a", priority: 0.6, lastModified: "2026-11-02" },
+      { url: "https://bookalyze.com/pricing", priority: 0.8 },
+    ]);
+    expect(xml).toContain(
+      "<loc>https://bookalyze.com/blog/a</loc>\n    <lastmod>2026-11-02</lastmod>",
+    );
+    expect(xml.match(/<lastmod>/g)).toHaveLength(1);
+    const entries = sitemapEntries("https://bookalyze.com");
+    for (const p of POSTS) {
+      const e = entries.find((x) => x.url === `https://bookalyze.com/blog/${p.slug}`);
+      expect(e?.lastModified).toBe(p.updated ?? p.date);
+    }
+    expect(entries.find((x) => x.url.endsWith("/pricing"))?.lastModified).toBeUndefined();
+  });
 });

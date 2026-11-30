@@ -1978,6 +1978,19 @@ refunds and matched deposits. Server code in `server/invoicing-money.ts`, screen
   on bookalyze.com (`/?v=68713237329`, `/events.php?…`, `/stores.php?…`). The `.php` ones get
   Vercel's own 403; `/?<letter>=<8+ digits>` is rewritten to `/api/gone` (410, noindex) in
   `next.config.ts`, so Google drops them instead of indexing copies of the home page.
+- **Search and AI assistants (2026-11-30):** JSON-LD from `lib/structured-data.ts` through
+  `components/json-ld.tsx`, built from the same content as the pages: Organization (Teknoffice
+  Technologies Inc., address, `sameAs` = `LISTINGS`, add each new directory listing there) and
+  WebSite on every page; SoftwareApplication with every price on Home and Pricing; FAQPage
+  wherever `<Faq>` shows plain-text answers; BreadcrumbList on every nested page; TechArticle on
+  guides, BlogPosting on posts. Guides and posts name the social card. `robots.ts` names the
+  search and AI crawlers (GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot, Google-Extended…) as
+  allowed. The sitemap carries `lastmod` for blog posts. `/llms.txt` and `/llms-full.txt` open
+  with "Key facts" (company, marketplaces, countries, every price from `pricing.ts`).
+  **IndexNow:** key file `public/576a0ab…414.txt`; after a deploy that changes content, run
+  `pnpm --filter @bookalyze/marketing indexnow` to send every sitemap URL to Bing and friends
+  (Bing also feeds ChatGPT and Copilot search). Tests: marketing `structured-data.test.ts`,
+  `sitemap.test.ts`.
 - **Vercel Analytics events** (custom events need Vercel Pro; otherwise they're ignored):
   `Start free` on the site (any link to `/sign-up`, with the page and header/footer/page),
   `Sign up` (email form), `Plan chosen` (plan, interval) and `Card given` (back from Checkout).

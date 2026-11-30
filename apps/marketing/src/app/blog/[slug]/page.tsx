@@ -5,10 +5,12 @@ import { notFound } from "next/navigation";
 import { ButtonLink } from "@/components/button";
 import { anchor, GuideBlock } from "@/components/guide-blocks";
 import { GuideLinks } from "@/components/guide-links";
+import { JsonLd } from "@/components/json-ld";
 import { Section } from "@/components/section";
 import { POSTS, post, readingMinutes } from "@/content/blog";
 import { formatDate } from "@/lib/invoice";
-import { INVOICING_SIGN_UP_URL, SITE_URL } from "@/lib/site";
+import { INVOICING_SIGN_UP_URL, OG_ALT } from "@/lib/site";
+import { blogPosting, breadcrumbs } from "@/lib/structured-data";
 
 export function generateStaticParams() {
   return POSTS.map((p) => ({ slug: p.slug }));
@@ -33,6 +35,7 @@ export async function generateMetadata({
       description: p.summary,
       publishedTime: p.date,
       modifiedTime: p.updated ?? p.date,
+      images: [{ url: "/opengraph-image.png", width: 1200, height: 630, alt: OG_ALT }],
     },
   };
 }
@@ -41,24 +44,17 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
   const p = post((await params).slug);
   if (!p) notFound();
   const related = (p.related ?? []).map(post).filter((r) => r !== undefined);
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "BlogPosting",
-    headline: p.title,
-    description: p.summary,
-    datePublished: p.date,
-    dateModified: p.updated ?? p.date,
-    url: `${SITE_URL}/blog/${p.slug}`,
-    author: { "@type": "Organization", name: "Bookalyze" },
-    publisher: { "@type": "Organization", name: "Bookalyze" },
-  };
 
   return (
     <Section className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_15rem] lg:items-start">
-      <script
-        type="application/ld+json"
-        // biome-ignore lint/security/noDangerouslySetInnerHtml: our own JSON, not user input
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
+      <JsonLd
+        data={[
+          blogPosting(p),
+          breadcrumbs([
+            ["Blog", "/blog"],
+            [p.title, `/blog/${p.slug}`],
+          ]),
+        ]}
       />
       <article className="grid min-w-0 max-w-3xl gap-10">
         <header className="fade-in-0 slide-in-from-bottom-3 grid animate-in gap-5 duration-700">

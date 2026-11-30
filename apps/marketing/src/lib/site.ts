@@ -20,3 +20,5 @@ export const SIGN_IN_URL = `${APP_URL}/sign-in`;
 export const PRIVACY_URL = `${APP_URL}/privacy-policy`;
 export const TERMS_URL = `${APP_URL}/terms`;
 export const CONTACT_EMAIL = "info@bookalyze.com";
+/** Alt text of the shared social card (app/opengraph-image.png), for pages that name it themselves. */
+export const OG_ALT = "Bookalyze: your marketplaces, straight into your books";

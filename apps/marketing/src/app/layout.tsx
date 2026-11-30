@@ -8,6 +8,8 @@ import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 import { ContactButton } from "@/components/contact-button";
 import { Growth } from "@/components/growth";
+import { JsonLd } from "@/components/json-ld";
+import { organization, website } from "@/lib/structured-data";
 
 const DESCRIPTION =
   "Accounting built for Amazon, Walmart, Noon and eBay sellers, dropshippers included: every settlement posted, every payout matched to your bank, cost of goods and profit per channel, for every company you run. Free for 30 days.";
@@ -60,6 +62,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={`${GeistSans.variable} ${GeistMono.variable}`}
     >
       <body className="flex min-h-dvh flex-col">
+        <JsonLd data={[organization(), website()]} />
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-card focus:px-3 focus:py-2 focus:shadow"
