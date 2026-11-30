@@ -268,7 +268,7 @@ export type DocumentDesign = {
   bilingual: boolean;
   /**
    * Prints "Made with Bookalyze" at the foot of the page. Free invoicing always prints it; with
-   * Invoicing Pro the design decides.
+   * Invoicing Pro the design decides, and the built-in designs (and new ones) leave it off.
    */
   badge: boolean;
   blocks: DesignBlock[];
@@ -344,7 +344,7 @@ export const DEFAULT_DESIGN: DocumentDesign = {
   radius: 6,
   accentBar: "none",
   bilingual: false,
-  badge: true,
+  badge: false,
   blocks: [
     DEFAULT_BLOCKS.header,
     DEFAULT_BLOCKS.parties,

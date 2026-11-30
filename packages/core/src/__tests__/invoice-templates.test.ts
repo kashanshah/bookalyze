@@ -481,6 +481,18 @@ describe("built-in templates", () => {
     expect(html).not.toContain("Made with Bookalyze");
   });
 
+  it("prints no badge on a built-in design with Pro, and always without it", () => {
+    for (const name of ["classic", "modern"] as const) {
+      const pro = sampleRenderInput();
+      pro.settings.forceBadge = false;
+      const template = { engine: "design" as const, design: builtinDesign(name) };
+      expect(renderDocumentHtml(buildRenderModel(pro), template)).not.toContain("Made with");
+      const free = sampleRenderInput();
+      free.settings.forceBadge = true;
+      expect(renderDocumentHtml(buildRenderModel(free), template)).toContain("Made with");
+    }
+  });
+
   it("sets the page size", () => {
     const design = {
       ...builtinDesign("modern"),

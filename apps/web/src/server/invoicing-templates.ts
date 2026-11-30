@@ -51,9 +51,13 @@ const ADMINS_ONLY = "Only the company's owners and admins can change templates."
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Who may change templates, as a failure to show, or null. */
-function writeProblem(ctx: InvoicingContext, field = "template"): InvoicingFail | null {
+function writeProblem(
+  ctx: InvoicingContext,
+  field = "template",
+  options: { pro?: boolean } = {},
+): InvoicingFail | null {
   if (!isOrgAdmin(ctx)) return fail(ADMINS_ONLY);
-  if (!hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customTemplates)) {
+  if (options.pro !== false && !hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customTemplates)) {
     return needsPro(ctx, "Your own templates", field);
   }
   return null;
@@ -304,7 +308,8 @@ export async function setInvoiceTemplateArchived(
   id: string,
   archived: boolean,
 ): Promise<InvoicingResult> {
-  const problem = writeProblem(ctx);
+  // Putting a template away needs no Pro (it's tidying up after Pro ends); bringing one back does.
+  const problem = writeProblem(ctx, "template", { pro: archived ? false : undefined });
   if (problem) return problem;
   if (!validId(id)) return fail("That template wasn't found.");
   try {

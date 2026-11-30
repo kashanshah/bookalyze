@@ -1517,6 +1517,23 @@ Branch `claude/invoice-line-na`. No migration: the choice lives in `document_lin
   links to Settings → Custom fields. The preview sample gives every priced line made-up values.
 - Dev: `/dev/invoice-designer` has two line fields (`?fields=0` for none).
 
+### Invoicing Pro: badge, and what happens when Pro ends (2026-12-01)
+
+- **Badge:** `DEFAULT_DESIGN.badge` is now `false`, so the built-in templates (and new designs)
+  print no "Made with Bookalyze" with Pro; free invoicing still forces it (`forceBadge`).
+- **Drafts after Pro ends:** `applyProExtras` keeps custom field values, a payment schedule and
+  early-payment terms that are unchanged from the stored draft (the editor sends back what it
+  loaded) and refuses only new or changed ones. A custom template already on the draft is kept
+  too; drafts render and issue with the built-in fallback until Pro is back.
+- **Copies made by Bookalyze:** `withoutLapsedPro` drops Pro parts the company no longer has, for
+  recurring runs (which otherwise failed every run) and Duplicate. Duplicate and Convert now keep
+  custom field values (`applyCopiedExtras`, still checked against Settings) and Pay now off.
+- **Issuing follows Pro:** without Pro no custom fields are frozen (matching the preview), and a
+  customer's built-in template only applies with Pro. Renamed labels are frozen at issue
+  (`data.labels`) and issued documents print those; older documents keep using the live ones.
+- **Minor:** archiving a template needs no Pro; saving sending settings without Pro keeps the
+  reminder days set while on Pro; a late-fee note uses the invoice's custom template too.
+
 ### Invoice editor: replace and delete presets (2026-12-01)
 
 The server could already update (`savePresetFor` with an id) and delete (`removePreset`) presets;
