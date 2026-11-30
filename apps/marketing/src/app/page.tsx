@@ -14,6 +14,7 @@ import {
   Truck,
   UsersRound,
 } from "lucide-react";
+import Link from "next/link";
 import { ButtonLink } from "@/components/button";
 import { CountryCards } from "@/components/countries";
 import { ClosingCta } from "@/components/cta";
@@ -67,6 +68,7 @@ const HIGHLIGHTS = [
 const AI_CAN = [
   "Ask in plain words: profit last month, what each marketplace really paid, what's still uncategorised",
   "Let it do the work: categorise transactions, reconcile a bank account, upload a statement, post a journal entry",
+  "Invoice a client in one sentence: it finds the customer, adds your tax, shows you the draft and sends it",
   "Every report on request: profit and loss, balance sheet, trial balance, sales tax",
   "Never more than you allow: read-only or read and write, all companies or just some, disconnect any time",
 ] as const;
@@ -170,17 +172,17 @@ export default function HomePage() {
         />
         <div className="relative mx-auto grid max-w-6xl gap-14 px-4 pt-16 pb-24 sm:px-6 sm:pt-24 sm:pb-28">
           <div className="fade-in-0 slide-in-from-bottom-3 mx-auto grid max-w-3xl animate-in justify-items-center gap-6 text-center duration-700">
-            <a
-              href="#ai"
+            <Link
+              href="/ai-invoicing"
               className="inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1 font-medium text-sm shadow-xs transition-colors hover:border-primary/40"
             >
               <span className="relative flex size-2">
                 <span className="anim-ping absolute inline-flex size-full rounded-full bg-primary/60" />
                 <span className="relative inline-flex size-2 rounded-full bg-primary" />
               </span>
-              New: your books inside ChatGPT, Claude and Gemini
+              New: invoice clients from ChatGPT or Claude
               <ArrowRight className="size-3.5 text-muted-foreground rtl:rotate-180" />
-            </a>
+            </Link>
             <h1 className="text-balance font-semibold text-4xl tracking-tight sm:text-5xl lg:text-6xl">
               Accounting built for Amazon, Walmart, Noon and eBay sellers.
             </h1>
@@ -269,6 +271,9 @@ export default function HomePage() {
             </ButtonLink>
             <ButtonLink href="/features/ai-assistants" variant="outline" size="lg">
               How it works
+            </ButtonLink>
+            <ButtonLink href="/ai-invoicing" variant="ghost" size="lg">
+              Invoicing from AI
             </ButtonLink>
           </div>
         </div>

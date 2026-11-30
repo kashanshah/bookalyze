@@ -57,7 +57,16 @@ const FAQ: Question[] = [
   },
   {
     q: "Can ChatGPT or Claude send invoices for me?",
-    a: "Yes. Connect your assistant to Bookalyze, then ask in plain words: it creates the customer if they're new, adds the lines, shows you the draft and sends it when you say so. Every change it makes is in your audit log.",
+    a: (
+      <>
+        Yes, on the free plan. Connect your assistant to Bookalyze, then ask in plain words: it
+        creates the customer if they're new, adds the lines and your tax, shows you the draft and
+        sends it when you say so. Every change it makes is in your audit log.{" "}
+        <Link href="/ai-invoicing" className="font-medium text-primary hover:underline">
+          How AI invoicing works
+        </Link>
+      </>
+    ),
   },
   {
     q: "I sell on Amazon. Is this the same as buyer invoices?",
@@ -431,14 +440,15 @@ export default function InvoicingPage() {
               "For developers: the same tools on MCP and the REST API",
             ]}
           />
-          <ButtonLink
-            href="/guides/invoicing-from-chatgpt-or-claude"
-            variant="outline"
-            className="justify-self-start"
-          >
-            <Sparkles />
-            How to invoice from your assistant
-          </ButtonLink>
+          <div className="flex flex-wrap gap-3">
+            <ButtonLink href="/ai-invoicing" variant="outline">
+              <Sparkles />
+              About AI invoicing
+            </ButtonLink>
+            <ButtonLink href="/guides/invoice-from-claude" variant="ghost">
+              Set it up in Claude
+            </ButtonLink>
+          </div>
         </div>
       </Section>
 

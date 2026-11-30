@@ -47,6 +47,8 @@ type Group = {
   picture: () => React.ReactNode;
   /** Its feature pages (/features/<slug>). */
   pages: readonly FeatureSlug[];
+  /** Another page about it, beside the feature pages. */
+  more?: { href: string; label: string };
 };
 
 const GROUPS: Group[] = [
@@ -61,8 +63,10 @@ const GROUPS: Group[] = [
       "Connect ChatGPT, Claude or Gemini in a minute, from Settings → AI assistants",
       "Ask in plain words: profit, payouts, what's uncategorised, any report",
       "Let it categorise, reconcile, upload statements and post entries",
+      "Invoice a client in one sentence: it drafts, shows you, then sends",
       "Read-only or read and write, for the companies you choose, every change audited",
     ],
+    more: { href: "/ai-invoicing", label: "AI invoicing" },
   },
   {
     id: "invoicing",
@@ -78,7 +82,9 @@ const GROUPS: Group[] = [
       "Email with the PDF, a page per document with view tracking, and reminders",
       "Pay now by card through your own Stripe account",
       "Any currency, exact totals and the right tax for your country, posted to your books",
+      "Create and send invoices from Claude, ChatGPT or Cursor",
     ],
+    more: { href: "/ai-invoicing", label: "Invoicing from AI assistants" },
   },
   {
     id: "accounting",
@@ -244,7 +250,7 @@ export default function FeaturesPage() {
           <div className={cn("grid gap-8", i % 2 === 1 && "lg:order-last")}>
             <GroupHeading icon={g.icon} title={g.title} lead={g.lead} />
             <Checklist items={g.points} />
-            <FeatureLinks slugs={g.pages} />
+            <FeatureLinks slugs={g.pages} more={g.more} />
           </div>
           <g.picture />
         </Section>
@@ -278,16 +284,26 @@ export default function FeaturesPage() {
 }
 
 /** Links from a group to its feature pages. */
-function FeatureLinks({ slugs }: { slugs: readonly FeatureSlug[] }) {
+function FeatureLinks({
+  slugs,
+  more,
+}: {
+  slugs: readonly FeatureSlug[];
+  more?: { href: string; label: string };
+}) {
+  const links = [
+    ...slugs.map((slug) => ({ href: `/features/${slug}`, label: feature(slug)?.name ?? slug })),
+    ...(more ? [more] : []),
+  ];
   return (
     <p className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-      {slugs.map((slug) => (
+      {links.map((l) => (
         <Link
-          key={slug}
-          href={`/features/${slug}`}
+          key={l.href}
+          href={l.href}
           className="inline-flex items-center gap-1.5 font-medium text-primary underline-offset-4 hover:underline"
         >
-          {feature(slug)?.name}
+          {l.label}
           <ArrowRight className="size-3.5 rtl:rotate-180" />
         </Link>
       ))}

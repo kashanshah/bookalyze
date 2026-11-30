@@ -25,7 +25,7 @@ export const invoicingMoneyOperations = [
     name: "record_invoice_refund",
     title: "Record a refund paid outside Stripe",
     description:
-      "Records money paid back to a customer by bank transfer, cash or cheque. On an invoice give `paymentId` (from get_invoice_document's payments) and up to what's left on it; the invoice owes that amount again (issue a credit note first when the customer shouldn't owe it). On a credit note leave `paymentId` out to pay out its unused credit. Posts Dr Accounts receivable, Cr the bank or cash `accountId` (list_bank_accounts), in the document's currency. Card payments taken with Pay now are refunded in Stripe instead.",
+      "Records money paid back to a customer by bank transfer, cash or cheque. On an invoice give `paymentId` (from get_invoice_document's payments) and up to what's left on it; the invoice owes that amount again (issue a credit note first when the customer shouldn't owe it). On a credit note leave `paymentId` out to pay out its unused credit. Posts Dr Accounts receivable, Cr the bank or cash `accountId` (list_payment_accounts), in the document's currency. Card payments taken with Pay now are refunded in Stripe instead.",
     access: "write",
     module: "invoicing",
     http: "POST /companies/{company}/invoicing/documents/{documentId}/refunds",

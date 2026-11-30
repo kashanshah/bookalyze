@@ -985,6 +985,9 @@ export const INVOICING_GUIDES: readonly Guide[] = [
           {
             p: "Free and Pro apply exactly as in the app: a Pro template or a fourth preset needs Invoicing Pro there too.",
           },
+          {
+            p: "No tax rates yet? A company that only uses Invoicing starts without them: ask “Add HST at 13%” first (add_tax_rate).",
+          },
         ],
       },
       {
@@ -1001,9 +1004,9 @@ export const INVOICING_GUIDES: readonly Guide[] = [
       },
     ],
     related: [
-      "connect-ai-assistant",
-      "ai-invoice-in-one-prompt",
-      "invoicing-first-invoice",
+      "invoice-from-claude",
+      "invoice-from-chatgpt",
+      "set-up-mcp-server",
       "ai-assistant-safety",
     ],
   },

@@ -16,16 +16,17 @@ import { actionAccess } from "./ops/app-actions";
  * and REST routes can never disagree.
  */
 
-const INSTRUCTIONS = `Bookalyze is an accounting app. These tools read and write one person's companies' books, with the same rules as the app.
+const INSTRUCTIONS = `Bookalyze is an accounting and invoicing app. These tools read and write one person's companies' books and invoices, with the same rules as the app.
 
 Start with list_companies; every other tool takes the company's slug as \`company\`.
 - Look things up: list_accounts (chart of accounts and category IDs), list_bank_accounts, list_transactions, list_journal_entries, list_contacts.
 - Bookkeeping: create_transaction (money in/out, transfers incl. between currencies, owner contributions and drawings), update_transaction (categorise), create_journal_entry, upload_bank_statement (CSV; try dryRun first), sync_bank_connection, upload_receipt.
 - Reconcile: get_reconciliation → start_reconciliation → set_reconciliation_cleared → finish_reconciliation.
 - Reports: profit_and_loss, balance_sheet, trial_balance, general_ledger, sales_tax_report.
+- Invoicing (free; also for companies that use only Invoicing): create_invoice makes an invoice, quote or any other document in one call from names (customer by email or name, added if new; lines as free text or saved items; tax rates by name) and can issue and send it. Show the user the draft and ask before sending. Then get_invoice_document, issue_document, send_document, record_invoice_payment, convert_document (quote → invoice), void_document, create_recurring_invoice, list_invoice_documents, customer_statement, ar_aging. Look-ups: list_invoice_items, list_tax_rates (add_tax_rate when one is missing), list_payment_accounts, list_invoice_presets, list_invoice_templates. Hand the user \`hostedUrl\` (the customer's page) or \`appUrl\`, not \`pdfUrl\` (it needs the API key).
 - Anything else a screen can do: list_app_actions, then read_app_action (for actions whose access is read) or call_app_action (for actions that change something).
 
-Amounts are decimal strings in the account's currency ("1250.00"); dates are YYYY-MM-DD. Nothing on or before the company's booksLockedThrough date can change. When a write is refused, the error says which field and why: fix that and try again rather than working around it.`;
+Amounts are decimal strings in the account's currency ("1250.00"); dates are YYYY-MM-DD. Nothing on or before the company's booksLockedThrough date can change. When a write is refused, the error says which field and why: fix that and try again rather than working around it. A refusal with an upgradeUrl needs a plan the company doesn't have: tell the user and give them the link.`;
 
 /** One MCP tool: an operation, or one half of the app-action operation. */
 type Tool = {

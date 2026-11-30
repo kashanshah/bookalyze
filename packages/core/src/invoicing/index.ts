@@ -18,6 +18,7 @@ export * from "./reports";
 export * from "./schedules";
 export * from "./statement";
 export * from "./status";
+export * from "./tax-match";
 export * from "./templates";
 export * from "./terms";
 export * from "./totals";
