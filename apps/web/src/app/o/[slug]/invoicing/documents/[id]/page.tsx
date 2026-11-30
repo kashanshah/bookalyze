@@ -43,10 +43,14 @@ export const metadata: Metadata = { title: "Document" };
 /** One document: as it prints, where it stands, what was paid and what happened to it. */
 export default async function DocumentPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string; id: string }>;
+  searchParams: Promise<{ send?: string }>;
 }) {
   const { slug, id } = await params;
+  // `?send=1`: arrived from "Issue and email…", so the email form opens.
+  const openSend = (await searchParams).send === "1";
   if (!z.uuid().safeParse(id).success) notFound();
   const ctx = await getInvoicingContext(slug);
   const { locale, timezone, baseCurrency } = ctx.profile;
@@ -170,6 +174,7 @@ export default async function DocumentPage({
           hostedUrl={doc.shareToken && doc.status !== "draft" ? hostedUrl(doc.shareToken) : null}
           myEmail={ctx.session.user.email ?? null}
           marketplace={order ? { orderHref } : null}
+          openSend={openSend}
         />
       </div>
 

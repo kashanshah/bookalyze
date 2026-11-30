@@ -1525,6 +1525,15 @@ to replace (replacing doesn't count toward free invoicing's limit, so at the lim
 on Replace instead of the upgrade). Presets → "Manage presets…" lists them, each with Delete and an
 inline Keep / Delete check.
 
+### Invoicing: Issue, or Issue and email (2026-12-01)
+
+Issuing never emailed: it numbers the document and posts it, ready to download or print. The Issue
+button (editor, its phone bar, and a draft's page) is now a split button, `IssueButton`: the main
+click issues only; the arrow adds "Issue and email…", which issues and lands on the document with
+`?send=1`, opening the email form (`DocumentActions` `openSend`, then the query is dropped). A draft
+that needs a rate or a paid-into account goes through the Issue dialog first, then on to the email.
+The editor's phone bar is marked `data-action-bar`, so the Help button sits above it.
+
 ### Invoice editor: line custom fields on every line (2026-12-01)
 
 Line custom fields (Settings → Fields and labels, "Each line") now show on each priced line under
