@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import {
   saveCustomerFieldValues,
@@ -408,6 +409,15 @@ export function CustomerFieldsCard({
                     </option>
                   ))}
                 </select>
+              ) : d.type === "textarea" ? (
+                <Textarea
+                  id={fid}
+                  rows={3}
+                  value={value}
+                  maxLength={2000}
+                  onChange={(e) => set(e.target.value)}
+                  aria-invalid={errors[d.key] ? true : undefined}
+                />
               ) : (
                 <Input
                   id={fid}

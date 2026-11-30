@@ -1525,6 +1525,15 @@ to replace (replacing doesn't count toward free invoicing's limit, so at the lim
 on Replace instead of the upgrade). Presets → "Manage presets…" lists them, each with Delete and an
 inline Keep / Delete check.
 
+### Custom fields: long text (2026-12-01)
+
+A fifth custom field type, `textarea` ("Long text (several lines)"): a multi-line box in the
+editor, on lines and on the customer page. Its value keeps line breaks (core `cleanLines`: each
+line trimmed, blank runs folded, at most `CUSTOM_FIELD_LIMITS.longValue` = 2000); one-line types
+still turn breaks into spaces. Printed values keep their lines (`pre-line` on party lines, meta
+values with a break, line subs and field columns). No migration: the settings column's JSON type
+only gained the value. Dev: `/dev/invoice-editor?pro=1` has a "Bank details" long-text field.
+
 ### Invoicing: Issue, or Issue and email (2026-12-01)
 
 Issuing never emailed: it numbers the document and posts it, ready to download or print. The Issue
