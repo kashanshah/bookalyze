@@ -2,6 +2,7 @@ import {
   ArrowRight,
   Bot,
   FileSpreadsheet,
+  FileText,
   History,
   KeyRound,
   Landmark,
@@ -45,7 +46,13 @@ const STEPS = [
   },
 ] as const;
 
-const CAN_DO: { icon: LucideIcon; title: string; body: string }[] = [
+const CAN_DO: { icon: LucideIcon; title: string; body: string; href?: string }[] = [
+  {
+    icon: FileText,
+    title: "Invoices",
+    body: "Create, issue and send invoices, quotes and credit notes from names in one call; record payments, repeat invoices, statements and who owes you. Free.",
+    href: "/ai-invoicing",
+  },
   {
     icon: Receipt,
     title: "Transactions",
@@ -144,6 +151,11 @@ export default function DevelopersPage() {
               "> Categorise this week's uncategorised transactions in kazomo-ca,\n  then reconcile Wise CAD to today's balance of 12,480.55."
             }
           </Code>
+          <Code label="Or invoice a client">
+            {
+              "> Invoice Harbour Studio (accounts@harbourstudio.example) for 12 hours\n  at 85.00 plus 13% HST, due in 14 days. Show me the draft, then send it."
+            }
+          </Code>
         </div>
       </Section>
 
@@ -176,13 +188,22 @@ export default function DevelopersPage() {
           lead="The MCP server and the REST API offer the same operations, so a script and an agent always agree."
         />
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {CAN_DO.map(({ icon: Icon, title, body }) => (
+          {CAN_DO.map(({ icon: Icon, title, body, href }) => (
             <div key={title} className="grid content-start gap-3 rounded-2xl border bg-card p-6">
               <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
                 <Icon className="size-5" aria-hidden="true" />
               </span>
               <h3 className="font-medium">{title}</h3>
               <p className="text-muted-foreground text-sm leading-6">{body}</p>
+              {href ? (
+                <Link
+                  href={href}
+                  className="inline-flex items-center gap-1.5 font-medium text-primary text-sm hover:underline"
+                >
+                  AI invoicing
+                  <ArrowRight className="size-3.5 rtl:rotate-180" />
+                </Link>
+              ) : null}
             </div>
           ))}
         </div>
@@ -233,6 +254,9 @@ export default function DevelopersPage() {
         <div className="mx-auto grid w-full max-w-3xl gap-5">
           <Code label="List companies">
             {`curl ${API_URL}/companies \\\n  -H "Authorization: Bearer $BOOKALYZE_KEY"`}
+          </Code>
+          <Code label="Create and send an invoice">
+            {`curl ${API_URL}/companies/kazomo-ca/invoicing/documents \\\n  -H "Authorization: Bearer $BOOKALYZE_KEY" -H "Content-Type: application/json" \\\n  -d '{"customer":{"name":"Harbour Studio","email":"accounts@harbourstudio.example"},\n       "lines":[{"description":"Design","quantity":"12","unitPrice":"85.00","taxes":["HST"]}],\n       "send":true}'`}
           </Code>
           <Code label="Profit and loss for a period">
             {`curl "${API_URL}/companies/kazomo-ca/reports/profit-and-loss?from=2026-01-01&to=2026-09-30" \\\n  -H "Authorization: Bearer $BOOKALYZE_KEY"`}

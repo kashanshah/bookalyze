@@ -13,6 +13,7 @@ export function sitemapEntries(base = SITE_URL): SitemapEntry[] {
   const pages: { path: string; priority: number }[] = [
     { path: "", priority: 1 },
     { path: "/invoicing", priority: 0.9 },
+    { path: "/ai-invoicing", priority: 0.9 },
     { path: "/tools/invoice-generator", priority: 0.8 },
     ...GENERATOR_PAGES.map((p) => ({ path: `/tools/invoice-generator/${p.slug}`, priority: 0.7 })),
     { path: "/features", priority: 0.8 },

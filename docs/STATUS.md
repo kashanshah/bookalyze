@@ -17,7 +17,10 @@ Cursor, Copilot…).
     security@amazon.com within 24 hours): [`docs/SECURITY.md`](SECURITY.md).
   - The public site, pricing, billing and support tickets (in progress): [`docs/GROWTH-PLAN.md`](GROWTH-PLAN.md).
 
-_Last updated: 2026-11-29, Invoicing follow-up (branch `claude/invoicing-gaps`, not merged):
+_Last updated: 2026-11-30, AI invoicing (branch `claude/ai-invoicing`, not merged): one-sentence
+invoicing over MCP (email-first customer matching, tax by name, `add_tax_rate`, `list_tax_rates`,
+`list_payment_accounts`, `send` on `create_invoice`, links in answers) and the public site's
+`/ai-invoicing` page, guides and blog posts. Before that, 2026-11-29, Invoicing follow-up (branch `claude/invoicing-gaps`, not merged):
 attachments on documents, bank deposits matched to invoices, refunds outside Stripe, CSV and PDF
 zip exports of the lists, and early-payment discounts (Pro). Before that, Invoicing (PRs 1–10 of docs/INVOICING.md, built on the
 `claude/invoicing-all` branch, not yet merged or deployed): a free invoicing product with every
@@ -1443,6 +1446,32 @@ refunds and matched deposits. Server code in `server/invoicing-money.ts`, screen
   (`&pro=0`), `/dev/hosted-document` (`?files=0`, `?early=0`).
 - **Not verified against a database:** uploads, matching, refunds and the zip end to end; the new
   db test file only typechecks here.
+
+### AI invoicing: invoicing from Claude, ChatGPT and other MCP clients (2026-11-30)
+
+Branch `claude/ai-invoicing`. No migration.
+
+- **One sentence is enough:** `createDocumentForAgent` finds the customer by email first, then
+  name, and adds them when new. Tax names go through core `matchTaxRate` (exact name, then words
+  and percentage; ambiguous and missing rates get refusals that list the choices or say to call
+  `add_tax_rate`). `create_invoice` takes `send`/`sendTo` and answers with `total`, `currency`,
+  `pdfUrl`, `appUrl`, `hostedUrl`, `payNowUrl` (`documentLinks` in `ops/invoicing.ts`).
+- **New tools:** `list_tax_rates`, `add_tax_rate` (country pack rate when the name matches, else a
+  "<name> payable" account; idempotent; audited `tax_rate.created`), `list_payment_accounts`
+  (cash/bank/money-in-transit from `invoicingAccountOptions`, so invoicing-only companies work;
+  replaces `list_bank_accounts` in invoicing hints). `record_invoice_payment` takes `account` by
+  name and defaults `paidOn` to today.
+- **Errors:** `unwrap` (api/core.ts) spells out field errors instead of "Check the highlighted
+  fields". MCP instructions cover the invoicing flow (draft first, links to hand over, `upgradeUrl`).
+- **Public site:** `/ai-invoicing` (content in `content/ai-invoicing.ts`, FAQPage + HowTo JSON-LD,
+  `/ai-invoicing.md`), guides `invoice-from-claude`, `invoice-from-chatgpt`, `set-up-mcp-server`,
+  three blog posts, links from Home, Features, `/invoicing`, `/developers`, Pricing and the footer,
+  sitemap and llms.txt / llms-full.
+- **Checked:** the flow end to end over MCP against a local dev server (new and existing customer,
+  HST before and after `add_tax_rate`, send, payment without an account, quote → invoice,
+  `ar_aging`). Pro refusals not exercised locally (internal plan); they carry `upgradeUrl`.
+- **Next:** invoicing-only companies have no screen to add a tax rate (Sales tax lives under
+  Accounting), only `add_tax_rate`; the first-invoice guide still says Accounting → Sales tax.
 
 ### Phase 3, slice 3: Amazon review requests
 
