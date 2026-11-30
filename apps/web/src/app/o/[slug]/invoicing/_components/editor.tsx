@@ -14,7 +14,7 @@ import {
   PAYMENT_TERMS,
   PAYMENT_TERMS_LABELS,
 } from "@bookalyze/core";
-import { ArrowLeft, Bookmark, ChevronDown, Eye, PencilLine } from "lucide-react";
+import { ArrowLeft, Bookmark, ChevronDown, Eye, PencilLine, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useDeferredValue, useEffect, useMemo, useState, useTransition } from "react";
@@ -45,6 +45,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import {
+  deleteInvoicePresetAction,
   saveAndIssueAction,
   saveDocumentAction,
   saveInvoicePresetAction,
@@ -88,6 +89,7 @@ export function DocumentEditor({ slug, data }: { slug: string; data: EditorData 
   const [tab, setTab] = useState<"edit" | "preview">("edit");
   const [newCustomer, setNewCustomer] = useState<string | null>(null);
   const [presetOpen, setPresetOpen] = useState(false);
+  const [managePresets, setManagePresets] = useState(false);
   const [upsell, setUpsell] = useState<Upsell>(null);
   const [rateHint, setRateHint] = useState<{ rate: string; asOf: string | null } | null>(null);
   const [pending, start] = useTransition();
@@ -349,7 +351,7 @@ export function DocumentEditor({ slug, data }: { slug: string; data: EditorData 
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 onSelect={() =>
-                  atPresetLimit
+                  atPresetLimit && data.presets.length === 0
                     ? setUpsell({
                         message: `Free invoicing keeps ${data.presetLimit} presets. Invoicing Pro keeps as many as you like.`,
                         url: `/o/${slug}/settings/billing?upgrade=invoicing_pro`,
@@ -364,6 +366,11 @@ export function DocumentEditor({ slug, data }: { slug: string; data: EditorData 
                   </span>
                 ) : null}
               </DropdownMenuItem>
+              {data.presets.length ? (
+                <DropdownMenuItem onSelect={() => setManagePresets(true)}>
+                  Manage presets…
+                </DropdownMenuItem>
+              ) : null}
             </DropdownMenuContent>
           </DropdownMenu>
           <Button variant="outline" disabled={pending} onClick={() => save(false)}>
@@ -1036,11 +1043,21 @@ export function DocumentEditor({ slug, data }: { slug: string; data: EditorData 
       />
 
       <PresetDialog
+        key={presetOpen ? "open" : "closed"}
         slug={slug}
         open={presetOpen}
         onOpenChange={setPresetOpen}
         values={values}
         onUpsell={setUpsell}
+        presets={data.presets}
+        atLimit={atPresetLimit}
+        limit={data.presetLimit}
+      />
+      <ManagePresetsDialog
+        slug={slug}
+        open={managePresets}
+        onOpenChange={setManagePresets}
+        presets={data.presets}
       />
 
       <Dialog open={upsell !== null} onOpenChange={(open) => !open && setUpsell(null)}>
@@ -1097,16 +1114,29 @@ function PresetDialog({
   onOpenChange,
   values,
   onUpsell,
+  presets,
+  atLimit,
+  limit,
 }: {
   slug: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   values: EditorValues;
   onUpsell: (upsell: Upsell) => void;
+  presets: EditorData["presets"];
+  /** Free invoicing's preset limit is reached: only replacing one is open. */
+  atLimit: boolean;
+  limit: number | null;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | undefined>();
   const [pending, start] = useTransition();
+  const [mode, setMode] = useState<"new" | "replace">(
+    atLimit && presets.length ? "replace" : "new",
+  );
+  const [replaceId, setReplaceId] = useState(presets[0]?.id ?? "");
+  const [name, setName] = useState(atLimit ? (presets[0]?.name ?? "") : "");
+  const replacing = mode === "replace" && Boolean(replaceId);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -1121,29 +1151,32 @@ function PresetDialog({
           className="grid gap-4"
           onSubmit={(event) => {
             event.preventDefault();
-            const name = String(new FormData(event.currentTarget).get("name") ?? "");
             const input = toDocumentInput(values);
             start(async () => {
-              const result = await saveInvoicePresetAction(slug, {
-                name,
-                kind: values.kind,
-                data: {
-                  contactId: input.contactId,
-                  currency: input.currency,
-                  terms: input.terms,
-                  taxMode: input.taxMode,
-                  title: input.title,
-                  reference: input.reference,
-                  notes: input.notes,
-                  footer: input.footer,
-                  discount: input.discount,
-                  shipping: input.shipping,
-                  shippingTaxRateIds: input.shippingTaxRateIds,
-                  builtinTemplate: input.builtinTemplate,
-                  templateId: input.templateId,
-                  lines: input.lines,
+              const result = await saveInvoicePresetAction(
+                slug,
+                {
+                  name,
+                  kind: values.kind,
+                  data: {
+                    contactId: input.contactId,
+                    currency: input.currency,
+                    terms: input.terms,
+                    taxMode: input.taxMode,
+                    title: input.title,
+                    reference: input.reference,
+                    notes: input.notes,
+                    footer: input.footer,
+                    discount: input.discount,
+                    shipping: input.shipping,
+                    shippingTaxRateIds: input.shippingTaxRateIds,
+                    builtinTemplate: input.builtinTemplate,
+                    templateId: input.templateId,
+                    lines: input.lines,
+                  },
                 },
-              });
+                replacing ? replaceId : null,
+              );
               if (!result.ok) {
                 if (result.upgradeUrl) {
                   onOpenChange(false);
@@ -1156,29 +1189,193 @@ function PresetDialog({
                 setError(result.errors?.name ?? result.message);
                 return;
               }
-              toast.success(`${name.trim()} saved as a preset`);
+              toast.success(
+                replacing ? `${name.trim()} updated` : `${name.trim()} saved as a preset`,
+              );
               onOpenChange(false);
               router.refresh();
             });
           }}
         >
+          {presets.length ? (
+            <fieldset className="grid gap-2">
+              <legend className="mb-2 font-medium text-sm">Save as</legend>
+              <label className="flex items-start gap-2.5 text-sm">
+                <input
+                  type="radio"
+                  name="preset-mode"
+                  className="mt-1 accent-primary"
+                  checked={mode === "new"}
+                  disabled={atLimit}
+                  onChange={() => {
+                    setMode("new");
+                    setName("");
+                  }}
+                />
+                <span className="grid gap-0.5">
+                  A new preset
+                  {atLimit && limit !== null ? (
+                    <span className="text-muted-foreground text-xs">
+                      Free invoicing keeps {limit}. Replace one, or get Invoicing Pro for more.
+                    </span>
+                  ) : null}
+                </span>
+              </label>
+              <label className="flex items-start gap-2.5 text-sm">
+                <input
+                  type="radio"
+                  name="preset-mode"
+                  className="mt-1 accent-primary"
+                  checked={mode === "replace"}
+                  onChange={() => {
+                    setMode("replace");
+                    setName(presets.find((p) => p.id === replaceId)?.name ?? "");
+                  }}
+                />
+                <span>Replace an existing one with these details</span>
+              </label>
+              {mode === "replace" ? (
+                <Combobox
+                  aria-label="Preset to replace"
+                  options={presets.map((p) => ({
+                    value: p.id,
+                    label: p.name,
+                    description:
+                      INVOICE_DOCUMENT_KIND_INFO[p.kind as InvoiceDocumentKind]?.label ?? undefined,
+                  }))}
+                  value={replaceId}
+                  onChange={(id) => {
+                    setReplaceId(id);
+                    setName(presets.find((p) => p.id === id)?.name ?? "");
+                  }}
+                  wrapperClassName="ms-6"
+                />
+              ) : null}
+            </fieldset>
+          ) : null}
           <Field
             label="Name"
             htmlFor="preset-name"
             error={error}
             hint="e.g. Monthly retainer, Acme"
           >
-            <Input id="preset-name" name="name" required autoFocus />
+            <Input
+              id="preset-name"
+              name="name"
+              required
+              autoFocus
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
           </Field>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
             <Button type="submit" disabled={pending}>
-              {pending ? "Saving…" : "Save preset"}
+              {pending ? "Saving…" : replacing ? "Replace preset" : "Save preset"}
             </Button>
           </DialogFooter>
         </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Lists the company's presets, each with a way to delete it. */
+function ManagePresetsDialog({
+  slug,
+  open,
+  onOpenChange,
+  presets,
+}: {
+  slug: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  presets: EditorData["presets"];
+}) {
+  const router = useRouter();
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const remove = (id: string, name: string) =>
+    start(async () => {
+      const result = await deleteInvoicePresetAction(slug, id);
+      if (!result.ok) {
+        toast.error(result.message ?? "That didn't work. Try again.");
+        return;
+      }
+      setConfirming(null);
+      toast.success(`${name} deleted`);
+      router.refresh();
+    });
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        onOpenChange(next);
+        if (!next) setConfirming(null);
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Presets</DialogTitle>
+          <DialogDescription>
+            Deleting a preset doesn&apos;t change any document made from it. To change one, fill in
+            the editor and choose Save these details as a preset… → Replace.
+          </DialogDescription>
+        </DialogHeader>
+        {presets.length ? (
+          <ul className="max-h-[22rem] divide-y overflow-y-auto rounded-lg border">
+            {presets.map((p) => (
+              <li key={p.id} className="flex min-w-0 items-center gap-3 px-3 py-2.5 text-sm">
+                <span className="grid min-w-0 flex-1">
+                  <span className="truncate">{p.name}</span>
+                  <span className="text-muted-foreground text-xs">
+                    {INVOICE_DOCUMENT_KIND_INFO[p.kind as InvoiceDocumentKind]?.label}
+                  </span>
+                </span>
+                {confirming === p.id ? (
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={pending}
+                      onClick={() => setConfirming(null)}
+                    >
+                      Keep
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      disabled={pending}
+                      onClick={() => remove(p.id, p.name)}
+                    >
+                      {pending ? "Deleting…" : "Delete"}
+                    </Button>
+                  </span>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="shrink-0 text-muted-foreground"
+                    aria-label={`Delete ${p.name}`}
+                    disabled={pending}
+                    onClick={() => setConfirming(p.id)}
+                  >
+                    <Trash2 />
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-muted-foreground text-sm">No presets yet.</p>
+        )}
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Done
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
