@@ -1,6 +1,6 @@
 "use server";
 
-import { TRIAL_DAYS } from "@bookalyze/core";
+import { INVOICING_ONLY_MODULES, TRIAL_DAYS } from "@bookalyze/core";
 import { getDb, requireBillingCard, withBillingWriter } from "@bookalyze/db";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -31,15 +31,23 @@ export async function createOrganizationAction(
       },
     };
   }
-  // Sign-up takes a card (when payments are set up): an owner's first company gets 30 days free,
-  // further companies are charged from the start.
+  // Free invoicing (`?plan=invoicing`): only Invoicing is switched on, and the plan step that
+  // follows starts on the free plan, which asks for no card.
+  const invoicingOnly = raw.plan === "invoicing";
+  // Sign-up chooses a plan in Checkout (when payments are set up): a paid plan takes a card, with
+  // an owner's first company free for 30 days and further companies charged from the start.
   const cardAtSignUp = stripeConfigured();
   const ownsOne = cardAtSignUp
     ? (await listUserOrgs(session.user.id)).some((o) => o.role === "owner")
     : false;
   let slug: string;
   try {
-    const org = await createOrganization(session.user.id, name.data, profile.data);
+    const org = await createOrganization(
+      session.user.id,
+      name.data,
+      profile.data,
+      invoicingOnly ? { modules: INVOICING_ONLY_MODULES } : {},
+    );
     slug = org.slug;
     if (cardAtSignUp) {
       await withBillingWriter(getDb(), { orgId: org.id }, (tx) =>
@@ -50,5 +58,6 @@ export async function createOrganizationAction(
     logError("onboarding.create_company_failed", error, { userId: session.user.id });
     return { message: "Something went wrong creating the organization. Please try again." };
   }
-  redirect(cardAtSignUp ? `/start/${slug}` : `/o/${slug}`);
+  if (!cardAtSignUp) redirect(`/o/${slug}`);
+  redirect(invoicingOnly ? `/start/${slug}?plan=invoicing` : `/start/${slug}`);
 }

@@ -6,6 +6,7 @@ import {
   FileText,
   Landmark,
   LockKeyhole,
+  ReceiptText,
   ScrollText,
   ShieldCheck,
   Sparkles,
@@ -19,6 +20,7 @@ import { ClosingCta } from "@/components/cta";
 import { Faq, type Question } from "@/components/faq";
 import { MoneyFlow } from "@/components/flow";
 import { InView } from "@/components/in-view";
+import { InvoiceLivePreview } from "@/components/invoicing-previews";
 import { MarketplaceCards } from "@/components/marketplaces";
 import { PainsGrid } from "@/components/pains";
 import {
@@ -52,6 +54,7 @@ const CONNECTS = [
 /** The things the owner wants every visitor to see, in the hero and in their own sections. */
 const HIGHLIGHTS = [
   { icon: Sparkles, label: "In ChatGPT, Claude and Gemini", href: "#ai" },
+  { icon: ReceiptText, label: "Free invoicing", href: "#invoicing" },
   { icon: Star, label: "Automatic reviews", href: "#reviews" },
   { icon: Truck, label: "Dropshipping on eBay", href: "#dropshipping" },
   { icon: Landmark, label: "Wise bank sync", href: "#wise" },
@@ -76,6 +79,11 @@ const ASSISTANT_NAMES = [
 ] as const;
 
 const FEATURES = [
+  {
+    icon: ReceiptText,
+    title: "Free invoicing",
+    body: "Invoices, quotes, credit notes and every other document, with your brand, Pay now and reminders. Free for good, with the books done for you.",
+  },
   {
     icon: Sparkles,
     title: "Works in your AI assistant",
@@ -120,7 +128,7 @@ const FAQ: Question[] = [
   },
   {
     q: "What does it cost?",
-    a: "Plans start at $9 a month per company; see Pricing. Your first company gets 30 days free with every feature included. We take a card when you sign up and charge it on day 31; cancel any time before then and nothing is charged.",
+    a: "Invoicing is free for good, with no card. Accounting plans start at $9 a month per company; see Pricing. Your first company gets 30 days free with every feature included. We take a card when you sign up and charge it on day 31; cancel any time before then and nothing is charged.",
   },
   {
     q: "Which marketplaces can I connect?",
@@ -263,6 +271,25 @@ export default function HomePage() {
         </div>
         <AssistantChatPreview />
       </Section>
+
+      {/* Highlight: free invoicing */}
+      <Highlight
+        id="invoicing"
+        tint
+        reverse
+        eyebrow="New: Invoicing"
+        title="Invoicing, free for good"
+        lead="Invoices, quotes and every other document your business sends, in your brand and your customer's currency, with the tax right for your country. No card, no time limit."
+        points={[
+          "Invoices and tax invoices, quotes accepted online, credit notes, receipts, export and recurring invoices",
+          "Six templates with your logo and colours, English and Arabic included",
+          "Email with the PDF, a page your customer can pay from, and reminders that chase for you",
+          "Every document posted to real books, ready when you want the accounting",
+        ]}
+        guide="invoicing-first-invoice"
+        picture={<InvoiceLivePreview />}
+        more={{ href: "/invoicing", label: "About Invoicing" }}
+      />
 
       {/* The losing-money message */}
       <Section id="losing-money" className="grid gap-14 lg:grid-cols-2 lg:items-center">
@@ -505,7 +532,9 @@ function Highlight({
   picture,
   tint,
   reverse,
+  more,
 }: {
+  more?: { href: string; label: string };
   id: string;
   eyebrow: string;
   title: string;
@@ -521,10 +550,18 @@ function Highlight({
       <div className={cn("grid gap-8", reverse && "lg:order-last")}>
         <SectionHeading align="start" eyebrow={eyebrow} title={title} lead={lead} />
         <Checklist items={points} />
-        <ButtonLink href={`/guides/${guide}`} variant="outline" className="justify-self-start">
-          Read the guide
-          <ArrowRight className="rtl:rotate-180" />
-        </ButtonLink>
+        <div className="flex flex-wrap gap-3">
+          {more ? (
+            <ButtonLink href={more.href}>
+              {more.label}
+              <ArrowRight className="rtl:rotate-180" />
+            </ButtonLink>
+          ) : null}
+          <ButtonLink href={`/guides/${guide}`} variant="outline">
+            Read the guide
+            {more ? null : <ArrowRight className="rtl:rotate-180" />}
+          </ButtonLink>
+        </div>
       </div>
       {picture}
     </Section>

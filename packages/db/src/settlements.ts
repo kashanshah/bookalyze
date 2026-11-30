@@ -768,7 +768,7 @@ export type DepositCandidate = {
  * clearing account and not turned down (`notDismissed`, a condition on the entry `e`), that fit
  * the payout (core `depositFit`): exactly its amount in its currency, or, paid in another
  * currency, close to it at that day's rate. Exact ones first, then by date (closest to `anchor`).
- * Shared by Amazon settlements and Noon payouts.
+ * Shared by Amazon settlements, Noon, eBay, Walmart and Stripe payouts.
  */
 export async function depositCandidates(
   tx: Transaction,
@@ -837,6 +837,11 @@ export async function depositCandidates(
         where x.deposit_original_entry_id = e.id and x.deposit_entry_id is not null)
       and not exists (select 1 from walmart_settlements x
         where x.deposit_original_entry_id = e.id and x.deposit_entry_id is not null)
+      and not exists (select 1 from stripe_payouts x
+        where x.deposit_original_entry_id = e.id and x.deposit_entry_id is not null)
+      -- Money already recorded against an invoice (a payment, or a deposit matched to one).
+      and not exists (select 1 from document_payments x where x.voided_at is null
+        and (x.journal_entry_id = e.id or x.deposit_original_entry_id = e.id))
       ${input.onlyEntryId ? sql`and e.id = ${input.onlyEntryId}` : sql``}
     order by abs(e.date - ${anchor}::date), e.date, e.entry_number
     limit 300`);
@@ -928,6 +933,8 @@ export async function moveDepositToClearing(
     total: string;
     payoutBase: string;
     description: string;
+    /** Who to name on the new entry when the deposit names nobody (posted entries can't change). */
+    contactId?: string | null;
   },
 ) {
   const { clearing } = input;
@@ -1001,7 +1008,7 @@ export async function moveDepositToClearing(
       date: entry.date,
       reference: entry.reference,
       memo: `${input.description}: deposit JE-${String(entry.entryNumber).padStart(4, "0")} (reconciled) moved to the clearing account`,
-      contactId: entry.contactId,
+      contactId: entry.contactId ?? input.contactId ?? null,
       entry: {
         currency: entry.currency,
         fxRate: entry.fxRate,
@@ -1023,7 +1030,7 @@ export async function moveDepositToClearing(
     date: entry.date,
     reference: entry.reference,
     memo: entry.memo,
-    contactId: entry.contactId,
+    contactId: entry.contactId ?? input.contactId ?? null,
     entry: prepared,
   });
 }

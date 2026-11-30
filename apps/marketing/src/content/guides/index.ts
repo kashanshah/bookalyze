@@ -6,6 +6,7 @@ import { COMPANY_GUIDES } from "./company";
 import { CONNECTION_GUIDES } from "./connections";
 import { INVENTORY_GUIDES } from "./inventory";
 import { INVOICE_GUIDES } from "./invoices";
+import { INVOICING_GUIDES } from "./invoicing";
 import { LISTING_GUIDES } from "./listings";
 import { MARKETPLACE_GUIDES } from "./marketplaces";
 import { PAYOUT_GUIDES } from "./payouts";
@@ -40,7 +41,16 @@ export const CATEGORIES: readonly { id: CategoryId; title: string; lead: string 
     title: "Banking",
     lead: "Wise, statements from any bank, rules, duplicates and reconciling.",
   },
-  { id: "invoices", title: "Invoices", lead: "Buyer invoices, invoice requests and your brand." },
+  {
+    id: "invoicing",
+    title: "Invoicing",
+    lead: "Invoices, quotes and every other document: templates, sending, reminders and getting paid.",
+  },
+  {
+    id: "invoices",
+    title: "Marketplace buyer invoices",
+    lead: "Invoices for Amazon buyers, their invoice requests, and your brand and numbering.",
+  },
   {
     id: "reviews",
     title: "Reviews and listings",
@@ -82,6 +92,7 @@ export const GUIDES: readonly Guide[] = [
   ...MARKETPLACE_GUIDES,
   ...PAYOUT_GUIDES,
   ...BANKING_GUIDES,
+  ...INVOICING_GUIDES,
   ...INVOICE_GUIDES,
   ...REVIEW_GUIDES,
   ...LISTING_GUIDES,
@@ -101,6 +112,7 @@ export const GUIDES: readonly Guide[] = [
 export const POPULAR_GUIDES: readonly string[] = [
   "how-bookalyze-works",
   "connect-ai-assistant",
+  "invoicing-first-invoice",
   "connect-amazon",
   "how-payouts-post",
   "match-payouts",

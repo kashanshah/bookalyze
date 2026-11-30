@@ -1,15 +1,29 @@
 import "server-only";
-import { parseLookupKey } from "@bookalyze/core";
+import {
+  duplicatePaidSubscription,
+  isFreePlan,
+  parseLookupKey,
+  supersededSubscription,
+  usesUpTrial,
+} from "@bookalyze/core";
 import {
   applySubscription,
   billingOrgForCustomer,
+  getBilling,
   getDb,
+  lockBilling,
+  markTrialUsed,
   setPaymentFailed,
   withBillingWriter,
 } from "@bookalyze/db";
 import { audit } from "./audit";
 import { logInfo, logWarn } from "./log";
-import { getSubscription, type StripeSubscription } from "./stripe";
+import {
+  cancelSubscription,
+  getSubscription,
+  StripeError,
+  type StripeSubscription,
+} from "./stripe";
 
 type StripeEvent = {
   id?: string;
@@ -18,7 +32,7 @@ type StripeEvent = {
   data?: { object?: Record<string, unknown> };
 };
 
-export type WebhookResult = "applied" | "stale" | "ignored";
+export type WebhookResult = "applied" | "stale" | "ignored" | "duplicate";
 
 /** The company a subscription belongs to: its metadata, checked against its customer. */
 async function orgFor(customer: string | null, metadataOrg: string | undefined) {
@@ -54,7 +68,36 @@ async function apply(subscription: StripeSubscription, at: Date): Promise<Webhoo
     subscription.current_period_end ?? subscription.items.data[0]?.current_period_end ?? null;
   // A deleted subscription pays for nothing.
   const ended = subscription.status === "canceled" || subscription.status === "incomplete_expired";
+  const incoming = {
+    id: subscription.id,
+    status: subscription.status,
+    items: items.map((i) => i.itemKey),
+  };
   const result = await withBillingWriter(getDb(), { orgId }, async (tx) => {
+    // One delivery at a time per company, so two Checkouts finishing together see each other.
+    await lockBilling(tx, orgId);
+    // The free subscription a paid one replaced: its cancellation changes nothing.
+    const { subscription: current, items: currentItems } = await getBilling(tx);
+    const recorded = current
+      ? {
+          id: current.stripeSubscriptionId,
+          status: current.status,
+          items: currentItems.map((i) => i.itemKey),
+        }
+      : null;
+    if (supersededSubscription(recorded, incoming)) return "ignored" as const;
+    // A second paid plan while one is live (two upgrade Checkouts both completed): keep the one
+    // recorded first and cancel this one below.
+    if (duplicatePaidSubscription(recorded, incoming)) {
+      await audit(tx, {
+        orgId,
+        actorUserId: null,
+        action: "billing.duplicate_subscription",
+        entityType: "subscription",
+        after: { kept: recorded?.id, cancelled: subscription.id, items: incoming.items },
+      });
+      return "duplicate" as const;
+    }
     const applied = await applySubscription(tx, {
       orgId,
       stripeSubscriptionId: subscription.id,
@@ -65,6 +108,9 @@ async function apply(subscription: StripeSubscription, at: Date): Promise<Webhoo
       items: ended ? [] : items.map(({ interval: _, ...item }) => item),
       at,
     });
+    if (applied === "applied" && usesUpTrial(incoming)) {
+      await markTrialUsed(tx, { orgId, at });
+    }
     if (applied === "applied") {
       await audit(tx, {
         orgId,
@@ -77,7 +123,61 @@ async function apply(subscription: StripeSubscription, at: Date): Promise<Webhoo
     return applied;
   });
   logInfo("billing.subscription", { orgId, status: subscription.status, result });
+  if (result === "duplicate") {
+    await cancelDuplicate(orgId, subscription);
+    return "ignored";
+  }
+  const replaces = subscription.metadata?.replaces_subscription;
+  if (result === "applied" && replaces && replaces !== subscription.id && !ended) {
+    await cancelReplaced(orgId, replaces);
+  }
   return result;
+}
+
+/**
+ * Moving up from free invoicing in Checkout makes a second subscription; the free one is
+ * cancelled once the new one is recorded. Cancelling twice (Checkout's event and the
+ * subscription's own) fails harmlessly the second time.
+ */
+async function cancelReplaced(orgId: string, id: string) {
+  try {
+    const old = await getSubscription(id);
+    if (old.status === "canceled" || old.status === "incomplete_expired") return;
+    // Only ever a free plan: a paid one is changed in the customer portal, never here.
+    const keys = old.items.data.map((i) => parseLookupKey(i.price.lookup_key)?.key ?? "");
+    if (!isFreePlan(keys)) return;
+    const oldOrg = await orgFor(old.customer, old.metadata?.organization_id);
+    if (oldOrg !== orgId) {
+      logWarn("billing.replace_org_mismatch", { subscription: id });
+      return;
+    }
+    await cancelSubscription(id);
+    logInfo("billing.free_plan_replaced", { orgId, subscription: id });
+  } catch (error) {
+    if (!(error instanceof StripeError)) throw error;
+    logWarn("billing.replace_failed", { orgId, subscription: id });
+  }
+}
+
+/**
+ * Cancels a second paid subscription straight away. Usually it's still in its trial, so nothing
+ * was charged; if Stripe already charged for it, that payment is left for the platform owner to
+ * refund from the Stripe dashboard (logged as billing.duplicate_charged), since refunding
+ * automatically could refund the wrong charge. Cancelling twice (several events for the same
+ * subscription) fails harmlessly.
+ */
+async function cancelDuplicate(orgId: string, subscription: StripeSubscription) {
+  if (subscription.status === "canceled" || subscription.status === "incomplete_expired") return;
+  try {
+    await cancelSubscription(subscription.id);
+    logWarn("billing.duplicate_cancelled", { orgId, subscription: subscription.id });
+    if (subscription.status !== "trialing") {
+      logWarn("billing.duplicate_charged", { orgId, subscription: subscription.id });
+    }
+  } catch (error) {
+    if (!(error instanceof StripeError)) throw error;
+    logWarn("billing.duplicate_cancel_failed", { orgId, subscription: subscription.id });
+  }
 }
 
 /**

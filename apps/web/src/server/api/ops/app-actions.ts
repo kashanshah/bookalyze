@@ -21,6 +21,8 @@ const READ_ONLY = new Set([
   "estimatePriceAction",
   "loadInvoiceDraftAction",
   "walmartSettlementDatesAction",
+  "suggestInvoiceRateAction",
+  "checkBulkCsv",
 ]);
 
 export function actionAccess(action: Pick<CatalogAction, "name">): Access {

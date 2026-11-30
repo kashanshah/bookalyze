@@ -19,6 +19,9 @@ const PRICES = Object.entries({
   seller_stock: [2700, 27000],
   seller_plus: [2900, 29000],
   reviews_only: [900, 9000],
+  invoicing_free: [0, 0],
+  invoicing_pro: [900, 9000],
+  books_invoicing_pro: [1500, 15000],
   stock: [800, 8000],
   reviews: [500, 5000],
 }).flatMap(([key, [month, year]]) => [
@@ -129,13 +132,18 @@ createServer(async (req, res) => {
     const session = sessions.get(match[1]);
     if (!session) return json(res, 404, {});
     const lines = session.prices.map((p) => `<li>${p.lookup_key}</li>`).join("");
-    const when = session.trialEnd
-      ? `Card charged on ${new Date(Number(session.trialEnd) * 1000).toISOString().slice(0, 10)}`
-      : "Card charged today";
+    // As Stripe does with payment_method_collection=if_required: no card form when nothing is due.
+    const free = session.prices.every((p) => p.unit_amount === 0);
+    const noCard = free && session.paymentMethodCollection === "if_required";
+    const when = noCard
+      ? "No card needed"
+      : session.trialEnd
+        ? `Card charged on ${new Date(Number(session.trialEnd) * 1000).toISOString().slice(0, 10)}`
+        : "Card charged today";
     return page(
       res,
       "Stripe test checkout",
-      `<ul>${lines}</ul><p>${when}</p><form method="post" action="/checkout/${session.id}/pay"><button>Pay</button></form>`,
+      `<ul>${lines}</ul><p>${when}</p><form method="post" action="/checkout/${session.id}/pay"><button>${noCard ? "Start" : "Pay"}</button></form>`,
     );
   }
   match = /^\/checkout\/([\w]+)\/pay$/.exec(path);
@@ -258,6 +266,7 @@ createServer(async (req, res) => {
       prices,
       metadata: form.subscription_data?.metadata ?? form.metadata ?? {},
       trialEnd: form.subscription_data?.trial_end ?? null,
+      paymentMethodCollection: form.payment_method_collection ?? "always",
       successUrl: form.success_url,
     };
     sessions.set(session.id, session);
@@ -272,6 +281,18 @@ createServer(async (req, res) => {
     return sub
       ? json(res, 200, subscriptionObject(sub))
       : json(res, 404, { error: { message: "No such subscription" } });
+  }
+  // Cancelling now (free invoicing replaced by a paid plan). The deleted event follows the reply,
+  // as Stripe's does.
+  if (match && req.method === "DELETE") {
+    const sub = subscriptions.get(match[1]);
+    if (!sub) return json(res, 404, { error: { message: "No such subscription" } });
+    if (sub.status === "canceled") {
+      return json(res, 400, { error: { message: "Already cancelled" } });
+    }
+    sub.status = "canceled";
+    setTimeout(() => sendEvent("customer.subscription.deleted", subscriptionObject(sub)), 50);
+    return json(res, 200, subscriptionObject(sub));
   }
   if (path === "/v1/billing_portal/sessions" && req.method === "POST") {
     return json(res, 200, {

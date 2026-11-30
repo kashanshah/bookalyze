@@ -184,6 +184,8 @@ export function requireAccess(principal: ApiPrincipal, access: Access) {
 type Failure = {
   ok: false;
   message?: string;
+  /** Where to add the plan a refused change needs (Invoicing Pro). */
+  upgradeUrl?: string;
   errors?: Record<string, string>;
   lineErrors?: Record<number, string>;
 };
@@ -207,7 +209,12 @@ export function unwrap<T>(result: T): Exclude<T, Failure> {
       422,
       "invalid_request",
       result.message ?? (first ? `${first[0]}: ${first[1]}` : "That couldn't be saved."),
-      Object.keys(fields).length ? { fields } : undefined,
+      Object.keys(fields).length || result.upgradeUrl
+        ? {
+            ...(Object.keys(fields).length ? { fields } : {}),
+            ...(result.upgradeUrl ? { upgradeUrl: result.upgradeUrl } : {}),
+          }
+        : undefined,
     );
   }
   return result as Exclude<T, Failure>;

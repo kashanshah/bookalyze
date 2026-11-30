@@ -117,6 +117,15 @@ const schema = z.object({
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
   /** Stripe's API base URL. Tests point it at a stand-in; leave unset in production. */
   STRIPE_API_URL: z.url().optional(),
+  /**
+   * Stripe Connect for Invoicing's Pay now (PR 7): the platform's Connect client id ("ca_…",
+   * Stripe → Connect → Settings → OAuth). Pay now stays off without it.
+   */
+  STRIPE_CONNECT_CLIENT_ID: z.string().optional(),
+  /** Signing secret of the Connect webhook pointing at /api/stripe/connect/webhook ("whsec_…"). */
+  STRIPE_CONNECT_WEBHOOK_SECRET: z.string().optional(),
+  /** Stripe's OAuth host (connect.stripe.com). Tests point it at a stand-in. */
+  STRIPE_CONNECT_URL: z.url().optional(),
   /** The day billing starts (YYYY-MM-DD). Until then, and while unset, everything is free. */
   BILLING_STARTS_ON: z
     .string()

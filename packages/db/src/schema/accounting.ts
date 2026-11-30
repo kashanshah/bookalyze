@@ -58,6 +58,10 @@ export const JOURNAL_SOURCES = [
   "stock_removal",
   /** A Walmart settlement on one Walmart channel (commerce walmart_settlements). */
   "walmart",
+  /** An issued invoice, credit note or sales receipt (invoicing documents). */
+  "invoice",
+  /** Money received against an invoice (invoicing document_payments). */
+  "invoice_payment",
 ] as const;
 export type JournalSource = (typeof JOURNAL_SOURCES)[number];
 

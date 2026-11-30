@@ -120,3 +120,44 @@ export const PEGGED: readonly { code: string; perUsd: number }[] = [
   { code: "AED", perUsd: 3.6725 },
   { code: "SAR", perUsd: 3.75 },
 ];
+
+/**
+ * Invoicing on its own (docs/INVOICING.md §1): free for good with no card (`invoicing_free`), or
+ * Invoicing Pro (`invoicing_pro`). Every other package includes free invoicing, and Seller Plus
+ * includes Pro.
+ */
+export const INVOICING_FREE = {
+  name: "Invoicing",
+  monthly: 0,
+  yearly: 0,
+  forWhom: "For anyone who sends invoices. Free for good, no card.",
+  includes: [
+    "Invoices and tax invoices, quotes, proformas, credit and debit notes, receipts, delivery notes, export and deposit invoices",
+    "Recurring invoices, reminders, and email with the PDF and a page per document",
+    "Six built-in templates with your logo and colours, English and Arabic",
+    "Pay now by card through your own Stripe account (1% platform fee)",
+    "Any currency, the right tax, and real books behind every document",
+  ],
+} as const;
+
+export const INVOICING_PRO = {
+  name: "Invoicing Pro",
+  monthly: 9,
+  yearly: 90,
+  forWhom: "Your own designs, and the extras for sending a lot of invoices.",
+  includes: [
+    "Your own templates: a visual designer, or your own HTML",
+    "Custom fields and labels; no “Made with Bookalyze” badge",
+    "0% platform fee on Pay now",
+    "Your own emails, reminder schedule and late fees",
+    "Unlimited presets, bulk invoicing, a customer portal, deposits and payment schedules",
+  ],
+} as const;
+
+/** Books with Invoicing Pro (`books_invoicing_pro`), shown beside Seller's extras. */
+export const BOOKS_INVOICING_PRO = {
+  name: "Books + Invoicing Pro",
+  monthly: 15,
+  yearly: 150,
+  body: "Everything in Books, plus Invoicing Pro: your own templates, no badge, 0% Pay now fee and the rest.",
+} as const;

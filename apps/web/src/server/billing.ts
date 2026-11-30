@@ -2,11 +2,13 @@ import "server-only";
 import {
   type CONNECTION_AREA,
   type Entitlement,
+  effectiveEnabledModules,
   entitledModules,
   type ModuleKey,
   mayChange,
   modules,
   readOnlyModules,
+  signupTrialDays,
 } from "@bookalyze/core";
 import { type BillingState, getBilling, type Transaction } from "@bookalyze/db";
 import { headers } from "next/headers";
@@ -51,7 +53,7 @@ export async function loadOrgBilling(
   );
   return {
     entitlement,
-    readOnly: readOnlyModules(enabled, entitlement),
+    readOnly: readOnlyModules(effectiveEnabledModules(enabled, entitlement), entitlement),
     state,
     companyCreatedOn: company.createdOn,
   };
@@ -83,5 +85,17 @@ export function readOnlyLabels(billing: OrgBilling): string[] {
     billing.entitlement.partly.includes(m)
       ? `${moduleLabel(m)} (apart from connecting marketplaces and bringing in orders)`
       : moduleLabel(m),
+  );
+}
+
+/**
+ * Days free before the first charge for a company that gave its card at sign-up, as Checkout
+ * will set them: the start page and Plan and billing show the same number Checkout uses.
+ */
+export function signupTrialDaysFor(state: BillingState): number {
+  const sub = state.subscription;
+  return signupTrialDays(
+    state.account,
+    sub ? { status: sub.status, items: state.items.map((i) => i.itemKey) } : null,
   );
 }

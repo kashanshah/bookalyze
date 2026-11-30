@@ -10,6 +10,9 @@ describe("feature pages", () => {
     for (const f of FEATURES) {
       const plans = Object.values(BILLING_PACKAGES).filter((p) => p.modules.includes(f.module));
       expect(plans.length, f.slug).toBeGreaterThan(0);
+      for (const key of f.plans ?? []) {
+        expect(BILLING_PACKAGES[key].modules, `${f.slug} → ${key}`).toContain(f.module);
+      }
     }
   });
 

@@ -1,7 +1,8 @@
 # Bookalyze public site (bookalyze.com)
 
 The marketing site: Home, Features, Pricing, a page per marketplace (`/marketplaces/<slug>`) and
-per country (`/sellers/<country>`), Contact, the Guides (knowledge base) and Help. Next.js, built
+per country (`/sellers/<country>`), Contact, the Guides (knowledge base), Help, Invoicing (`/invoicing`), the Blog (`/blog`) and
+the free invoice generator (`/tools/invoice-generator`). Next.js, built
 separately from the app and deployed as its own Vercel project. It has no database or sign-in;
 every page is static except the contact form's server action, which needs one secret
 (`RESEND_API_KEY`).
@@ -26,6 +27,12 @@ every page is static except the contact form's server action, which needs one se
   - `pricing.ts`: packages and add-ons (keep in step with billing in the app).
   - `guides/`: the knowledge base, one file per category (`start.ts`, `connections.ts`,
     `payouts.ts`, …), collected in `guides/index.ts` (`GUIDES`, `CATEGORIES`, `POPULAR_GUIDES`).
+  - `invoicing.ts`: Invoicing's templates, made-up sample invoices and document kinds;
+    `invoice-templates.ts`: the generator's SEO template pages.
+  - `blog/`: posts (`Post` in `types.ts`, blocks as in guides), newest first in `index.ts`.
+- **Invoices on the site** are drawn by `components/invoice-paper.tsx` (`.paper` styles in
+  `globals.css`); totals come from core `computeTotals`, formatted by `lib/invoice.ts`. The
+  generator prints only `.print-area`. Switch both to core `renderDocumentHtml` once it exists.
 - **Honesty rule:** say only what the app does today (STATUS.md §2). Anything not built says
   "Not yet". No invented statistics, customers or rates; examples say their numbers are made up.
 

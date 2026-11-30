@@ -1,9 +1,17 @@
 "use server";
 
-import { firstChargeOn, PACKAGE_KEYS, priceLookupKey, signupTrialDays } from "@bookalyze/core";
+import {
+  checkoutTerms,
+  firstChargeOn,
+  isFreePackage,
+  isFreePlan,
+  priceLookupKey,
+  SOLD_PACKAGE_KEYS,
+} from "@bookalyze/core";
 import { getDb, saveBillingCustomer, withBillingWriter } from "@bookalyze/db";
 import { z } from "zod";
 import { audit } from "@/server/audit";
+import { signupTrialDaysFor } from "@/server/billing";
 import { env } from "@/server/env";
 import { getOrgContext } from "@/server/org";
 import {
@@ -25,7 +33,7 @@ export type CheckoutResult =
   | { ok: false; message: string };
 
 const selection = z.object({
-  package: z.enum(PACKAGE_KEYS as [string, ...string[]]),
+  package: z.enum(SOLD_PACKAGE_KEYS as [string, ...string[]]),
   interval: z.enum(["month", "year"]),
 });
 
@@ -43,11 +51,16 @@ export async function startCheckoutAction(slug: string, input: unknown): Promise
   const parsed = selection.safeParse(input);
   if (!parsed.success) return { ok: false, message: "Choose a plan first." };
   const choice = parsed.data as {
-    package: (typeof PACKAGE_KEYS)[number];
+    package: (typeof SOLD_PACKAGE_KEYS)[number];
     interval: "month" | "year";
   };
   const active = ctx.billing.state.subscription;
-  if (active && !["canceled", "incomplete_expired"].includes(active.status)) {
+  const itemKeys = ctx.billing.state.items.map((i) => i.itemKey);
+  const live = active && !["canceled", "incomplete_expired"].includes(active.status);
+  // From free invoicing, a paid package is bought in Checkout (it takes the card); the free
+  // subscription is cancelled once the new one starts.
+  const upgradingFromFree = Boolean(live && isFreePlan(itemKeys)) && !isFreePackage(choice.package);
+  if (live && !upgradingFromFree) {
     return { ok: false, message: "You already have a plan. Use Manage billing to change it." };
   }
   try {
@@ -83,7 +96,7 @@ export async function startCheckoutAction(slug: string, input: unknown): Promise
     let trialEnd: number | null;
     if (ctx.billing.state.account?.cardRequired) {
       // A card at sign-up: the trial runs from today (30 days for an owner's first company).
-      const days = signupTrialDays(ctx.billing.state.account, ctx.billing.state.subscription);
+      const days = signupTrialDaysFor(ctx.billing.state);
       trialEnd = days ? Math.floor(Date.now() / 1000) + days * 86_400 : null;
     } else {
       // Chosen during early access or the free trial: nothing is charged until the trial is over.
@@ -91,11 +104,14 @@ export async function startCheckoutAction(slug: string, input: unknown): Promise
       trialEnd = chargeOn ? Math.floor(new Date(`${chargeOn}T00:00:00Z`).getTime() / 1000) : null;
     }
     const embedded = Boolean(stripePublishableKey());
+    // A paid package takes the card now; free invoicing asks for none and has no trial.
+    const terms = checkoutTerms(choice.package, trialEnd, Date.now() / 1000);
     const session = await createCheckoutSession({
       customerId,
       orgId: ctx.org.id,
-      // Stripe wants a trial to end at least two days ahead.
-      trialEnd: trialEnd && trialEnd > Date.now() / 1000 + 2 * 86_400 ? trialEnd : null,
+      trialEnd: terms.trialEnd,
+      paymentMethodCollection: terms.paymentMethodCollection,
+      replacesSubscriptionId: upgradingFromFree ? (active?.stripeSubscriptionId ?? null) : null,
       priceIds: lookups.map((l) => prices.get(l)?.id ?? ""),
       page: embedded
         ? { embedded: true, returnUrl: `${base}?checkout=done` }

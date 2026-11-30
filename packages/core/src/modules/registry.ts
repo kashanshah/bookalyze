@@ -12,6 +12,8 @@ export const MODULE_KEYS = [
   "reviews",
   "analytics",
   "entity",
+  "invoicing",
+  "invoicing_pro",
 ] as const;
 
 export type ModuleKey = (typeof MODULE_KEYS)[number];
@@ -20,6 +22,8 @@ export type NavItem = {
   label: string;
   /** Path relative to the organization root, e.g. "/accounting/transactions". */
   href: string;
+  /** Shown only while this other module is on too (Invoicing's Amazon requests need Commerce). */
+  requiresModule?: ModuleKey;
 };
 
 export type ModuleManifest = {
@@ -87,7 +91,6 @@ export const modules: Record<ModuleKey, ModuleManifest> = {
     features: ["commerce.channels", "commerce.orders", "commerce.settlements", "commerce.listings"],
     nav: [
       { label: "Orders", href: "/commerce/orders" },
-      { label: "Invoice requests", href: "/commerce/invoice-requests" },
       { label: "Listing watch", href: "/commerce/watch" },
       { label: "Settlements", href: "/commerce/settlements" },
       { label: "Channel profit", href: "/commerce/profit" },
@@ -163,11 +166,79 @@ export const modules: Record<ModuleKey, ModuleManifest> = {
     ],
     status: "available",
   },
+  invoicing: {
+    key: "invoicing",
+    label: "Invoicing",
+    description:
+      "Invoices, quotes, credit notes, receipts and every other document you send customers: emailed with a payment link, reminded on time and posted to your books. Free on every plan.",
+    basePath: "/invoicing",
+    phase: "8",
+    requires: [],
+    features: [
+      "invoicing.documents",
+      "invoicing.email",
+      "invoicing.recurring",
+      "invoicing.reminders",
+      "invoicing.payments",
+      "invoicing.reports",
+    ],
+    nav: [
+      { label: "Overview", href: "/invoicing" },
+      { label: "Invoices", href: "/invoicing/invoices" },
+      { label: "Quotes", href: "/invoicing/quotes" },
+      { label: "Other documents", href: "/invoicing/documents" },
+      { label: "Recurring", href: "/invoicing/recurring" },
+      { label: "Customers", href: "/invoicing/customers" },
+      // Buyers asking for an invoice on a marketplace order (forwarded Amazon emails).
+      { label: "Amazon requests", href: "/invoicing/amazon-requests", requiresModule: "commerce" },
+      { label: "Items", href: "/invoicing/items" },
+      { label: "Reports", href: "/invoicing/reports" },
+      { label: "Templates", href: "/invoicing/templates" },
+      { label: "Settings", href: "/invoicing/settings" },
+    ],
+    status: "available",
+  },
+  invoicing_pro: {
+    key: "invoicing_pro",
+    label: "Invoicing Pro",
+    description:
+      "Your own invoice designs (designed block by block or uploaded as HTML), custom fields and labels, no Bookalyze badge, no platform fee on card payments, your own emails, late fees and early-payment discounts, unlimited presets, bulk invoicing, a customer portal and payment schedules.",
+    // Pro has no screens of its own: it unlocks more inside Invoicing.
+    basePath: "/invoicing",
+    phase: "8",
+    requires: ["invoicing"],
+    features: [
+      "invoicing.custom_templates",
+      "invoicing.custom_fields",
+      "invoicing.no_badge",
+      "invoicing.no_platform_fee",
+      "invoicing.custom_emails",
+      "invoicing.late_fees",
+      "invoicing.early_discounts",
+      "invoicing.unlimited_presets",
+      "invoicing.bulk",
+      "invoicing.portal",
+      "invoicing.payment_schedules",
+    ],
+    nav: [],
+    status: "available",
+  },
 };
+
+/** A module's navigation for a company: items that need another module only while it's on. */
+export function moduleNav(key: ModuleKey, activeModules: readonly ModuleKey[]): NavItem[] {
+  return modules[key].nav.filter(
+    (item) => !item.requiresModule || activeModules.includes(item.requiresModule),
+  );
+}
 
 /** The module that owns a URL segment under the organization root (e.g. "company" → entity). */
 export function moduleForSegment(segment: string): ModuleManifest | undefined {
-  return Object.values(modules).find((m) => m.basePath === `/${segment}`);
+  // Invoicing Pro shares Invoicing's path; the URL belongs to Invoicing.
+  return (
+    Object.values(modules).find((m) => m.basePath === `/${segment}` && m.nav.length > 0) ??
+    Object.values(modules).find((m) => m.basePath === `/${segment}`)
+  );
 }
 
 export function isModuleKey(value: string): value is ModuleKey {
@@ -175,7 +246,15 @@ export function isModuleKey(value: string): value is ModuleKey {
 }
 
 /** Modules enabled for a newly created organization. */
-export const DEFAULT_ENABLED_MODULES: readonly ModuleKey[] = ["accounting", "banking", "entity"];
+export const DEFAULT_ENABLED_MODULES: readonly ModuleKey[] = [
+  "accounting",
+  "banking",
+  "entity",
+  "invoicing",
+];
+
+/** Modules enabled for a company that signs up for invoicing only (the free plan). */
+export const INVOICING_ONLY_MODULES: readonly ModuleKey[] = ["invoicing"];
 
 export type ToggleResult =
   | { ok: true; enabled: ModuleKey[] }

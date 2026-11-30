@@ -17,6 +17,13 @@ export async function setModuleEnabledAction(
   const ctx = await getOrgContext(slug);
   if (!isOrgAdmin(ctx)) return { ok: false, message: "Only owners and admins can change modules." };
   if (!isModuleKey(key)) return { ok: false, message: "Unknown module." };
+  // Invoicing Pro comes with a plan, never with a switch.
+  if (key === "invoicing_pro") {
+    return {
+      ok: false,
+      message: "Invoicing Pro comes with a plan. Choose it in Plan and billing.",
+    };
+  }
 
   const result = toggleModule(ctx.enabledModules, key, enabled, ctx.plan.modules);
   if (!result.ok) return { ok: false, message: result.reason };

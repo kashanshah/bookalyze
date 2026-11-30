@@ -61,11 +61,13 @@ export function formEncode(value: unknown, prefix = "", out = new URLSearchParam
 }
 
 async function call<T>(
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "DELETE",
   path: string,
   params?: unknown,
   /** Pins Stripe's API version for this call; otherwise the account's default applies. */
   version?: string,
+  /** A connected account to act on (Stripe Connect's Stripe-Account header). */
+  account?: string,
 ): Promise<T> {
   const key = stripeKey();
   if (!key) throw new StripeError("Billing isn't set up yet.");
@@ -77,13 +79,14 @@ async function call<T>(
     headers: {
       Authorization: `Bearer ${key}`,
       ...(version ? { "Stripe-Version": version } : {}),
+      ...(account ? { "Stripe-Account": account } : {}),
       ...(method === "POST" ? { "Content-Type": "application/x-www-form-urlencoded" } : {}),
     },
     body: method === "POST" ? body : undefined,
     cache: "no-store",
     signal: AbortSignal.timeout(20_000),
   }).catch((error: unknown) => {
-    logError("stripe.unreachable", error, { path });
+    logError("stripe.unreachable", error, { path, account });
     throw new StripeError("Stripe couldn't be reached. Try again in a minute.");
   });
   const json = (await response.json().catch(() => null)) as
@@ -92,6 +95,7 @@ async function call<T>(
   if (!response.ok || !json) {
     logError("stripe.failed", new Error(json?.error?.message ?? `HTTP ${response.status}`), {
       path,
+      account,
       status: response.status,
       stripeError: json?.error?.type,
     });
@@ -130,6 +134,13 @@ export async function createCheckoutSession(input: {
   /** Unix seconds: no charge before then (chosen during early access). */
   trialEnd?: number | null;
   /**
+   * "always" takes the card now (a paid package, even with a trial); "if_required" asks for none
+   * when nothing is due (free invoicing's $0 price). `checkoutTerms` in core decides.
+   */
+  paymentMethodCollection: "always" | "if_required";
+  /** A free subscription this one replaces: cancelled once this one starts (billing-webhook). */
+  replacesSubscriptionId?: string | null;
+  /**
    * On our page (Stripe's embedded form, returns a client secret) or on Stripe's (returns a URL).
    * Embedded has no cancel button: people just choose another plan.
    */
@@ -152,11 +163,15 @@ export async function createCheckoutSession(input: {
       customer: input.customerId,
       client_reference_id: input.orgId,
       line_items: input.priceIds.map((price) => ({ price, quantity: 1 })),
-      // The card is taken now, even when the first charge is after a free trial.
-      payment_method_collection: "always",
+      payment_method_collection: input.paymentMethodCollection,
       metadata: { organization_id: input.orgId },
       subscription_data: {
-        metadata: { organization_id: input.orgId },
+        metadata: {
+          organization_id: input.orgId,
+          ...(input.replacesSubscriptionId
+            ? { replaces_subscription: input.replacesSubscriptionId }
+            : {}),
+        },
         ...(input.trialEnd ? { trial_end: input.trialEnd } : {}),
       },
       ...where,
@@ -190,6 +205,11 @@ export type StripeSubscription = {
 
 export async function getSubscription(id: string) {
   return call<StripeSubscription>("GET", `/v1/subscriptions/${encodeURIComponent(id)}`);
+}
+
+/** Cancels a subscription now, e.g. free invoicing once a paid plan replaces it. */
+export async function cancelSubscription(id: string) {
+  return call<StripeSubscription>("DELETE", `/v1/subscriptions/${encodeURIComponent(id)}`);
 }
 
 export type StripeInvoice = {
@@ -230,5 +250,227 @@ export function verifyStripeSignature(
   return signatures.some((sig) => {
     const given = Buffer.from(sig, "hex");
     return given.length === expected.length && timingSafeEqual(given, expected);
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Stripe Connect (Invoicing's Pay now): calls on a company's own connected account
+
+/** Pins the API version Connect calls are written against, whatever the account's default. */
+const CONNECT_VERSION = "2025-03-31.basil";
+
+export type StripeAccount = Record<string, unknown> & { id: string };
+
+/** A connected account, as Stripe sees it now. */
+export async function getConnectedAccount(account: string) {
+  return call<StripeAccount>(
+    "GET",
+    `/v1/accounts/${encodeURIComponent(account)}`,
+    undefined,
+    CONNECT_VERSION,
+  );
+}
+
+/**
+ * Checkout on the connected account (a direct charge): one line for what's owed, the platform
+ * fee as `application_fee_amount`, our metadata on both the session and its PaymentIntent.
+ * Payment methods are the ones the account turned on for Checkout (card at least).
+ */
+export async function createConnectCheckoutSession(input: {
+  account: string;
+  currency: string;
+  amountMinor: bigint;
+  applicationFeeMinor: bigint;
+  productName: string;
+  description: string | null;
+  customerEmail: string | null;
+  metadata: Record<string, string>;
+  successUrl: string;
+  cancelUrl: string;
+  /** Repeat clicks within a few minutes get the same session. */
+  idempotencyKey: string;
+}) {
+  const key = stripeKey();
+  if (!key) throw new StripeError("Pay now isn't set up yet.");
+  const base = env().STRIPE_API_URL ?? "https://api.stripe.com";
+  const body = formEncode({
+    mode: "payment",
+    line_items: [
+      {
+        quantity: 1,
+        price_data: {
+          currency: input.currency.toLowerCase(),
+          unit_amount: input.amountMinor.toString(),
+          product_data: {
+            name: input.productName,
+            ...(input.description ? { description: input.description } : {}),
+          },
+        },
+      },
+    ],
+    ...(input.customerEmail ? { customer_email: input.customerEmail } : {}),
+    payment_intent_data: {
+      ...(input.applicationFeeMinor > 0n
+        ? { application_fee_amount: input.applicationFeeMinor.toString() }
+        : {}),
+      description: input.productName,
+      metadata: input.metadata,
+    },
+    metadata: input.metadata,
+    success_url: input.successUrl,
+    cancel_url: input.cancelUrl,
+    expires_at: Math.floor(Date.now() / 1000) + 60 * 60,
+  }).toString();
+  const response = await fetch(`${base}/v1/checkout/sessions`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "Stripe-Version": CONNECT_VERSION,
+      "Stripe-Account": input.account,
+      "Idempotency-Key": input.idempotencyKey,
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body,
+    cache: "no-store",
+    signal: AbortSignal.timeout(20_000),
+  }).catch((error: unknown) => {
+    logError("stripe.unreachable", error, {
+      path: "/v1/checkout/sessions",
+      account: input.account,
+    });
+    throw new StripeError("Stripe couldn't be reached. Try again in a minute.");
+  });
+  const json = (await response.json().catch(() => null)) as {
+    id?: string;
+    url?: string | null;
+    error?: { message?: string; type?: string; code?: string; param?: string };
+  } | null;
+  if (!response.ok || !json?.url) {
+    logError(
+      "stripe.checkout_failed",
+      new Error(json?.error?.message ?? `HTTP ${response.status}`),
+      {
+        account: input.account,
+        status: response.status,
+        stripeError: json?.error?.code ?? json?.error?.type,
+        param: json?.error?.param,
+      },
+    );
+    throw new StripeError(
+      json?.error?.code === "amount_too_small"
+        ? "This amount is below the smallest card payment Stripe takes."
+        : json?.error?.param === "line_items[0][price_data][currency]"
+          ? "Card payments aren't available in this currency."
+          : "Payment couldn't be started. Try again in a minute.",
+    );
+  }
+  return { id: json.id ?? "", url: json.url };
+}
+
+export type StripeBalanceTransaction = {
+  id: string;
+  amount: number;
+  fee: number;
+  currency: string;
+  fee_details?: { amount: number; currency: string; type: string }[];
+};
+
+export type StripeChargeWithFee = {
+  id: string;
+  payment_intent: string | null;
+  balance_transaction: StripeBalanceTransaction | string | null;
+};
+
+/** A charge on a connected account, with its balance transaction (the fees) when known. */
+export async function getConnectedCharge(account: string, chargeId: string) {
+  return call<StripeChargeWithFee>(
+    "GET",
+    `/v1/charges/${encodeURIComponent(chargeId)}`,
+    { expand: ["balance_transaction"] },
+    CONNECT_VERSION,
+    account,
+  );
+}
+
+/** A PaymentIntent on a connected account, with its latest charge. */
+export async function getConnectedPaymentIntent(account: string, paymentIntentId: string) {
+  return call<{ id: string; latest_charge: StripeChargeWithFee | string | null }>(
+    "GET",
+    `/v1/payment_intents/${encodeURIComponent(paymentIntentId)}`,
+    { expand: ["latest_charge.balance_transaction"] },
+    CONNECT_VERSION,
+    account,
+  );
+}
+
+/** Connect's OAuth host (connect.stripe.com), or the tests' stand-in. */
+export function connectHost(): string {
+  return env().STRIPE_CONNECT_URL ?? "https://connect.stripe.com";
+}
+
+/** Stripe's consent page for linking a Standard account (an existing one, or a new one). */
+export function connectAuthorizeUrl(input: {
+  clientId: string;
+  state: string;
+  redirectUri: string;
+  email?: string | null;
+}) {
+  const url = new URL("/oauth/authorize", connectHost());
+  url.searchParams.set("response_type", "code");
+  url.searchParams.set("client_id", input.clientId);
+  url.searchParams.set("scope", "read_write");
+  url.searchParams.set("state", input.state);
+  url.searchParams.set("redirect_uri", input.redirectUri);
+  if (input.email) url.searchParams.set("stripe_user[email]", input.email);
+  return url.toString();
+}
+
+async function connectOAuth<T>(path: string, params: Record<string, string>): Promise<T> {
+  const key = stripeKey();
+  if (!key) throw new StripeError("Pay now isn't set up yet.");
+  const response = await fetch(new URL(path, connectHost()), {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: new URLSearchParams(params).toString(),
+    cache: "no-store",
+    signal: AbortSignal.timeout(20_000),
+  }).catch((error: unknown) => {
+    logError("stripe.connect_unreachable", error, { path });
+    throw new StripeError("Stripe couldn't be reached. Try again in a minute.");
+  });
+  const json = (await response.json().catch(() => null)) as
+    | (T & { error?: string; error_description?: string })
+    | null;
+  if (!response.ok || !json || json.error) {
+    logError(
+      "stripe.connect_failed",
+      new Error(json?.error_description ?? `HTTP ${response.status}`),
+      {
+        path,
+        status: response.status,
+        stripeError: json?.error,
+      },
+    );
+    throw new StripeError("Stripe didn't accept that. Try connecting again.");
+  }
+  return json;
+}
+
+/** Trades the consent page's code for the connected account's id. Tokens aren't kept. */
+export async function exchangeConnectCode(code: string) {
+  return connectOAuth<{ stripe_user_id: string; livemode?: boolean; scope?: string }>(
+    "/oauth/token",
+    { grant_type: "authorization_code", code },
+  );
+}
+
+/** Unlinks a connected account from the platform (it keeps its Stripe account). */
+export async function deauthorizeConnectAccount(clientId: string, account: string) {
+  return connectOAuth<{ stripe_user_id: string }>("/oauth/deauthorize", {
+    client_id: clientId,
+    stripe_user_id: account,
   });
 }

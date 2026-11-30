@@ -1,15 +1,24 @@
 "use client";
 
-import { ArrowRight, Star } from "lucide-react";
+import { ArrowRight, ReceiptText, Star } from "lucide-react";
 import { useState } from "react";
 import { ButtonLink } from "@/components/button";
 import { Checklist } from "@/components/section";
-import { type Interval, PACKAGES, PEGGED, REVIEWS_ONLY, SELLER_EXTRAS } from "@/content/pricing";
-import { cn, SIGN_UP_URL } from "@/lib/site";
+import {
+  BOOKS_INVOICING_PRO,
+  INVOICING_FREE,
+  INVOICING_PRO,
+  type Interval,
+  PACKAGES,
+  PEGGED,
+  REVIEWS_ONLY,
+  SELLER_EXTRAS,
+} from "@/content/pricing";
+import { cn, INVOICING_SIGN_UP_URL, SIGN_UP_URL } from "@/lib/site";
 
 /**
- * The three main packages, Review requests on its own, and Seller with one extra, monthly or
- * yearly. Prices are per company.
+ * The three main packages, Review requests on its own, Invoicing (free) and Invoicing Pro, and
+ * the packages in between, monthly or yearly. Prices are per company.
  */
 export function PricingTable() {
   const [interval, setInterval] = useState<Interval>("month");
@@ -141,15 +150,80 @@ export function PricingTable() {
         <Checklist items={REVIEWS_ONLY.includes} />
       </article>
 
-      <div className="mx-auto grid w-full max-w-3xl gap-4 rounded-2xl border bg-card p-6 shadow-xs sm:p-7">
+      <div
+        id="invoicing"
+        className="mx-auto grid w-full max-w-5xl scroll-mt-24 gap-5 lg:grid-cols-[1.15fr_1fr]"
+      >
+        <article
+          aria-label={INVOICING_FREE.name}
+          className="grid content-start gap-6 rounded-3xl border border-primary/30 bg-linear-to-br from-primary/[0.06] via-card to-card p-7 shadow-xs md:p-9"
+        >
+          <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 font-medium text-primary text-xs">
+            <ReceiptText className="size-3.5" />
+            Only need invoicing?
+          </span>
+          <div className="grid gap-1.5">
+            <h2 className="font-semibold text-2xl tracking-tight">
+              {INVOICING_FREE.name}, free forever
+            </h2>
+            <p className="text-muted-foreground text-sm">{INVOICING_FREE.forWhom}</p>
+          </div>
+          <div className="grid gap-1">
+            <p className="flex items-baseline gap-2">
+              <span className="font-semibold text-4xl tabular-nums tracking-tight">$0</span>
+              <span className="text-muted-foreground text-sm">per company, for good</span>
+            </p>
+            <p className="mt-2 inline-flex w-fit items-center gap-2 rounded-full bg-success/12 px-2.5 py-1 font-medium text-success text-xs">
+              <span className="size-1.5 rounded-full bg-success" />
+              No card, no trial clock
+            </p>
+          </div>
+          <Checklist items={INVOICING_FREE.includes} />
+          <ButtonLink href={INVOICING_SIGN_UP_URL} className="w-full sm:w-fit">
+            Start invoicing free
+            <ArrowRight className="rtl:rotate-180" />
+          </ButtonLink>
+        </article>
+        <article
+          aria-label={INVOICING_PRO.name}
+          className="grid content-start gap-6 rounded-3xl border bg-card p-7 shadow-xs md:p-9"
+        >
+          <div className="grid gap-1.5">
+            <h2 className="font-semibold text-2xl tracking-tight">{INVOICING_PRO.name}</h2>
+            <p className="text-muted-foreground text-sm">{INVOICING_PRO.forWhom}</p>
+          </div>
+          <div className="grid gap-1">
+            <p className="flex items-baseline gap-2">
+              <span className="font-semibold text-4xl tabular-nums tracking-tight">
+                ${price(INVOICING_PRO)}
+              </span>
+              <span className="text-muted-foreground text-sm">{per}, per company</span>
+            </p>
+            <p className="text-muted-foreground text-xs">
+              US dollars{PEGGED.length ? ` · about ${local(price(INVOICING_PRO))}` : ""} · included
+              in Seller Plus
+            </p>
+          </div>
+          <div className="grid gap-3">
+            <p className="font-medium text-sm">Everything in Invoicing, plus</p>
+            <Checklist items={INVOICING_PRO.includes} />
+          </div>
+          <ButtonLink href={INVOICING_SIGN_UP_URL} variant="outline" className="mt-auto w-full">
+            Start free, upgrade any time
+            <ArrowRight className="rtl:rotate-180" />
+          </ButtonLink>
+        </article>
+      </div>
+
+      <div className="mx-auto grid w-full max-w-5xl gap-4 rounded-2xl border bg-card p-6 shadow-xs sm:p-7">
         <div className="grid gap-1">
-          <h2 className="font-semibold text-lg">Seller, with just one extra</h2>
+          <h2 className="font-semibold text-lg">Packages in between</h2>
           <p className="text-muted-foreground text-sm">
-            Need review requests or stock, but not both? These sit between Seller and Seller Plus.
+            Need one part of a bigger package, but not all of it? These sit in between.
           </p>
         </div>
-        <ul className="grid gap-3 sm:grid-cols-2">
-          {SELLER_EXTRAS.map((a) => (
+        <ul className="grid gap-3 md:grid-cols-3">
+          {[...SELLER_EXTRAS, { id: "books-invoicing-pro", ...BOOKS_INVOICING_PRO }].map((a) => (
             <li key={a.id} className="grid content-start gap-1.5 rounded-xl bg-accent/60 p-4">
               <p className="flex items-baseline justify-between gap-3">
                 <span className="font-medium">{a.name}</span>

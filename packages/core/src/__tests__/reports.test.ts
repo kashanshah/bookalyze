@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getAccountSubtype, SYSTEM_ACCOUNT_KEYS } from "../accounting/accounts";
-import { DEFAULT_CHART } from "../accounting/chart-template";
+import { DEFAULT_CHART, ON_DEMAND_SYSTEM_ACCOUNTS } from "../accounting/chart-template";
 import {
   type AccountBalance,
   balanceSheet,
@@ -63,7 +63,13 @@ describe("reports", () => {
     const codes = DEFAULT_CHART.map((a) => a.code);
     expect(new Set(codes).size).toBe(codes.length);
     for (const a of DEFAULT_CHART) expect(getAccountSubtype(a.subtype)?.type).toBe(a.type);
-    const systemKeys = DEFAULT_CHART.flatMap((a) => (a.systemKey ? [a.systemKey] : []));
+    const systemKeys = [...DEFAULT_CHART, ...ON_DEMAND_SYSTEM_ACCOUNTS].flatMap((a) =>
+      a.systemKey ? [a.systemKey] : [],
+    );
+    for (const a of ON_DEMAND_SYSTEM_ACCOUNTS) {
+      expect(getAccountSubtype(a.subtype)?.type).toBe(a.type);
+      expect(codes).not.toContain(a.code);
+    }
     expect([...systemKeys].sort()).toEqual([...SYSTEM_ACCOUNT_KEYS].sort());
   });
 });

@@ -6,7 +6,6 @@ import {
   ebayMarketplace,
   ebayOrderUrl,
   formatDecimal,
-  formatInvoiceNumber,
   ORDER_STATUS_GROUPS,
   orderStatusLabel,
   parseDecimal,
@@ -14,7 +13,12 @@ import {
   reviewWindow,
   sellerCentralOrderUrl,
 } from "@bookalyze/core";
-import { getOrder, getOrderInvoice, getReviewRequest, invoiceRequestForOrder } from "@bookalyze/db";
+import {
+  getMarketplaceDocument,
+  getOrder,
+  getReviewRequest,
+  invoiceRequestForOrder,
+} from "@bookalyze/db";
 import {
   ArrowLeft,
   Download,
@@ -65,7 +69,7 @@ export default async function OrderPage({
     return {
       ...row,
       request: reviewsOn ? await getReviewRequest(tx, id) : null,
-      invoice: await getOrderInvoice(tx, id),
+      invoice: await getMarketplaceDocument(tx, id),
       invoiceRequest: await invoiceRequestForOrder(tx, {
         orderId: id,
         externalId: row.order.externalId,
@@ -468,9 +472,12 @@ export default async function OrderPage({
               {invoice ? (
                 <>
                   <p className="mt-2 text-sm">
-                    <span className="tabular font-medium">
-                      {invoice.snapshot.number || formatInvoiceNumber(invoice.invoiceNumber)}
-                    </span>
+                    <Link
+                      href={`/o/${slug}/invoicing/documents/${invoice.id}`}
+                      className="tabular font-medium hover:underline"
+                    >
+                      {invoice.numberText}
+                    </Link>
                     {invoice.sentAt ? (
                       <Badge variant="secondary" className="ms-2">
                         Sent to Amazon{" "}
@@ -490,9 +497,7 @@ export default async function OrderPage({
                       <SendToAmazonButton
                         slug={slug}
                         orderId={order.id}
-                        number={
-                          invoice.snapshot.number || formatInvoiceNumber(invoice.invoiceNumber)
-                        }
+                        number={invoice.numberText ?? ""}
                         sent={Boolean(invoice.sentAt)}
                       />
                     ) : null}

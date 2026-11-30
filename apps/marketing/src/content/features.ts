@@ -4,10 +4,13 @@
  * true to the app: the guides in content/guides are the detail; docs/STATUS.md says what's done.
  */
 
-import type { ModuleKey } from "@bookalyze/core";
+import type { ModuleKey, PackageKey } from "@bookalyze/core";
 
 export type FeatureSlug =
   | "ai-assistants"
+  | "invoicing"
+  | "invoice-templates"
+  | "online-payments"
   | "review-requests"
   | "amazon-invoices"
   | "settlements-and-payouts"
@@ -25,6 +28,9 @@ export type FeaturePicture =
   | "assistant"
   | "reviews"
   | "invoice"
+  | "invoice-live"
+  | "templates"
+  | "pay-now"
   | "settlement"
   | "bank"
   | "lots"
@@ -44,6 +50,13 @@ export type Feature = {
   intro: string;
   /** The app module it belongs to: the plans that include it come from the billing catalogue. */
   module: ModuleKey;
+  /**
+   * The plans to show under "Included in", when not every plan with the module should be listed
+   * (Invoicing is in every plan; its pages show the invoicing packages).
+   */
+  plans?: readonly PackageKey[];
+  /** Free for good on the $0 plan: says so instead of the 30-day trial. */
+  free?: boolean;
   picture?: FeaturePicture;
   /** What it does, in a few groups. */
   sections: readonly { title: string; body: string; points: readonly string[] }[];
@@ -82,7 +95,7 @@ export const FEATURES: readonly Feature[] = [
           "Reconcile a bank account to its statement",
           "Sync a bank, upload a statement (with a dry run first), attach receipts",
           "Post journal entries, owner contributions and drawings, and reverse mistakes",
-          "Create a buyer's invoice from an Amazon order number and send it through Amazon, in one message",
+          "Create and send any invoice, quote or credit note in one message, or a buyer's invoice from an Amazon order number",
         ],
       },
       {
@@ -145,8 +158,252 @@ export const FEATURES: readonly Feature[] = [
       "connect-gemini",
       "ai-assistant-month-end",
       "ai-invoice-in-one-prompt",
+      "invoicing-from-chatgpt-or-claude",
       "ai-assistant-safety",
     ],
+  },
+  {
+    slug: "invoicing",
+    name: "Invoicing",
+    tagline:
+      "Invoices, quotes and every other document, free for good, with the books done for you.",
+    intro:
+      "Send invoices, tax invoices, quotes, credit notes, receipts and export invoices from one place, in any currency, with the tax right for your country. Each one goes by email with its PDF and a page your customer can pay from, reminders follow up for you, and every document posts to real double-entry books. Basic invoicing is free for good, with no card.",
+    module: "invoicing",
+    plans: ["invoicing_free", "invoicing_pro", "books_invoicing_pro", "seller_plus"],
+    free: true,
+    picture: "invoice-live",
+    sections: [
+      {
+        title: "Every document, one place",
+        body: "Nine kinds, each with its own numbering, each knowing what it does in your books.",
+        points: [
+          "Invoices and tax invoices, with your registration number when you're registered",
+          "Quotes your customer accepts online, then an invoice in one click",
+          "Proformas, credit and debit notes, sales receipts and delivery notes",
+          "Commercial invoices for exports, with HS codes, origin and Incoterms",
+          "Deposit invoices, and recurring invoices on any schedule",
+        ],
+      },
+      {
+        title: "Exact, in any currency",
+        body: "The totals are worked out the way tax law expects, with no stray cents.",
+        points: [
+          "Any currency, rounded to its own decimals, with the day's exchange rate",
+          "Several tax rates on a line; tax worked out once per rate, not line by line",
+          "Prices with or without tax, discounts per line or on the whole document, shipping",
+          "Hours × rate, section headings, notes, and running subtotals",
+        ],
+      },
+      {
+        title: "Sent, seen and chased",
+        body: "Everything after you press Send happens on its own.",
+        points: [
+          "Email with the PDF attached, and a page for each document",
+          "See when your customer opened it",
+          "Reminders 3 days before the due date, then 1, 7 and 14 days after",
+          "Customer statements, and who owes you what",
+        ],
+      },
+      {
+        title: "Books behind every document",
+        body: "Invoicing works on its own, with real accounting underneath.",
+        points: [
+          "Issued invoices post to accounts receivable, sales and tax",
+          "Payments clear them; credit notes reverse them",
+          "Quotes, proformas and delivery notes never post",
+          "Stripe payouts matched to their bank deposits",
+        ],
+      },
+    ],
+    steps: [
+      {
+        title: "Sign up free",
+        body: "No card. Add your company's name, address, tax number and logo.",
+      },
+      {
+        title: "Create the invoice",
+        body: "Invoicing → Invoices → New invoice. Choose the customer, add lines, and watch the PDF as you type.",
+      },
+      {
+        title: "Send it",
+        body: "By email with the PDF and a link to its page, where the customer can pay. Reminders take it from there.",
+      },
+    ],
+    faq: [
+      {
+        q: "Is it really free?",
+        a: "Yes: every document kind, the six built-in templates, email, reminders, recurring invoices and the books behind them, with no card and no time limit. Invoicing Pro ($9 a month) adds your own designs and extras for sending a lot of invoices.",
+      },
+      {
+        q: "Do I need the accounting?",
+        a: "No. Invoicing is its own plan. Every document still posts to double-entry books in the background, so if you add the accounting later, your sales, tax and receivables are already there.",
+      },
+      {
+        q: "Can I invoice in another currency?",
+        a: "Yes, any currency, with the exchange rate on the day you issue it. The totals round to that currency's own decimals.",
+      },
+      {
+        q: "Can my AI assistant send invoices?",
+        a: "Yes. Connect ChatGPT or Claude with read and write access and ask in plain words. It shows you the draft and sends it when you say so.",
+      },
+    ],
+    guides: [
+      "invoicing-first-invoice",
+      "invoicing-quotes",
+      "invoicing-recurring",
+      "invoicing-reminders",
+      "invoicing-credit-notes",
+      "invoicing-statements",
+    ],
+  },
+  {
+    slug: "invoice-templates",
+    name: "Invoice templates",
+    tagline: "Six built-in invoice designs with your brand, or your own with Invoicing Pro.",
+    intro:
+      "Your invoice is often the only document a customer keeps. Bookalyze has six built-in templates, each carrying your logo, accent colour, letterhead and footer, and the live preview is exactly the PDF your customer gets. With Invoicing Pro, design your own block by block, or bring your own HTML and CSS.",
+    module: "invoicing",
+    plans: ["invoicing_free", "invoicing_pro", "books_invoicing_pro", "seller_plus"],
+    free: true,
+    picture: "templates",
+    sections: [
+      {
+        title: "Six templates, free",
+        body: "Each uses your Brand page: logo, accent colour, letterhead and footer.",
+        points: [
+          "Classic, Modern, Minimal and Bold",
+          "Bilingual: English and Arabic side by side, right to left where it should be",
+          "Amazon order: the order number, marketplace and a note that Amazon collected the payment",
+          "Choose one per document; the preview is the PDF",
+        ],
+      },
+      {
+        title: "Your own designs, with Pro",
+        body: "Invoicing Pro is mostly about making documents yours.",
+        points: [
+          "A designer: header, parties, details, lines (choose the columns), totals, notes, payment details, your own text and footer",
+          "Or write HTML and CSS with placeholders like {{invoice.number}}",
+          "A default template per document kind and per customer",
+          "Custom fields on documents, lines and customers; labels renamed or translated",
+          "No “Made with Bookalyze” badge on PDFs, emails or the payment page",
+        ],
+      },
+      {
+        title: "Safe by design",
+        body: "Uploaded templates can't reach outside the document.",
+        points: [
+          "Values are escaped by default",
+          "Scripts, event handlers, frames and outside addresses are removed",
+          "Stop paying for Pro and your templates stay; new documents use a built-in one",
+        ],
+      },
+    ],
+    steps: [
+      {
+        title: "Set your brand",
+        body: "Logo, accent colour, letterhead and footer, once, on the Brand page.",
+      },
+      {
+        title: "Pick a template",
+        body: "Invoicing → Templates. Choose the default for each document kind.",
+      },
+      {
+        title: "Or make your own",
+        body: "With Pro: design it block by block, or write it in HTML. The preview uses your company's details.",
+      },
+    ],
+    faq: [
+      {
+        q: "Are the built-in templates really free?",
+        a: "Yes, all six, with your logo and colours. Free documents carry a small “Made with Bookalyze” line in the footer; Invoicing Pro removes it.",
+      },
+      {
+        q: "Can I use Arabic?",
+        a: "Yes. The bilingual template prints English and Arabic together, and Arabic names and addresses read correctly inside English lines.",
+      },
+      {
+        q: "What can an HTML template do?",
+        a: "Lay out the page however you like with HTML and CSS, using placeholders for the document's details and a loop for its lines. Scripts and outside links are removed, so a template can't do anything but draw the document.",
+      },
+    ],
+    guides: [
+      "invoicing-templates",
+      "invoicing-template-designer",
+      "invoicing-html-templates",
+      "brand-and-invoice-numbers",
+    ],
+  },
+  {
+    slug: "online-payments",
+    name: "Online payments",
+    tagline: "A Pay now button on every invoice, paid by card into your own Stripe account.",
+    intro:
+      "Customers pay sooner when paying is one click. Connect your own Stripe account and every open invoice's page gets a Pay button. The payment is recorded against the invoice, posted to your books and matched when Stripe pays you out. Free invoicing adds a 1% platform fee to card payments; Invoicing Pro adds none.",
+    module: "invoicing",
+    plans: ["invoicing_free", "invoicing_pro", "books_invoicing_pro", "seller_plus"],
+    free: true,
+    picture: "pay-now",
+    sections: [
+      {
+        title: "Paid in one click",
+        body: "Every document you send has its own page, with your brand and a Pay now button.",
+        points: [
+          "Card payments through Stripe, on your own Stripe account",
+          "What's still owed, or the next milestone of a payment schedule (Pro)",
+          "The invoice turns Paid on its own, and reminders stop",
+          "Your customer gets a receipt; you get an email",
+        ],
+      },
+      {
+        title: "Into the books on its own",
+        body: "No typing payments in by hand.",
+        points: [
+          "Each payment recorded against its invoice",
+          "Posted through a Stripe clearing account, then matched to the payout",
+          "Payments in another currency, with the exchange difference posted",
+          "Refunds made in Stripe come back as negative payments; bank transfers and cash are recorded by hand",
+        ],
+      },
+      {
+        title: "What it costs",
+        body: "Stripe's own fees always apply. Bookalyze's share depends on your plan.",
+        points: [
+          "Free invoicing: a 1% platform fee on each card payment",
+          "Invoicing Pro, Books + Invoicing Pro and Seller Plus: no platform fee",
+          "Recorded payments and bank transfers: never a fee",
+        ],
+      },
+    ],
+    steps: [
+      {
+        title: "Connect Stripe",
+        body: "In Invoicing → Settings → Card payments: sign in to your Stripe account, or create one.",
+      },
+      {
+        title: "Send an invoice",
+        body: "The email links to its page, which carries a Pay button.",
+      },
+      {
+        title: "Get paid",
+        body: "The payment lands in Stripe, the invoice shows Paid, and your books are up to date.",
+      },
+    ],
+    faq: [
+      {
+        q: "Whose Stripe account is it?",
+        a: "Yours. Payments go to your own Stripe account and Stripe pays you out as usual. Bookalyze never holds your money.",
+      },
+      {
+        q: "Is there a fee?",
+        a: "Stripe charges its usual processing fees. On free invoicing, Bookalyze adds a 1% platform fee per card payment; with Invoicing Pro it's 0%.",
+      },
+      {
+        q: "Can customers pay part of an invoice?",
+        a: "Pay now charges what's still owed. You can record a partial payment yourself (a bank transfer, say), and the rest stays owing, with reminders for the balance. With Pro, split an invoice into a deposit and milestones, and Pay now charges the next one.",
+      },
+    ],
+    guides: ["invoicing-get-paid-online", "invoicing-reminders", "invoicing-statements"],
   },
   {
     slug: "review-requests",
@@ -228,7 +485,7 @@ export const FEATURES: readonly Feature[] = [
     name: "Amazon invoices",
     tagline: "Tax invoices from the order in seconds, in English and Arabic, sent through Amazon.",
     intro:
-      "Buyers ask for invoices, and in many countries you have to give one. Bookalyze draws a tax invoice (or a plain invoice when you're not registered) from the Amazon order in seconds, with your brand and numbering, in English and Arabic, and sends it to the buyer through Amazon without leaving the order.",
+      "Buyers ask for invoices, and in many countries you have to give one. Bookalyze draws a tax invoice (or a plain invoice when you're not registered) from the Amazon order in seconds, with your brand and numbering, in English and Arabic, and sends it to the buyer through Amazon without leaving the order. Buyer invoices are part of Invoicing: one invoice numbering for everything you send, and an Amazon order template beside the other five.",
     module: "commerce",
     picture: "invoice",
     sections: [
@@ -260,6 +517,15 @@ export const FEATURES: readonly Feature[] = [
           "Finds the order by its number, in the right company",
           "Shows you the draft first; nothing goes to the buyer until you say send",
           "Same invoice, number and brand as on the order page, and on the audit log",
+        ],
+      },
+      {
+        title: "Part of Invoicing",
+        body: "The same place as every other invoice, quote and credit note you send, and free invoicing comes with every plan.",
+        points: [
+          "One invoice numbering for buyer invoices and your own invoices",
+          "The Amazon order template: the order number, marketplace and a note that Amazon collected the payment",
+          "Invoice your wholesale and business customers too, with Pay now and reminders",
         ],
       },
       {
@@ -309,6 +575,7 @@ export const FEATURES: readonly Feature[] = [
       "ai-invoice-in-one-prompt",
       "invoice-requests",
       "brand-and-invoice-numbers",
+      "invoicing-templates",
     ],
   },
   {

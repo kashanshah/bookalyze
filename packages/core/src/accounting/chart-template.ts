@@ -176,3 +176,52 @@ export const DEFAULT_CHART: readonly ChartTemplateAccount[] = [
     systemKey: "uncategorized_expense",
   },
 ];
+
+/**
+ * System accounts made only when a company first needs them (not in the starting chart): Stripe
+ * clearing and Stripe fees, the first time a Pay now payment arrives. `adoptSubtype` lets an
+ * existing account of that kind take the key instead of making a new one (a "Payment processing
+ * fees" account the company already has).
+ */
+export const ON_DEMAND_SYSTEM_ACCOUNTS: readonly (ChartTemplateAccount & {
+  systemKey: SystemAccountKey;
+  adoptSubtype?: AccountSubtype;
+})[] = [
+  {
+    code: "1060",
+    name: "Stripe clearing",
+    type: "asset",
+    subtype: "money_in_transit",
+    description:
+      "Card payments taken through Pay now, until Stripe pays them out to your bank. It returns to zero as each payout is matched to its deposit.",
+    systemKey: "stripe_clearing",
+  },
+  {
+    code: "6065",
+    name: "Stripe fees",
+    type: "expense",
+    subtype: "payment_processing_fee",
+    description: "Stripe's processing fees and the Bookalyze platform fee on Pay now payments.",
+    systemKey: "stripe_fees",
+    adoptSubtype: "payment_processing_fee",
+  },
+  {
+    code: "4050",
+    name: "Sales discounts",
+    type: "income",
+    subtype: "discount",
+    description:
+      "Early-payment discounts customers took. It lowers your sales (a negative income account).",
+    systemKey: "sales_discounts",
+    adoptSubtype: "discount",
+  },
+];
+
+/** The template for a system account: the starting chart's, or an on-demand one. */
+export function systemAccountTemplate(key: SystemAccountKey) {
+  return (
+    DEFAULT_CHART.find((a) => a.systemKey === key) ??
+    ON_DEMAND_SYSTEM_ACCOUNTS.find((a) => a.systemKey === key) ??
+    null
+  );
+}

@@ -144,7 +144,16 @@ export default async function OrdersPage({
       eyebrow="Commerce"
       title="Orders"
       description="Every order from your marketplaces, kept up to date every half hour. Orders don't change your books: the marketplaces' payouts do."
-      actions={syncing.length ? <SyncOrdersButton slug={slug} /> : null}
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
+          {ctx.activeModules.includes("invoicing") ? (
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/o/${slug}/invoicing/amazon-requests`}>Amazon requests</Link>
+            </Button>
+          ) : null}
+          {syncing.length ? <SyncOrdersButton slug={slug} /> : null}
+        </div>
+      }
     />
   );
 

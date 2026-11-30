@@ -1,6 +1,5 @@
 import {
   AMOUNT_SCALE,
-  DEFAULT_CHART,
   divRound,
   type FifoLot,
   formatDecimal,
@@ -12,6 +11,7 @@ import {
   prepareJournalEntry,
   roundUnits,
   type SystemAccountKey,
+  systemAccountTemplate,
   takeFifo,
 } from "@bookalyze/core";
 import { and, asc, desc, eq, gt, inArray, lte, type SQL, sql } from "drizzle-orm";
@@ -57,6 +57,11 @@ type InventoryKey = Extract<
   | "supplier_deposits"
   | "fx_gain"
   | "fx_loss"
+  | "accounts_receivable"
+  | "uncategorized_income"
+  | "stripe_clearing"
+  | "stripe_fees"
+  | "sales_discounts"
 >;
 
 /**
@@ -73,8 +78,30 @@ export async function ensureSystemAccount(
     .from(accounts)
     .where(eq(accounts.systemKey, key));
   if (found) return found.id;
-  const template = DEFAULT_CHART.find((a) => a.systemKey === key);
+  const template = systemAccountTemplate(key);
   if (!template) throw new Error(`No template account for ${key}`);
+  // Made on demand (Stripe fees): an account of that kind the company already has takes the key.
+  const adoptSubtype: string | undefined =
+    "adoptSubtype" in template ? (template.adoptSubtype as string | undefined) : undefined;
+  if (adoptSubtype) {
+    const [adopt] = await tx
+      .select({ id: accounts.id })
+      .from(accounts)
+      .where(
+        and(
+          eq(accounts.type, template.type),
+          eq(accounts.subtype, adoptSubtype),
+          eq(accounts.isArchived, false),
+          sql`${accounts.systemKey} is null`,
+        ),
+      )
+      .orderBy(asc(accounts.code), asc(accounts.createdAt))
+      .limit(1);
+    if (adopt) {
+      await tx.update(accounts).set({ systemKey: key }).where(eq(accounts.id, adopt.id));
+      return adopt.id;
+    }
+  }
   // Opening balance equity shares its subtype with share capital, and write-offs theirs with
   // cost of goods sold, so those are never adopted.
   if (key === "inventory" || key === "cost_of_goods_sold") {

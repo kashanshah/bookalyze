@@ -168,6 +168,7 @@ except `/me`, `/companies` and `/actions`.
 | Reconciliation | `GET bank-accounts/{id}/reconciliation`, `POST bank-accounts/{id}/reconciliations` (start), `PATCH reconciliations/{id}` (statement), `POST reconciliations/{id}/cleared`, `…/finish`, `…/cancel`, `…/undo` |
 | Reports | `GET reports/profit-and-loss`, `balance-sheet`, `trial-balance`, `general-ledger`, `sales-tax`, `your-stake`, `transactions` |
 | Purchasing | `GET purchase-orders`, `GET purchase-orders/{id}`, `POST purchase-orders/{id}/payments` |
+| Invoicing | `GET/POST invoicing/documents` (create from names; `issue: true` to issue at once), `GET invoicing/documents/{id}` (with `pdfUrl`, and `payNowUrl` when the company takes card payments through Stripe), `POST invoicing/documents/{id}/issue`, `…/payments`, `…/void`, `…/convert`, `POST …/send` (email with the PDF), `POST invoicing/recurring` (repeat an invoice on a schedule), `GET invoicing/customers/{id}/statement`, `POST …/statement/send`, `GET/POST invoicing/items`, `GET invoicing/presets`, `GET/POST invoicing/templates` (save your own, Invoicing Pro), `POST invoicing/documents/bulk` (up to 50 at once, Invoicing Pro), `GET invoicing/reports/ar-aging`, `…/sales-by-customer`, `…/sales-by-item`, `…/tax-summary`, `POST invoicing/documents/{id}/refunds` (paid back outside Stripe) and `GET …/refunds/options`, `GET invoicing/deposit-suggestions`, `POST invoicing/documents/{id}/deposit-match`, `GET invoicing/documents/{id}/attachments` |
 | Everything else | `GET /actions`, `POST /companies/{company}/actions/{action}` (see below) |
 
 **Owner money.** A contribution is a deposit categorised to 3000 Owner contributions. A drawing is a
@@ -175,6 +176,61 @@ withdrawal to 3100 Owner drawings and dividends. A loan from the owner goes to t
 `due_to_owners` liability. A transfer between money accounts in different currencies takes
 `receivedAmount`. `fxRate` is main-currency units per unit of the account's currency
 (`suggest_exchange_rate` suggests one).
+
+**Invoicing.** `create_invoice` takes names, not IDs: the customer by name or email (added when
+new), lines from saved items by name or as free text, tax rates, presets and templates by name. A
+refusal names the field (`issueDate` when the books are closed for that day, `fxRate` when no rate is
+known). A change that needs Invoicing Pro (a custom template, more presets) is refused with
+`details.upgradeUrl`. `pdfUrl` downloads with the same `Authorization: Bearer` key; issued documents
+are stored on the first download and printed again after a payment or void.
+
+`send_document` emails an issued document with its PDF and a link to its page (`/d/{token}`: view,
+download, accept or decline a quote, and Pay now when the company takes card payments; no
+sign-in). It goes to the customer's email unless `to` is
+given, uses the company's words for that kind unless `subject`/`message` are given, and replies go to
+the company's billing email. `create_recurring_invoice` repeats an invoice every `every`
+week/month/quarter/year from `startsOn`, until `endAfter` invoices or `endsOn`; each run makes,
+issues, books and (unless `autoSend: false`) emails a new invoice in the company's morning.
+`customer_statement` returns the opening balance, the period's documents and payments with a running
+balance, the closing balance and aging, plus a `pdfUrl`; `send_customer_statement` emails it.
+
+**Pay now.** `payNowUrl` opens Stripe Checkout on the company's own connected Stripe account for
+what's owed, or for the next milestone when the invoice has a payment schedule. Card payments,
+Stripe's fees and refunds (negative payments) are recorded by the Connect webhook, not through
+the API, and can't be removed by hand.
+
+**Pay now** within an early-payment window (Invoicing Pro, "2% off if paid within 10 days")
+charges what's left less the discount; the payment then settles the invoice and books the discount
+(Dr Sales discounts, Cr Accounts receivable) beside it.
+
+**Refunds and bank deposits.** `record_invoice_refund` records money paid back by bank transfer,
+cash or cheque: on an invoice name the `paymentId` (see `list_refund_options` for what's left on
+each); on a credit note leave it out to pay out unused credit. It posts Dr Accounts receivable, Cr
+the bank account, and a refunded invoice owes that amount again. `bank_deposit_suggestions` lists
+the deposits that could pay an invoice (`documentId`; exact fits, or what's owed less an open
+early-payment discount; `anyAmount` for part payments) or the open invoices a deposit could pay
+(`entryId`). `match_bank_deposit` records the deposit as the invoice's payment without a second
+entry: its category moves to Accounts receivable, and removing the payment puts it back.
+`list_document_attachments` lists a document's files with a `downloadUrl` that takes the same key.
+
+**Invoicing reports.** `ar_aging` (as of `date`), `sales_by_customer`, `sales_by_item` and
+`invoice_tax_summary` (for `from`–`to`, by issue date) are worked out from the documents, not the
+ledger, so they work on the free plan. Amounts are in the main currency at each document's rate,
+with a breakdown per document currency. Drafts, void documents, quotes, proformas and delivery
+notes never count; credit notes count negative. Documents made from marketplace orders are left
+out unless `includeMarketplace: true` (they're already in the books through settlements).
+
+**Invoicing Pro.** `list_invoice_templates` lists the built-in templates and the company's own
+(not archived), with each one's `engine`. `save_invoice_template` creates or changes one: an HTML
+template (`html`, `css`, with `{{placeholders}}` such as `{{invoice.number}}`, `{{#lines}}…{{/lines}}`
+and `{{invoice.fields.<key>}}`; scripts, forms and outside links are removed when printing) or a
+designer `design`; it answers with `problems`, notes on what was tidied. `create_invoice` takes
+`customFields` by key or name (`{ "Project code": "PRJ-118" }`); an unknown name is refused with the
+names that exist. `bulk_create_invoices` makes up to 50 invoices per call from `invoices` (each
+shaped like `create_invoice`) or a `csv` whose columns are matched by header; each invoice stands
+alone, `issue`/`send` issue or email them, and for a CSV `skipped` lists problems by file line and
+`remaining` the ready invoices to make in the next call (`keys`). Without Invoicing Pro each is
+refused with `details.upgradeUrl`.
 
 ### App actions (everything the browser does)
 

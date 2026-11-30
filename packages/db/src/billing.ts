@@ -113,3 +113,25 @@ export async function setPaymentFailed(tx: Transaction, failedAt: Date | null) {
     })
     .where(sql`true`);
 }
+
+/**
+ * Serialises billing writes for one company (two webhook deliveries at once), until the
+ * transaction ends. Only in `withBillingWriter()`.
+ */
+export async function lockBilling(tx: Transaction, orgId: string) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`billing:${orgId}`}))`);
+}
+
+/**
+ * Records that the company has had a paid plan, so no later plan starts another trial. The first
+ * time counts; later calls change nothing. Only in `withBillingWriter()`.
+ */
+export async function markTrialUsed(tx: Transaction, input: { orgId: string; at: Date }) {
+  await tx
+    .insert(billingAccounts)
+    .values({ organizationId: input.orgId, trialUsedAt: input.at })
+    .onConflictDoUpdate({
+      target: billingAccounts.organizationId,
+      set: { trialUsedAt: sql`coalesce(${billingAccounts.trialUsedAt}, excluded.trial_used_at)` },
+    });
+}

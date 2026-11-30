@@ -200,7 +200,10 @@ test("bookkeeping: chart of accounts, journal entries, reversal and reports", as
   await postEntry("October rent", "6350 · Rent", "1010 · RBC Chequing", "1,200.00");
 
   // Reports reflect both entries.
-  await page.getByRole("link", { name: "Reports", exact: true }).click();
+  await page
+    .getByRole("link", { name: "Reports", exact: true })
+    .and(page.locator('[href$="/accounting/reports"]'))
+    .click();
   await page.getByRole("link", { name: /Trial balance/ }).click();
   await expect(page.getByText("Debits equal credits.")).toBeVisible();
   await expect(page.getByText("$3,800.00")).toBeVisible();
@@ -254,7 +257,10 @@ test("bookkeeping: chart of accounts, journal entries, reversal and reports", as
   await expect(page.getByText(/This entry was reversed by/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Reverse" })).toHaveCount(0);
 
-  await page.getByRole("link", { name: "Reports", exact: true }).click();
+  await page
+    .getByRole("link", { name: "Reports", exact: true })
+    .and(page.locator('[href$="/accounting/reports"]'))
+    .click();
   await page.getByRole("link", { name: /Profit and loss/ }).click();
   await expect(page.getByText("Net profit")).toBeVisible();
   // Compared with the previous period: each account shows what it was and the change.
@@ -4281,6 +4287,72 @@ test("purchase orders: type the cost of one, the line total or the order total",
   ).toContainText("$1,499.99");
 });
 
+test("invoicing: an invoice made, issued, paid in full, and in the books", async ({ page }) => {
+  await signIn(page, owner.email, owner.password);
+  await expect(page).toHaveURL(/\/o\//);
+  const base = page.url().replace(/(\/o\/[^/]+).*/, "$1");
+  await page.goto(`${base}/invoicing/new?kind=invoice`);
+
+  // A customer from Accounting, one free-text line, then Issue: it's numbered and posted.
+  await choose(page.locator("#contact"), "Northwind Traders");
+  // A new invoice starts with no lines.
+  await page.getByRole("button", { name: /Add the first line/ }).click();
+  await page.getByLabel("Line 1 description", { exact: true }).fill("Bookkeeping, October");
+  await page.getByLabel("Line 1 quantity", { exact: true }).fill("2");
+  await page.getByLabel("Line 1 price", { exact: true }).fill("400");
+  await expect(page.getByText("$800.00").first()).toBeVisible();
+  await page.getByRole("button", { name: "Issue invoice" }).first().click();
+  await expect(page.getByText(/INV-\d+ issued/)).toBeVisible();
+  await expect(page).toHaveURL(/\/invoicing\/documents\/[0-9a-f-]{36}$/);
+  const number = (await page.getByRole("heading", { level: 1 }).textContent())?.match(
+    /INV-\d+/,
+  )?.[0];
+  expect(number).toBeTruthy();
+
+  // Sent by email: the customer's address is filled in, and the email links to its page.
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.locator("#send-to")).toHaveValue("billing@northwind.example");
+  await expect(page.locator("#send-subject")).toHaveValue(new RegExp(`Invoice ${number}`));
+  // The PDF is left off so this doesn't depend on a local Chrome; the link is what's checked.
+  await page.getByLabel(/Attach the PDF/).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByText(`${number} sent to billing@northwind.example`)).toBeVisible();
+  await expect(page.getByText("Emailed to billing@northwind.example")).toBeVisible();
+  const documentUrl = page.url();
+
+  // The customer opens it: no sign-in, no app around it, and the visit is on the timeline.
+  const link = await latestLink("billing@northwind.example", "/d/");
+  const customer = await page.context().browser()?.newPage();
+  if (!customer) throw new Error("No browser");
+  await customer.goto(link);
+  await expect(customer.getByRole("heading", { name: new RegExp(`${number}`) })).toBeVisible();
+  await expect(customer.getByText("Amount due")).toBeVisible();
+  await expect(customer.getByRole("link", { name: "Customers & vendors" })).toHaveCount(0);
+  await expect
+    .poll(
+      async () => {
+        await page.goto(documentUrl);
+        return page.getByText("Opened by the customer").count();
+      },
+      { timeout: 10_000 },
+    )
+    .toBeGreaterThan(0);
+  await customer.close();
+
+  // Paid in full into the bank: the amount starts at what's owed.
+  await page.getByRole("button", { name: "Record a payment" }).click();
+  await choose(page.locator("#pay-account"), "RBC Chequing");
+  await page.getByRole("button", { name: "Record payment" }).click();
+  await expect(page.getByText(`${number} is paid`)).toBeVisible();
+  await expect(page.getByText("Paid", { exact: true }).first()).toBeVisible();
+
+  // On the invoices list as paid, and nothing left to chase.
+  await page.goto(`${base}/invoicing/invoices`);
+  await expect(page.getByRole("link", { name: new RegExp(`${number}`) }).first()).toBeVisible();
+  await page.goto(`${base}/invoicing`);
+  await expect(page.getByText(number as string).first()).toBeVisible();
+});
+
 test("the privacy policy is public and linked from sign-in", async ({ browser }) => {
   const page = await browser.newPage();
   await page.goto("/sign-in");
@@ -4659,4 +4731,67 @@ test("billing: the plan chosen at sign-up, its trial ending, a switch to a small
   await expect(page).toHaveURL(/settings\/billing\?readonly=commerce/);
   await expect(page.getByText("Commerce is read-only.")).toBeVisible();
   await expect(page.getByText(/the rest of it needs Seller/)).toBeVisible();
+});
+
+test("free invoicing: signs up with no card, its books open read-only, then moves up to Invoicing Pro", async ({
+  page,
+}) => {
+  // The invoicing sign-up has its own heading (e2e runs invite-only, so the description is the invite note).
+  await page.goto("/sign-up?plan=invoicing");
+  await expect(page.getByRole("heading", { name: "Start invoicing free" })).toBeVisible();
+
+  // An owner adds an invoicing-only company: fewer questions (no financial year).
+  await signIn(page, owner.email, owner.password);
+  await page.goto("/onboarding?plan=invoicing");
+  await expect(page.getByText("Step 1 of 3")).toBeVisible();
+  await page.locator("#name").fill(`Paper Lane ${run}`);
+  await page.locator("#legalName").fill("Paper Lane Studio");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "Where you operate" })).toBeVisible();
+  await choose(page.locator("#countryCode"), "Canada");
+  await choose(page.locator("#subdivisionCode"), "Ontario");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "Review" })).toBeVisible();
+  await expect(page.getByText(/Your financial year ends 31 December/)).toBeVisible();
+  await page.getByRole("button", { name: "Create and start invoicing" }).click();
+
+  // The plan step starts on free invoicing: no card, no trial.
+  await expect(page).toHaveURL(/\/start\/paper-lane-.*plan=invoicing/);
+  await expect(page.getByText("No card needed", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Free forever.+for this company/)).toBeVisible();
+  await expect(page.getByText("Just invoicing: free")).toHaveCount(0);
+  await page.getByRole("button", { name: "Start free, no card" }).click();
+  await expect(page.getByRole("heading", { name: "Stripe test checkout" })).toBeVisible();
+  await expect(page.getByText("invoicing_free_month")).toBeVisible();
+  await expect(page.getByText("No card needed")).toBeVisible();
+  await page.getByRole("button", { name: "Start" }).click();
+  await expect(page).toHaveURL(/\/o\/paper-lane-/);
+
+  // Plan and billing: free invoicing, and the books already started behind it.
+  const slug = new URL(page.url()).pathname.split("/")[2];
+  await page.goto(`/o/${slug}/settings/billing`);
+  await expect(page.getByRole("heading", { name: "Invoicing", exact: true })).toBeVisible();
+  await expect(page.getByText("Free forever · no card on file needed")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your books are already started" })).toBeVisible();
+  // The free plan isn't offered again; Invoicing Pro is suggested.
+  await expect(page.getByText("Start free, no card")).toHaveCount(0);
+  await expect(page.getByText("Your own invoice designs").first()).toBeVisible();
+  await expect(page.getByText(/Total \$9 a month/)).toBeVisible();
+
+  // Moving up takes a card in Checkout (this owner's trial went to their first company), and the
+  // free subscription is cancelled without undoing the new plan.
+  await page.getByRole("button", { name: "Continue to payment" }).click();
+  await expect(page.getByRole("heading", { name: "Stripe test checkout" })).toBeVisible();
+  await expect(page.getByText("invoicing_pro_month")).toBeVisible();
+  await expect(page.getByText("Card charged today")).toBeVisible();
+  await page.getByRole("button", { name: "Pay" }).click();
+  await expect(page.getByRole("heading", { name: "Invoicing Pro" })).toBeVisible();
+  await expect(page.getByText("Active", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your books are already started" })).toHaveCount(
+    0,
+  );
+  // The free plan's cancellation arrives after: the plan stays Invoicing Pro.
+  await page.waitForTimeout(500);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Invoicing Pro" })).toBeVisible();
 });

@@ -376,35 +376,37 @@ export default async function OrgHomePage({
           </p>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {ctx.activeModules.map((key, i) => {
-              const m = modules[key];
-              const Icon = MODULE_ICONS[key];
-              return (
-                <Link
-                  key={key}
-                  href={`${base}${m.basePath}`}
-                  className="group fade-in-0 slide-in-from-bottom-2 animate-in fill-mode-both"
-                  style={{ animationDelay: `${i * 60}ms` }}
-                >
-                  <div className="flex h-full flex-col gap-3 rounded-2xl border bg-card p-5 shadow-xs transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-primary/30 group-hover:shadow-lg group-hover:shadow-primary/5">
-                    <div className="flex items-center justify-between">
-                      <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                        <Icon className="size-5" />
-                      </span>
-                      {m.status === "coming_soon" ? (
-                        <Badge variant="outline">Phase {m.phase}</Badge>
-                      ) : null}
+            {ctx.activeModules
+              .filter((key) => modules[key].nav.length > 0)
+              .map((key, i) => {
+                const m = modules[key];
+                const Icon = MODULE_ICONS[key];
+                return (
+                  <Link
+                    key={key}
+                    href={`${base}${m.basePath}`}
+                    className="group fade-in-0 slide-in-from-bottom-2 animate-in fill-mode-both"
+                    style={{ animationDelay: `${i * 60}ms` }}
+                  >
+                    <div className="flex h-full flex-col gap-3 rounded-2xl border bg-card p-5 shadow-xs transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-primary/30 group-hover:shadow-lg group-hover:shadow-primary/5">
+                      <div className="flex items-center justify-between">
+                        <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                          <Icon className="size-5" />
+                        </span>
+                        {m.status === "coming_soon" ? (
+                          <Badge variant="outline">Phase {m.phase}</Badge>
+                        ) : null}
+                      </div>
+                      <div>
+                        <p className="font-medium">{m.label}</p>
+                        <p className="mt-1 text-muted-foreground text-sm leading-relaxed">
+                          {m.description}
+                        </p>
+                      </div>
                     </div>
-                    <div>
-                      <p className="font-medium">{m.label}</p>
-                      <p className="mt-1 text-muted-foreground text-sm leading-relaxed">
-                        {m.description}
-                      </p>
-                    </div>
-                  </div>
-                </Link>
-              );
-            })}
+                  </Link>
+                );
+              })}
           </div>
         )}
       </section>

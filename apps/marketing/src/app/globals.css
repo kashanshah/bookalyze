@@ -272,3 +272,243 @@
     stroke-dashoffset: 1;
   }
 }
+
+/*
+ * An invoice on paper (components/invoice-paper.tsx): the template gallery and the feature
+ * pictures (the free generator and the /invoicing hero use the app's renderer instead). Paper
+ * stays white in dark mode, like the PDF it stands for. Sizes are in em, so one drawing scales
+ * from a thumbnail to a full page by its font size.
+ */
+:root {
+  --paper: oklch(1 0 0);
+  --paper-ink: oklch(0.2 0.02 280);
+  --paper-muted: oklch(0.5 0.02 280);
+  --paper-faint: oklch(0.965 0.006 286);
+  --paper-line: oklch(0.91 0.006 286);
+  --paper-accent: oklch(0.51 0.18 275);
+}
+
+@layer components {
+  .paper {
+    --accent: var(--paper-accent);
+    background: var(--paper);
+    color: var(--paper-ink);
+    font-size: 13px;
+    line-height: 1.45;
+    padding: 2.6em 2.4em 1.6em;
+    display: grid;
+    gap: 1.8em;
+    text-align: start;
+    font-variant-numeric: tabular-nums;
+    position: relative;
+  }
+  .paper .p-muted {
+    color: var(--paper-muted);
+  }
+  .paper .p-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1.5em;
+  }
+  .paper .p-logo {
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    font-weight: 600;
+  }
+  .paper .p-mark {
+    width: 2.2em;
+    height: 2.2em;
+    border-radius: 0.5em;
+    background: var(--accent);
+    color: var(--paper);
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    font-size: 0.9em;
+    flex-shrink: 0;
+  }
+  .paper .p-title {
+    font-size: 1.7em;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    text-align: end;
+  }
+  .paper .p-small {
+    font-size: 0.85em;
+  }
+  .paper .p-parties {
+    display: grid;
+    grid-template-columns: 1fr 1fr 0.9fr;
+    gap: 1.5em;
+  }
+  .paper .p-label {
+    font-size: 0.78em;
+    color: var(--paper-muted);
+    margin-bottom: 0.25em;
+  }
+  .paper table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .paper th {
+    font-weight: 500;
+    font-size: 0.8em;
+    color: var(--paper-muted);
+    text-align: start;
+    padding: 0.6em 0.5em;
+    border-bottom: 1px solid var(--paper-line);
+  }
+  .paper td {
+    padding: 0.7em 0.5em;
+    border-bottom: 1px solid var(--paper-line);
+    vertical-align: top;
+  }
+  .paper .num {
+    text-align: end;
+    white-space: nowrap;
+  }
+  .paper .p-totals {
+    justify-self: end;
+    min-width: 16em;
+    display: grid;
+    gap: 0.35em;
+  }
+  .paper .p-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 2em;
+  }
+  .paper .p-total {
+    font-weight: 600;
+    font-size: 1.15em;
+    padding-top: 0.5em;
+    border-top: 1px solid var(--paper-line);
+  }
+  .paper .p-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 1.5em;
+    font-size: 0.82em;
+    color: var(--paper-muted);
+  }
+  .paper .p-badge {
+    white-space: nowrap;
+    font-size: 0.95em;
+  }
+  .paper .p-stamp {
+    position: absolute;
+    inset-inline-end: 2.4em;
+    top: 9.5em;
+    transform: rotate(-8deg);
+    border: 0.15em solid currentColor;
+    border-radius: 0.4em;
+    padding: 0.15em 0.6em;
+    font-weight: 700;
+    font-size: 1.05em;
+    letter-spacing: 0.04em;
+    color: var(--paper-muted);
+  }
+  .paper .p-stamp[data-status="Paid"] {
+    color: var(--success);
+  }
+
+  /* Modern: a band of the accent colour across the top. */
+  .paper[data-template="modern"] {
+    padding-top: 0;
+  }
+  .paper[data-template="modern"] .p-head {
+    margin-inline: -2.4em;
+    padding: 2em 2.4em;
+    background: var(--accent);
+    color: var(--paper);
+  }
+  .paper[data-template="modern"] .p-head .p-muted {
+    color: color-mix(in oklch, var(--paper) 78%, transparent);
+  }
+  .paper[data-template="modern"] .p-mark {
+    background: var(--paper);
+    color: var(--accent);
+  }
+  .paper[data-template="modern"] th {
+    color: var(--accent);
+  }
+  .paper[data-template="modern"] .p-stamp {
+    top: 11em;
+  }
+
+  /* Minimal: no rules, small title, lots of room. */
+  .paper[data-template="minimal"] {
+    padding: 3.2em 3em 2em;
+    gap: 2.4em;
+  }
+  .paper[data-template="minimal"] .p-title {
+    font-size: 1.05em;
+    font-weight: 500;
+    letter-spacing: 0;
+  }
+  .paper[data-template="minimal"] .p-mark {
+    display: none;
+  }
+  .paper[data-template="minimal"] th,
+  .paper[data-template="minimal"] td,
+  .paper[data-template="minimal"] .p-total {
+    border: 0;
+  }
+  .paper[data-template="minimal"] th {
+    padding-bottom: 0.2em;
+  }
+
+  /* Bold: a big title and the total in a block of colour. */
+  .paper[data-template="bold"] .p-title {
+    font-size: 2.8em;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    color: var(--accent);
+  }
+  .paper[data-template="bold"] th {
+    background: var(--paper-faint);
+    border: 0;
+  }
+  .paper[data-template="bold"] .p-total {
+    background: var(--accent);
+    color: var(--paper);
+    border: 0;
+    padding: 0.6em 0.8em;
+    border-radius: 0.4em;
+    margin-top: 0.3em;
+  }
+
+  /* Bilingual: Arabic beside English. */
+  .paper .p-ar {
+    display: none;
+    font-size: 0.92em;
+  }
+  .paper[data-template="bilingual"] .p-ar {
+    display: block;
+  }
+  .paper[data-template="bilingual"] th .p-ar,
+  .paper[data-template="bilingual"] .p-label .p-ar,
+  .paper[data-template="bilingual"] .p-row .p-ar {
+    display: inline;
+    /* The span is right to left, so its own start is on the right: space both sides. */
+    margin-inline: 0.4em;
+  }
+
+  /* Amazon order: the order bar. */
+  .paper .p-order {
+    display: none;
+  }
+  .paper[data-template="amazon"] .p-order {
+    display: flex;
+    justify-content: space-between;
+    gap: 1em;
+    padding: 0.7em 0.9em;
+    border-radius: 0.4em;
+    background: var(--paper-faint);
+    font-size: 0.85em;
+  }
+}

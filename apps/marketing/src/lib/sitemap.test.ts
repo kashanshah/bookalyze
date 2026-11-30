@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { POSTS } from "../content/blog";
 import { GUIDES } from "../content/guides";
 import { sitemapEntries, sitemapXml } from "./sitemap";
 
@@ -9,6 +10,9 @@ describe("sitemap", () => {
     expect(urls[0]).toBe("https://bookalyze.com");
     expect(new Set(urls).size).toBe(urls.length);
     for (const g of GUIDES) expect(urls).toContain(`https://bookalyze.com/guides/${g.slug}`);
+    for (const p of POSTS) expect(urls).toContain(`https://bookalyze.com/blog/${p.slug}`);
+    expect(urls).toContain("https://bookalyze.com/invoicing");
+    expect(urls).toContain("https://bookalyze.com/tools/invoice-generator");
   });
 
   it("is valid sitemap XML with the stylesheet for browsers", () => {

@@ -1,5 +1,5 @@
 import "server-only";
-import { DEFAULT_ENABLED_MODULES, MODULE_KEYS } from "@bookalyze/core";
+import { DEFAULT_ENABLED_MODULES, MODULE_KEYS, type ModuleKey } from "@bookalyze/core";
 import { createDefaultChart, getDb, schema, withOrg } from "@bookalyze/db";
 import { eq } from "drizzle-orm";
 import { headers } from "next/headers";
@@ -54,7 +54,14 @@ export function profileValues(input: OrgProfileInput) {
  * Creates an organization (Better Auth adds the creator as owner), then its profile and default
  * modules. If the profile can't be saved, the organization is removed again.
  */
-export async function createOrganization(userId: string, name: string, input: OrgProfileInput) {
+export async function createOrganization(
+  userId: string,
+  name: string,
+  input: OrgProfileInput,
+  /** The modules to switch on; the defaults unless given (free invoicing: Invoicing only). */
+  options: { modules?: readonly ModuleKey[] } = {},
+) {
+  const enabled = options.modules ?? DEFAULT_ENABLED_MODULES;
   const auth = getAuth();
   const requestHeaders = await headers();
   const slug = await uniqueSlug(name);
@@ -69,7 +76,7 @@ export async function createOrganization(userId: string, name: string, input: Or
         MODULE_KEYS.map((moduleKey) => ({
           organizationId: org.id,
           moduleKey,
-          enabled: DEFAULT_ENABLED_MODULES.includes(moduleKey),
+          enabled: enabled.includes(moduleKey),
           updatedBy: userId,
         })),
       );
