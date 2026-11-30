@@ -14,6 +14,7 @@ import {
   readDocumentEarlyDiscount,
 } from "../early-discount";
 import { documentKindInfo, type InvoiceDocumentKind } from "../kinds";
+import { lineNaColumns } from "../line-na";
 import { applyPaymentsToSchedule, type MilestoneState, readSchedule } from "../schedules";
 import type { DocumentStatus } from "../status";
 import { isPaymentTerms, PAYMENT_TERMS_LABELS } from "../terms";
@@ -528,6 +529,12 @@ export function buildRenderModel(input: RenderInput): RenderModel {
     const t = totals.lines[index];
     const extra = lineData(line.data, defs);
     const isSubtotal = line.type === "subtotal";
+    // A column that doesn't apply prints N/A (core line-na.ts); a price that doesn't apply makes
+    // the amount N/A too.
+    const na = priced ? lineNaColumns(line.data) : [];
+    const naText = labels.notApplicable;
+    const or = (column: "quantity" | "unitPrice" | "discount" | "tax", value: string) =>
+      na.includes(column) ? naText : value;
     return {
       type: line.type,
       priced,
@@ -538,13 +545,16 @@ export function buildRenderModel(input: RenderInput): RenderModel {
       position: priced ? String(position) : "",
       description: line.description.trim(),
       sku: extra.sku,
-      quantity: priced && line.type !== "discount" ? formatQuantity(line.quantity) : "",
+      quantity:
+        priced && line.type !== "discount" ? or("quantity", formatQuantity(line.quantity)) : "",
       unit: priced ? (line.unit ?? "").trim() : "",
-      unitPrice: priced && line.type !== "discount" ? amount(line.unitPrice) : "",
-      discount: priced ? discountText(line.discount, currency) : "",
-      tax: priced ? line.taxes.map((tax) => formatPercent(tax.rate)).join(" + ") : "",
+      unitPrice: priced && line.type !== "discount" ? or("unitPrice", amount(line.unitPrice)) : "",
+      discount: priced ? or("discount", discountText(line.discount, currency)) : "",
+      tax: priced ? or("tax", line.taxes.map((tax) => formatPercent(tax.rate)).join(" + ")) : "",
       amount: priced
-        ? amount(t?.amount ?? "0")
+        ? na.includes("unitPrice")
+          ? naText
+          : amount(t?.amount ?? "0")
         : isSubtotal
           ? amount(t?.runningSubtotal ?? "0")
           : "",

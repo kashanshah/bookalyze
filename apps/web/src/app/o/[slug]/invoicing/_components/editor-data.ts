@@ -12,6 +12,7 @@ import {
   type InvoiceDocumentKind,
   isPaymentTerms,
   type LineType,
+  lineNaColumns,
   parseCustomFieldDefs,
   parseEarlyDiscount,
   readCustomFieldValues,
@@ -100,6 +101,7 @@ export function valuesOfDocument(doc: DocumentDetail): EditorValues {
         customFields: readCustomFieldValues(
           (l.data as Record<string, unknown> | null)?.customFieldValues,
         ),
+        na: lineNaColumns(l.data),
       };
     }),
   };

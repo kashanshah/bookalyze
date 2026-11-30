@@ -50,6 +50,7 @@ export const DOCUMENT_LABELS = {
   countryOfOrigin: { en: "Country of origin", ar: "بلد المنشأ" },
   exportDetails: { en: "Shipment", ar: "تفاصيل الشحنة" },
   draft: { en: "Draft", ar: "مسودة" },
+  notApplicable: { en: "N/A", ar: "لا ينطبق" },
   void: { en: "Void", ar: "ملغاة" },
   paidStamp: { en: "Paid", ar: "مدفوعة" },
   paymentSchedule: { en: "Payment schedule", ar: "جدول الدفعات" },
