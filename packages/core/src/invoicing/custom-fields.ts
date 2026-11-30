@@ -10,7 +10,7 @@ import { formatDocumentDate } from "./templates/format";
  * out here, so the editor, the server and the renderer agree.
  */
 
-export const CUSTOM_FIELD_TYPES = ["text", "number", "date", "select"] as const;
+export const CUSTOM_FIELD_TYPES = ["text", "textarea", "number", "date", "select"] as const;
 export type CustomFieldType = (typeof CUSTOM_FIELD_TYPES)[number];
 
 export const CUSTOM_FIELD_PLACES = ["document", "line", "customer"] as const;
@@ -18,6 +18,7 @@ export type CustomFieldPlace = (typeof CUSTOM_FIELD_PLACES)[number];
 
 export const CUSTOM_FIELD_TYPE_LABELS: Record<CustomFieldType, string> = {
   text: "Text",
+  textarea: "Long text (several lines)",
   number: "Number",
   date: "Date",
   select: "Choice from a list",
@@ -45,6 +46,8 @@ export const CUSTOM_FIELD_LIMITS = {
   fields: 30,
   label: 60,
   value: 500,
+  /** A long-text field's value, line breaks included. */
+  longValue: 2000,
   options: 30,
   option: 80,
 } as const;
@@ -82,6 +85,29 @@ const CONTROL = /[\u0000-\u001f\u007f]/g;
 function clean(value: unknown, max: number): string {
   if (typeof value !== "string") return "";
   return value.replace(CONTROL, " ").trim().slice(0, max);
+}
+
+/**
+ * Text that keeps its line breaks (long-text fields): other control characters become spaces,
+ * each line is trimmed, runs of blank lines become one, at most `max`.
+ */
+function cleanLines(value: unknown, max: number): string {
+  if (typeof value !== "string") return "";
+  return value
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .map((line) => line.replace(CONTROL, " ").trim())
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+    .slice(0, max);
+}
+
+/** A field's value as kept: long text keeps its lines and may be longer. */
+function cleanValue(type: CustomFieldType, value: unknown): string {
+  return type === "textarea"
+    ? cleanLines(value, CUSTOM_FIELD_LIMITS.longValue)
+    : clean(value, CUSTOM_FIELD_LIMITS.value);
 }
 
 /**
@@ -141,7 +167,7 @@ export function readCustomFieldValues(raw: unknown): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(raw)) {
     if (KEY.test(key) && typeof value === "string" && value.trim()) {
-      out[key] = value.trim().slice(0, CUSTOM_FIELD_LIMITS.value);
+      out[key] = value.trim().slice(0, CUSTOM_FIELD_LIMITS.longValue);
     }
   }
   return out;
@@ -167,7 +193,7 @@ export function checkCustomFieldValues(
   const values: Record<string, string> = {};
   const errors: Record<string, string> = {};
   for (const def of customFieldsFor(defs, on)) {
-    const value = clean(input[def.key], CUSTOM_FIELD_LIMITS.value);
+    const value = cleanValue(def.type, input[def.key]);
     if (!value) continue;
     if (def.type === "number" && !isDecimal(value)) {
       errors[def.key] = `${def.label} must be a number.`;
@@ -215,7 +241,7 @@ export function readPrintedCustomFields(raw: unknown, max = 30): PrintedCustomFi
     .map((f) => ({
       key: typeof f.key === "string" && KEY.test(f.key) ? f.key : "",
       label: clean(f.label, 120),
-      value: clean(f.value, CUSTOM_FIELD_LIMITS.value),
+      value: cleanLines(f.value, CUSTOM_FIELD_LIMITS.longValue),
     }))
     .filter((f) => f.label && f.value)
     .slice(0, max);

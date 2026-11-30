@@ -1517,6 +1517,15 @@ Branch `claude/invoice-line-na`. No migration: the choice lives in `document_lin
   links to Settings → Custom fields. The preview sample gives every priced line made-up values.
 - Dev: `/dev/invoice-designer` has two line fields (`?fields=0` for none).
 
+### Custom fields: long text (2026-12-01)
+
+A fifth custom field type, `textarea` ("Long text (several lines)"): a multi-line box in the
+editor, on lines and on the customer page. Its value keeps line breaks (core `cleanLines`: each
+line trimmed, blank runs folded, at most `CUSTOM_FIELD_LIMITS.longValue` = 2000); one-line types
+still turn breaks into spaces. Printed values keep their lines (`pre-line` on party lines, meta
+values with a break, line subs and field columns). No migration: the settings column's JSON type
+only gained the value. Dev: `/dev/invoice-editor?pro=1` has a "Bank details" long-text field.
+
 ### Invoice editor: line custom fields on every line (2026-12-01)
 
 Line custom fields (Settings → Fields and labels, "Each line") now show on each priced line under

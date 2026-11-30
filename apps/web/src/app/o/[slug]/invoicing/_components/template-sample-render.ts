@@ -72,6 +72,7 @@ export function renderSample(
 /** A made-up value for a custom field on sample line `n` (synthetic data). */
 function sampleFieldValue(def: CustomFieldDef, n: number): string {
   if (def.type === "number") return String(n * 5);
+  if (def.type === "textarea") return `${def.label} ${n}, first line\nSecond line`;
   if (def.type === "date") return `2026-11-${String(10 + n).padStart(2, "0")}`;
   if (def.type === "select") return def.options[(n - 1) % Math.max(def.options.length, 1)] ?? "";
   return `${def.label.slice(0, 3).toUpperCase()}-${100 + n}`;

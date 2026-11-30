@@ -2,6 +2,7 @@
 
 import {
   addDaysToDate,
+  CUSTOM_FIELD_LIMITS,
   type CustomFieldDef,
   depositSchedule,
   formatMoney,
@@ -12,6 +13,7 @@ import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import type { EditorMilestone } from "./editor-types";
 
@@ -52,13 +54,26 @@ export function CustomFieldInput({
       </select>
     );
   }
+  if (def.type === "textarea") {
+    return (
+      <Textarea
+        id={id}
+        rows={3}
+        value={value}
+        maxLength={CUSTOM_FIELD_LIMITS.longValue}
+        aria-invalid={invalid || undefined}
+        onChange={(e) => onChange(e.target.value)}
+        className={className}
+      />
+    );
+  }
   return (
     <Input
       id={id}
       type={def.type === "date" ? "date" : "text"}
       inputMode={def.type === "number" ? "decimal" : undefined}
       value={value}
-      maxLength={500}
+      maxLength={CUSTOM_FIELD_LIMITS.value}
       aria-invalid={invalid || undefined}
       onChange={(e) => onChange(e.target.value)}
       className={className}

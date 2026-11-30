@@ -116,7 +116,7 @@ export const invoicingSettings = pgTable(
           key: string;
           label: string;
           on: "document" | "line" | "customer";
-          type?: "text" | "number" | "date" | "select";
+          type?: "text" | "textarea" | "number" | "date" | "select";
           options?: string[];
           showOnPdf?: boolean;
         }[]
