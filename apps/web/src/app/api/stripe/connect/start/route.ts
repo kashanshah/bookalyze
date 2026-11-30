@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
   if (!/^[a-z0-9-]{1,80}$/.test(slug)) return new Response("Not found", { status: 404 });
   const ctx = await getInvoicingContext(slug);
   const back = new URL(`/o/${slug}/invoicing/settings`, request.url);
-  back.hash = "payments";
+  back.searchParams.set("tab", "payments");
   if (!isOrgAdmin(ctx) || !connectReady()) {
     back.searchParams.set("stripe", "failed");
     return NextResponse.redirect(back, 303);
