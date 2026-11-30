@@ -79,6 +79,48 @@ export async function platformSignupSources(db: Database, period: Period): Promi
   }));
 }
 
+export type PlatformInvoicing = {
+  /** Companies created in the period that are now on free Invoicing. */
+  freePlan: number;
+  /** …that now have Invoicing Pro (on its own, with Books, or in Seller Plus). */
+  proPlan: number;
+  /** Companies whose first document was issued in the period. */
+  firstIssued: number;
+  /** Companies that issued at least one document in the period. */
+  issuing: number;
+  /** Documents issued in the period (Amazon order invoices aside), and how many were invoices. */
+  issued: number;
+  invoices: number;
+  /** Of the documents issued, those made through the API or an AI assistant. */
+  byAgent: number;
+  /** Documents first emailed, and documents paid in full, in the period. */
+  sent: number;
+  paid: number;
+  /** Card payments received through Pay now. */
+  payNow: number;
+};
+
+/** Invoicing use across the platform in the period. Totals only. */
+export async function platformInvoicing(db: Database, period: Period): Promise<PlatformInvoicing> {
+  const result = await db.execute<Record<string, string | number>>(
+    sql`select * from platform_invoicing(${period.from.toISOString()}::timestamptz, ${period.to.toISOString()}::timestamptz, ${emails(period.exclude)})`,
+  );
+  const row = result.rows[0] ?? {};
+  const n = (key: string) => Number(row[key] ?? 0);
+  return {
+    freePlan: n("free_plan"),
+    proPlan: n("pro_plan"),
+    firstIssued: n("first_issued"),
+    issuing: n("issuing"),
+    issued: n("issued"),
+    invoices: n("invoices"),
+    byAgent: n("by_agent"),
+    sent: n("sent"),
+    paid: n("paid"),
+    payNow: n("pay_now"),
+  };
+}
+
 export type PlatformOverview = {
   users: number;
   verifiedUsers: number;

@@ -1933,7 +1933,14 @@ refunds and matched deposits. Server code in `server/invoicing-money.ts`, screen
   company they own: confirmed email, set up a company, gave a card, then in the trial, paying,
   payment failed, or cancelled (or cancelling); and the same by source. It reads totals through
   security-definer `platform_funnel()` and `platform_signup_sources()`, which never return a
-  person or a company, and leave out `PLATFORM_ADMIN_EMAILS`.
+  person or a company, and leave out `PLATFORM_ADMIN_EMAILS`. A company on free Invoicing (its
+  subscription has only the `invoicing_free` item) isn't "gave a card" or "paying", here or on
+  the Overview (migration `0112_invoicing_growth`).
+  **Invoicing** section, from `platform_invoicing()` (same migration): new companies now on free
+  Invoicing / with Invoicing Pro; companies whose first document was issued in the period;
+  companies issuing; documents issued (and invoices), made through the API or MCP (`source
+  api`), first emailed, paid in full; Pay now card payments. Amazon order invoices
+  (`marketplace_order`) and admins' companies are left out.
 - **Admin → Overview** (`/admin`, the admin area's home; "Admin dashboard" in a platform admin's
   account menu): people (new this week and in 30 days), active today / this week / in 30 days (a
   person is active on a day they signed in, by `session`, or changed something, by
@@ -1967,7 +1974,18 @@ refunds and matched deposits. Server code in `server/invoicing-money.ts`, screen
   - **Site** (`apps/marketing/src/lib/posthog.ts`, started from `growth.tsx`): a visitor ID in
     local storage only where `maySetSource` allows (otherwise memory, each page on its own),
     never a cookie; session recordings with inputs masked; `start_free_clicked` with the page and
-    where on it.
+    where on it. The free invoice generator (`components/invoice-generator.tsx`) sends
+    `invoice_generator_started` (first change in a visit) and `invoice_generator_downloaded`
+    (Download PDF), with the template and page only, to PostHog, GA and Vercel Analytics.
+  - **Server** (`apps/web/src/server/analytics.ts`, `productEvent()`): sent by the app's server
+    after the response (`after()`), so ad blockers can't drop them and API/MCP work counts.
+    `distinct_id` is the user ID (the same person as the browser's), or `company:<id>` for a
+    job or webhook; every event has `company` (ID), `via` (app / api / system), `internal`,
+    `surface: server`. Events: `document_created`, `document_issued` (kind, source, template),
+    `document_sent`, `document_pdf_downloaded` (downloads only, not inline views),
+    `invoice_payment_recorded` (method), `invoice_paid_online` (Pay now),
+    `plan_checkout_started` (package, interval, fromFreeInvoicing). Never amounts, names,
+    numbers or addresses.
 - **Google Analytics 4** on the site only (`apps/marketing/src/lib/ga.ts`, started from
   `growth.tsx`): property "bookalyze.com" (measurement ID `G-VJR5Q5V9QW`, override with
   `NEXT_PUBLIC_GA_ID`) under bookalyze.com@gmail.com, kashan0094@gmail.com also Administrator.

@@ -96,6 +96,7 @@ import {
   voidInputSchema,
 } from "@/lib/validation/invoicing";
 import { inOrg } from "./accounting";
+import { productEvent } from "./analytics";
 import { audit } from "./audit";
 import { guardWrites } from "./billing";
 import { loadDocumentBrand } from "./brand";
@@ -494,6 +495,7 @@ export async function saveDocumentDraft(
       );
       return saved;
     });
+    if (!id) productEvent(ctx, "document_created", { kind: row.kind, source: row.source });
     return { ok: true, id: row.id };
   } catch (error) {
     if (error instanceof ProblemError) return error.problem;
@@ -713,6 +715,11 @@ export async function issueDocumentNow(
       });
       return issued;
     });
+    productEvent(ctx, "document_issued", {
+      kind: result.document.kind,
+      source: result.document.source,
+      template: head.templateId ? "custom" : (head.builtinTemplate ?? "default"),
+    });
     return {
       ok: true,
       numberText: result.document.numberText ?? "",
@@ -762,6 +769,11 @@ export async function recordPayment(
         status: after?.status,
       });
       return after?.status ?? head.status;
+    });
+    productEvent(ctx, "invoice_payment_recorded", {
+      kind: head.kind,
+      method: parsed.data.method,
+      status,
     });
     return { ok: true, status };
   } catch (error) {
