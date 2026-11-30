@@ -596,134 +596,140 @@ export function DocumentEditor({ slug, data }: { slug: string; data: EditorData 
             lineFieldDefs={data.customFieldDefs.filter((d) => d.on === "line")}
           />
 
-          {/* Totals */}
-          <section className="grid gap-4 border-t pt-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-            <div className="grid content-start gap-4">
-              <div className="flex items-center gap-3">
-                <Switch
-                  id="taxMode"
-                  checked={values.taxMode === "inclusive"}
-                  onCheckedChange={(on) => set("taxMode", on ? "inclusive" : "exclusive")}
-                />
-                <Label htmlFor="taxMode" className="font-normal">
-                  Prices already include tax
-                </Label>
+          {/* Totals: laid out by the room the editor column has (the preview pane can sit beside it),
+              not by the window. */}
+          <section className="@container border-t pt-6">
+            <div className="grid @xl:grid-cols-[minmax(0,1fr)_16rem] gap-6">
+              <div className="@container/fields grid content-start gap-4">
+                <div className="flex items-center gap-3">
+                  <Switch
+                    id="taxMode"
+                    checked={values.taxMode === "inclusive"}
+                    onCheckedChange={(on) => set("taxMode", on ? "inclusive" : "exclusive")}
+                  />
+                  <Label htmlFor="taxMode" className="font-normal">
+                    Prices already include tax
+                  </Label>
+                </div>
+                {info.showsPrices ? (
+                  <div className="grid @md/fields:grid-cols-2 gap-4">
+                    <Field
+                      label="Discount on the whole document"
+                      htmlFor="docDiscount"
+                      error={errors["discount.value"] ?? errors.discount}
+                    >
+                      <div className="flex gap-2">
+                        <Input
+                          id="docDiscount"
+                          inputMode="decimal"
+                          placeholder="0"
+                          value={values.discount?.value ?? ""}
+                          onChange={(e) =>
+                            set(
+                              "discount",
+                              e.target.value
+                                ? {
+                                    kind: values.discount?.kind ?? "percent",
+                                    value: e.target.value,
+                                  }
+                                : null,
+                            )
+                          }
+                        />
+                        <Combobox
+                          aria-label="Discount as"
+                          options={[
+                            { value: "percent", label: "%" },
+                            { value: "amount", label: values.currency },
+                          ]}
+                          value={values.discount?.kind ?? "percent"}
+                          onChange={(k) =>
+                            set("discount", {
+                              kind: k as "percent" | "amount",
+                              value: values.discount?.value ?? "",
+                            })
+                          }
+                          searchable={false}
+                          wrapperClassName="w-24 shrink-0"
+                        />
+                      </div>
+                    </Field>
+                    <Field label="Shipping" htmlFor="shipping" error={errors.shipping}>
+                      <div className="flex gap-2">
+                        <Input
+                          id="shipping"
+                          inputMode="decimal"
+                          placeholder="0.00"
+                          value={values.shipping}
+                          onChange={(e) => set("shipping", e.target.value)}
+                        />
+                        {values.shipping && taxOptions.length ? (
+                          <MultiCombobox
+                            aria-label="Tax on shipping"
+                            options={taxOptions}
+                            values={values.shippingTaxRateIds}
+                            onChange={(ids) => set("shippingTaxRateIds", ids)}
+                            allLabel="No tax"
+                            wrapperClassName="w-32 shrink-0"
+                          />
+                        ) : null}
+                      </div>
+                    </Field>
+                  </div>
+                ) : null}
               </div>
               {info.showsPrices ? (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field
-                    label="Discount on the whole document"
-                    htmlFor="docDiscount"
-                    error={errors["discount.value"] ?? errors.discount}
-                  >
-                    <div className="flex gap-2">
-                      <Input
-                        id="docDiscount"
-                        inputMode="decimal"
-                        placeholder="0"
-                        value={values.discount?.value ?? ""}
-                        onChange={(e) =>
-                          set(
-                            "discount",
-                            e.target.value
-                              ? { kind: values.discount?.kind ?? "percent", value: e.target.value }
-                              : null,
-                          )
-                        }
-                      />
-                      <Combobox
-                        aria-label="Discount as"
-                        options={[
-                          { value: "percent", label: "%" },
-                          { value: "amount", label: values.currency },
-                        ]}
-                        value={values.discount?.kind ?? "percent"}
-                        onChange={(k) =>
-                          set("discount", {
-                            kind: k as "percent" | "amount",
-                            value: values.discount?.value ?? "",
-                          })
-                        }
-                        searchable={false}
-                        wrapperClassName="w-24 shrink-0"
-                      />
-                    </div>
-                  </Field>
-                  <Field label="Shipping" htmlFor="shipping" error={errors.shipping}>
-                    <div className="flex gap-2">
-                      <Input
-                        id="shipping"
-                        inputMode="decimal"
-                        placeholder="0.00"
-                        value={values.shipping}
-                        onChange={(e) => set("shipping", e.target.value)}
-                      />
-                      {values.shipping && taxOptions.length ? (
-                        <MultiCombobox
-                          aria-label="Tax on shipping"
-                          options={taxOptions}
-                          values={values.shippingTaxRateIds}
-                          onChange={(ids) => set("shippingTaxRateIds", ids)}
-                          allLabel="No tax"
-                          wrapperClassName="w-32 shrink-0"
-                        />
-                      ) : null}
-                    </div>
-                  </Field>
-                </div>
-              ) : null}
-            </div>
-            {info.showsPrices ? (
-              <dl className="grid content-start gap-2 text-sm">
-                <Row
-                  label="Subtotal"
-                  value={totals.subtotal}
-                  currency={values.currency}
-                  locale={data.locale}
-                />
-                {totals.discount !== "0" && !/^0(\.0+)?$/.test(totals.discount) ? (
+                <dl className="grid content-start gap-2 text-sm">
                   <Row
-                    label="Discount"
-                    value={`-${totals.discount}`}
+                    label="Subtotal"
+                    value={totals.subtotal}
                     currency={values.currency}
                     locale={data.locale}
                   />
-                ) : null}
-                {values.shipping ? (
-                  <Row
-                    label="Shipping"
-                    value={totals.shipping}
-                    currency={values.currency}
-                    locale={data.locale}
-                  />
-                ) : null}
-                {totals.taxes.map((t) => (
-                  <Row
-                    key={t.id}
-                    label={`${t.name} ${t.rate.includes(".") ? t.rate.replace(/\.?0+$/, "") : t.rate}%`}
-                    value={t.amount}
-                    currency={values.currency}
-                    locale={data.locale}
-                  />
-                ))}
-                <div className="mt-1 flex items-baseline justify-between gap-4 border-t pt-3">
-                  <dt className="font-medium">Total</dt>
-                  <dd>
-                    <Amount
-                      value={totals.total}
+                  {totals.discount !== "0" && !/^0(\.0+)?$/.test(totals.discount) ? (
+                    <Row
+                      label="Discount"
+                      value={`-${totals.discount}`}
                       currency={values.currency}
                       locale={data.locale}
-                      className="font-semibold text-xl"
                     />
-                  </dd>
-                </div>
-                {values.taxMode === "inclusive" && totals.taxTotal !== "0" ? (
-                  <p className="text-end text-muted-foreground text-xs">
-                    Includes {formatMoney(totals.taxTotal, values.currency, data.locale)} tax
-                  </p>
-                ) : null}
-              </dl>
-            ) : null}
+                  ) : null}
+                  {values.shipping ? (
+                    <Row
+                      label="Shipping"
+                      value={totals.shipping}
+                      currency={values.currency}
+                      locale={data.locale}
+                    />
+                  ) : null}
+                  {totals.taxes.map((t) => (
+                    <Row
+                      key={t.id}
+                      label={`${t.name} ${t.rate.includes(".") ? t.rate.replace(/\.?0+$/, "") : t.rate}%`}
+                      value={t.amount}
+                      currency={values.currency}
+                      locale={data.locale}
+                    />
+                  ))}
+                  <div className="mt-1 flex items-baseline justify-between gap-4 border-t pt-3">
+                    <dt className="font-medium">Total</dt>
+                    <dd>
+                      <Amount
+                        value={totals.total}
+                        currency={values.currency}
+                        locale={data.locale}
+                        className="font-semibold text-xl"
+                      />
+                    </dd>
+                  </div>
+                  {values.taxMode === "inclusive" && totals.taxTotal !== "0" ? (
+                    <p className="text-end text-muted-foreground text-xs">
+                      Includes {formatMoney(totals.taxTotal, values.currency, data.locale)} tax
+                    </p>
+                  ) : null}
+                </dl>
+              ) : null}
+            </div>
           </section>
 
           {/* Deposits and milestones (Invoicing Pro) */}
