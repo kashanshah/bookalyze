@@ -12,7 +12,7 @@ export const metadata = { title: "Template designer" };
 export default async function InvoiceDesignerDevPage({
   searchParams,
 }: {
-  searchParams: Promise<{ from?: string; demo?: string }>;
+  searchParams: Promise<{ from?: string; demo?: string; fields?: string }>;
 }) {
   if (process.env.NODE_ENV === "production" && process.env.EMAIL_DEV_LOG !== "true") notFound();
   const query = await searchParams;
@@ -28,7 +28,32 @@ export default async function InvoiceDesignerDevPage({
         preview={{
           seller: sample.seller,
           brand: sample.brand,
-          settings: { ...sample.settings, forceBadge: Boolean(query.demo) },
+          settings: {
+            ...sample.settings,
+            forceBadge: Boolean(query.demo),
+            // Line custom fields to try as columns (?fields=0 for a company without any).
+            customFieldDefs:
+              query.fields === "0"
+                ? []
+                : [
+                    {
+                      key: "project_code",
+                      label: "Project code",
+                      type: "text",
+                      on: "line",
+                      options: [],
+                      showOnPdf: true,
+                    },
+                    {
+                      key: "colour",
+                      label: "Colour",
+                      type: "select",
+                      on: "line",
+                      options: ["Oak", "Walnut"],
+                      showOnPdf: true,
+                    },
+                  ],
+          },
           assetPrefixes: [],
         }}
         initial={{

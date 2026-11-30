@@ -99,7 +99,45 @@ export const LINE_COLUMNS = [
   "origin",
   "weight",
 ] as const;
-export type LineColumn = (typeof LINE_COLUMNS)[number];
+export type BuiltinLineColumn = (typeof LINE_COLUMNS)[number];
+/** A line custom field as its own column: `field:` and the field's key ("field:project_code"). */
+export type FieldLineColumn = `field:${string}`;
+export type LineColumn = BuiltinLineColumn | FieldLineColumn;
+
+/** At most this many custom-field columns in one table. */
+export const MAX_FIELD_COLUMNS = 6;
+const FIELD_KEY = /^[a-z][a-z0-9_]{0,39}$/;
+
+export function fieldColumn(key: string): FieldLineColumn {
+  return `field:${key}`;
+}
+
+/** The custom field's key for a `field:` column, or null for a built-in column. */
+export function fieldColumnKey(column: string): string | null {
+  if (!column.startsWith("field:")) return null;
+  const key = column.slice("field:".length);
+  return FIELD_KEY.test(key) ? key : null;
+}
+
+function lineColumns(value: unknown, fallback: LineColumn[]): LineColumn[] {
+  if (!Array.isArray(value)) return fallback;
+  const seen = new Set<LineColumn>();
+  let fields = 0;
+  for (const item of value) {
+    if (typeof item !== "string") continue;
+    if ((LINE_COLUMNS as readonly string[]).includes(item)) {
+      seen.add(item as BuiltinLineColumn);
+    } else if (
+      fieldColumnKey(item) &&
+      fields < MAX_FIELD_COLUMNS &&
+      !seen.has(item as LineColumn)
+    ) {
+      seen.add(item as FieldLineColumn);
+      fields += 1;
+    }
+  }
+  return [...seen];
+}
 
 /** Columns that show money; a document that hides prices (a delivery note) drops them. */
 export const PRICE_COLUMNS: readonly LineColumn[] = ["price", "discount", "tax", "amount"];
@@ -403,7 +441,7 @@ function parseBlock(raw: unknown): DesignBlock | null {
     }
     case "lines": {
       const d = DEFAULT_BLOCKS.lines;
-      const columns = list(raw.columns, LINE_COLUMNS, d.columns);
+      const columns = lineColumns(raw.columns, d.columns);
       // A table always says what each line is.
       if (!columns.includes("description")) columns.unshift("description");
       return {

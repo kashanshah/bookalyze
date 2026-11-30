@@ -1,6 +1,9 @@
 import {
   buildRenderModel,
+  type CustomFieldDef,
   type InvoiceDocumentKind,
+  isPricedLine,
+  printedCustomFields,
   type RenderBrand,
   type RenderSeller,
   type RenderSettings,
@@ -41,6 +44,19 @@ export function renderSample(
     customFields: true,
     schedule: sample.kind === "invoice",
   });
+  // The company's own line fields get made-up values, so a design can show them as columns.
+  const lineDefs = (context.settings.customFieldDefs ?? []).filter((d) => d.on === "line");
+  if (lineDefs.length) {
+    let n = 0;
+    input.lines = input.lines.map((line) => {
+      if (!isPricedLine(line.type) || line.type === "discount") return line;
+      n += 1;
+      const values = Object.fromEntries(lineDefs.map((d) => [d.key, sampleFieldValue(d, n)]));
+      // The sample is issued, so it prints fields as frozen on issue (`data.customFields`).
+      const customFields = printedCustomFields(lineDefs, "line", values);
+      return { ...line, data: { ...(line.data ?? {}), customFields } };
+    });
+  }
   const model = buildRenderModel({
     ...input,
     seller: context.seller,
@@ -51,4 +67,12 @@ export function renderSample(
     fontBaseUrl: "/invoice-fonts/",
     assetPrefixes: context.assetPrefixes,
   });
+}
+
+/** A made-up value for a custom field on sample line `n` (synthetic data). */
+function sampleFieldValue(def: CustomFieldDef, n: number): string {
+  if (def.type === "number") return String(n * 5);
+  if (def.type === "date") return `2026-11-${String(10 + n).padStart(2, "0")}`;
+  if (def.type === "select") return def.options[(n - 1) % Math.max(def.options.length, 1)] ?? "";
+  return `${def.label.slice(0, 3).toUpperCase()}-${100 + n}`;
 }

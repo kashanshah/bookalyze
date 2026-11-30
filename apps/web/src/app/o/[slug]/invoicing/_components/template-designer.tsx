@@ -14,8 +14,11 @@ import {
   DESIGN_LIMITS,
   type DesignBlock,
   type DocumentDesign,
+  fieldColumn,
+  fieldColumnKey,
   LINE_COLUMNS,
   type LineColumn,
+  MAX_FIELD_COLUMNS,
   META_FIELDS,
   type MetaField,
   moveBlock,
@@ -75,7 +78,7 @@ const META_FIELD_LABELS: Record<MetaField, string> = {
   balance_due: "Balance due",
 };
 
-const COLUMN_LABELS: Record<LineColumn, string> = {
+const COLUMN_LABELS: Record<BuiltinColumn, string> = {
   position: "Line number",
   description: "Description",
   quantity: "Quantity",
@@ -123,6 +126,16 @@ export function TemplateDesigner({
   const [design, setDesign] = useState(initial.design);
   const [basedOn, setBasedOn] = useState(initial.basedOn);
   const [selected, setSelected] = useState(0);
+  // Line custom fields that print (Settings → Custom fields): each can be a column of its own.
+  const lineFields = useMemo<LineFields>(
+    () => ({
+      fields: (preview.settings.customFieldDefs ?? [])
+        .filter((d) => d.on === "line" && d.showOnPdf)
+        .map((d) => ({ key: d.key, label: d.label })),
+      settingsHref: `/o/${slug}/invoicing/settings?tab=fields`,
+    }),
+    [preview.settings.customFieldDefs, slug],
+  );
   const [tab, setTab] = useState<"blocks" | "style" | "preview">("blocks");
   const [sample, setSample] = useState<SampleOptions>({
     kind: "invoice",
@@ -271,6 +284,7 @@ export function TemplateDesigner({
               onChange={change}
               selected={selected}
               onSelect={setSelected}
+              lineFields={lineFields}
             />
           )}
           {problems.length > 0 ? (
@@ -305,16 +319,44 @@ export function TemplateDesigner({
 // ---------------------------------------------------------------------------------------------
 // Blocks
 
+type LineFields = { fields: { key: string; label: string }[]; settingsHref: string };
+
+type BuiltinColumn = (typeof LINE_COLUMNS)[number];
+/** Built-in columns a custom field column goes before, so it sits next to the description. */
+const AFTER_FIELD_COLUMNS: readonly BuiltinColumn[] = [
+  "quantity",
+  "unit",
+  "price",
+  "discount",
+  "tax",
+  "amount",
+  "hs_code",
+  "origin",
+  "weight",
+];
+
+/** The table's columns: the built-in ones in their usual order, field columns after the text. */
+function orderColumns(
+  builtins: readonly BuiltinColumn[],
+  fields: readonly LineColumn[],
+): LineColumn[] {
+  const at = builtins.findIndex((c) => AFTER_FIELD_COLUMNS.includes(c));
+  const split = at === -1 ? builtins.length : at;
+  return [...builtins.slice(0, split), ...fields, ...builtins.slice(split)];
+}
+
 function BlocksPanel({
   design,
   onChange,
   selected,
   onSelect,
+  lineFields,
 }: {
   design: DocumentDesign;
   onChange: (design: DocumentDesign) => void;
   selected: number;
   onSelect: (index: number) => void;
+  lineFields: LineFields;
 }) {
   const dragFrom = useRef<number | null>(null);
   const [over, setOver] = useState<number | null>(null);
@@ -483,6 +525,7 @@ function BlocksPanel({
           <h3 className="font-medium text-sm">{BLOCK_LABELS[block.type]}</h3>
           <BlockOptions
             block={block}
+            lineFields={lineFields}
             onChange={(patch) => onChange(updateBlock(design, selected, patch))}
           />
         </section>
@@ -494,9 +537,11 @@ function BlocksPanel({
 function BlockOptions({
   block,
   onChange,
+  lineFields,
 }: {
   block: DesignBlock;
   onChange: (patch: Partial<DesignBlock>) => void;
+  lineFields: LineFields;
 }) {
   const set = onChange as (patch: Record<string, unknown>) => void;
   switch (block.type) {
@@ -605,8 +650,27 @@ function BlockOptions({
             all={LINE_COLUMNS}
             labels={COLUMN_LABELS}
             locked={["description"]}
+            value={block.columns.filter((c) => !fieldColumnKey(c)) as BuiltinColumn[]}
+            onChange={(builtins) =>
+              set({
+                columns: orderColumns(
+                  builtins,
+                  block.columns.filter((c) => fieldColumnKey(c)),
+                ),
+              })
+            }
+          />
+          <FieldColumns
+            lineFields={lineFields}
             value={block.columns}
-            onChange={(columns) => set({ columns })}
+            onChange={(fields) =>
+              set({
+                columns: orderColumns(
+                  block.columns.filter((c) => !fieldColumnKey(c)) as BuiltinColumn[],
+                  fields,
+                ),
+              })
+            }
           />
           <Segmented
             label="Column headings"
@@ -754,6 +818,65 @@ function BlockOptions({
 }
 
 /** Ticks for a list of choices, kept in their natural order. */
+/**
+ * The company's line custom fields as columns. A field shown as a column prints in its own column
+ * instead of under the description, and only when some line has a value for it.
+ */
+function FieldColumns({
+  lineFields: { fields, settingsHref },
+  value,
+  onChange,
+}: {
+  lineFields: LineFields;
+  value: readonly LineColumn[];
+  /** The chosen field columns, in the order they print. */
+  onChange: (fields: LineColumn[]) => void;
+}) {
+  const current = value.filter((c) => fieldColumnKey(c));
+  const chosen = current.length;
+  return (
+    <fieldset className="grid gap-2">
+      <legend className="mb-2 font-medium text-sm">Your line fields as columns</legend>
+      {fields.length === 0 ? (
+        <p className="-mt-1 text-muted-foreground text-xs">
+          Add a custom field for lines in{" "}
+          <Link href={settingsHref} className="font-medium text-primary hover:underline">
+            Invoicing settings
+          </Link>{" "}
+          (Invoicing Pro) and it can have a column here.
+        </p>
+      ) : (
+        <>
+          <p className="-mt-1 mb-1 text-muted-foreground text-xs">
+            A field with a column isn't repeated under the description. Empty columns don't print.
+          </p>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+            {fields.map((f) => {
+              const column = fieldColumn(f.key);
+              const on = value.includes(column);
+              const full = !on && chosen >= MAX_FIELD_COLUMNS;
+              return (
+                <div key={f.key} className="flex min-w-0 items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={on}
+                    label={f.label}
+                    className={full ? "pointer-events-none opacity-60" : undefined}
+                    onChange={() => {
+                      if (full) return;
+                      onChange(on ? current.filter((c) => c !== column) : [...current, column]);
+                    }}
+                  />
+                  <span className="truncate">{f.label}</span>
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+    </fieldset>
+  );
+}
+
 function PickList<T extends string>({
   label,
   hint,
