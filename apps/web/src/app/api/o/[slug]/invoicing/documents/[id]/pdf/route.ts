@@ -1,5 +1,6 @@
 import { getDocumentRow } from "@bookalyze/db";
 import { inOrg } from "@/server/accounting";
+import { productEvent } from "@/server/analytics";
 import { ApiError, authenticate, bearerToken, keyAllowsOrg } from "@/server/api/core";
 import { runAsApiKey } from "@/server/api/principal";
 import { getInvoicingContext } from "@/server/invoicing";
@@ -66,6 +67,9 @@ async function servePdf(request: Request, ctx: Ctx, id: string): Promise<Respons
 
   const row = await inOrg(ctx, (tx) => getDocumentRow(tx, id));
   if (!row) return new Response("Not found", { status: 404 });
+  // Downloads only: the app shows the PDF inline too, and a view isn't a download.
+  if (download)
+    productEvent(ctx, "document_pdf_downloaded", { kind: row.kind, status: row.status });
 
   if (row.storageKey && row.fileName) {
     if (storageDriver() === "s3") {

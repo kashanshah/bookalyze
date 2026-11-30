@@ -30,6 +30,7 @@ const line = (patch: Partial<EditorLine> & { key: string }): EditorLine => ({
   origin: "",
   weight: "",
   customFields: {},
+  na: [],
   ...patch,
 });
 
@@ -134,6 +135,11 @@ export default async function InvoiceEditorDevPage({
               unitPrice: "180",
               discount: { kind: "percent", value: "10" },
               taxRateIds: [hst.id],
+            }),
+            line({
+              key: "n",
+              description: "Project management (included)",
+              na: ["quantity", "unitPrice", "tax"],
             }),
             line({
               key: "c",

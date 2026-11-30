@@ -177,10 +177,21 @@ withdrawal to 3100 Owner drawings and dividends. A loan from the owner goes to t
 `receivedAmount`. `fxRate` is main-currency units per unit of the account's currency
 (`suggest_exchange_rate` suggests one).
 
-**Invoicing.** `create_invoice` takes names, not IDs: the customer by name or email (added when
-new), lines from saved items by name or as free text, tax rates, presets and templates by name. A
-refusal names the field (`issueDate` when the books are closed for that day, `fxRate` when no rate is
-known). A change that needs Invoicing Pro (a custom template, more presets) is refused with
+**Invoicing.** `create_invoice` takes names, not IDs: the customer by email first, then by name
+(added when new, so one sentence is enough), lines from saved items by name or as free text, tax
+rates, presets and templates by name. A tax name such as "HST" or "VAT 5%" is matched by its words
+and percentage; when two rates fit, the refusal names both, and when none does it lists the rates
+there are. It makes a draft unless `issue: true`; `send: true` (with optional `sendTo`) also issues
+and emails it, and agents are told to show the draft and ask first. The answer carries `total`,
+`currency`, `pdfUrl`, `appUrl` (the document in the app) and, once issued, `hostedUrl` and
+`payNowUrl`; `issue_document` and `get_invoice_document` return the same links. `list_tax_rates`
+lists the rates; `add_tax_rate` adds one by `name` and `rate` (`"13"`), using the country's tax pack
+when it has a rate of that name (HST 13% in Ontario sets up the pack's account) and otherwise a
+"<name> payable" account; asking twice returns the same rate. `record_invoice_payment` takes the
+money account by `account` name or `accountId` (one account is used without asking; see
+`list_payment_accounts`, which works for invoicing-only companies) and `paidOn` defaults to today.
+A refusal names the field (`issueDate` when the books are closed for that day, `fxRate` when no rate is
+known); field errors read `Fix this field: <field>: <why>`. A change that needs Invoicing Pro (a custom template, more presets) is refused with
 `details.upgradeUrl`. `pdfUrl` downloads with the same `Authorization: Bearer` key; issued documents
 are stored on the first download and printed again after a payment or void.
 
@@ -261,7 +272,9 @@ refused with `details.upgradeUrl`.
   - Errors come back as `isError` results with the same plain-language messages as REST.
   - Results over 400k characters are cut short. Use paging (`limit`/`offset`) or narrower dates.
 - The server's `instructions` tell the agent to start with `list_companies`, keep money as strings
-  and preview statement uploads with `dryRun`.
+  and preview statement uploads with `dryRun`; for invoicing, to show the draft and ask before
+  sending, look up items, presets, rates and money accounts by name, give the user `hostedUrl` or
+  `appUrl` rather than `pdfUrl`, and pass on `upgradeUrl` when something needs Invoicing Pro.
 
 ## Code map
 

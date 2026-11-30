@@ -24,6 +24,8 @@ import {
   isPaymentTerms,
   LABEL_MAX_LENGTH,
   type LineType,
+  lineNaColumns,
+  matchTaxRate,
   parseCustomFieldDefs,
   parseEarlyDiscount,
   parseLabelOverrides,
@@ -96,6 +98,7 @@ import {
   voidInputSchema,
 } from "@/lib/validation/invoicing";
 import { inOrg } from "./accounting";
+import { productEvent } from "./analytics";
 import { audit } from "./audit";
 import { guardWrites } from "./billing";
 import { loadDocumentBrand } from "./brand";
@@ -224,6 +227,18 @@ function lineData(data: Record<string, string | null | undefined>): Record<strin
   return out;
 }
 
+/** A line's text extras without its N/A columns. */
+function textOf(data: { na?: unknown } & Record<string, unknown>) {
+  const { na: _, ...text } = data;
+  return text as Record<string, string | null | undefined>;
+}
+
+/** Keeps a line's N/A columns (core `line-na.ts`) beside its text extras. */
+function withNa<T extends Record<string, unknown>>(data: T, na: unknown): T & { na?: string[] } {
+  const columns = lineNaColumns({ na });
+  return columns.length ? { ...data, na: columns } : data;
+}
+
 /** A stored line's text extras (SKU, HS code…), without the custom field maps. */
 function lineTextData(raw: unknown): Record<string, string> {
   const out: Record<string, string> = {};
@@ -271,7 +286,7 @@ async function draftWrite(
     discount: l.discount,
     taxRateIds: l.taxRateIds,
     accountId: l.accountId,
-    data: lineData(l.data),
+    data: withNa(lineData(textOf(l.data)), l.data.na),
   }));
   const totals = await computeDocumentTotals(tx, {
     currency: values.currency,
@@ -494,6 +509,7 @@ export async function saveDocumentDraft(
       );
       return saved;
     });
+    if (!id) productEvent(ctx, "document_created", { kind: row.kind, source: row.source });
     return { ok: true, id: row.id };
   } catch (error) {
     if (error instanceof ProblemError) return error.problem;
@@ -713,6 +729,11 @@ export async function issueDocumentNow(
       });
       return issued;
     });
+    productEvent(ctx, "document_issued", {
+      kind: result.document.kind,
+      source: result.document.source,
+      template: head.templateId ? "custom" : (head.builtinTemplate ?? "default"),
+    });
     return {
       ok: true,
       numberText: result.document.numberText ?? "",
@@ -762,6 +783,11 @@ export async function recordPayment(
         status: after?.status,
       });
       return after?.status ?? head.status;
+    });
+    productEvent(ctx, "invoice_payment_recorded", {
+      kind: head.kind,
+      method: parsed.data.method,
+      status,
     });
     return { ok: true, status };
   } catch (error) {
@@ -954,7 +980,7 @@ export async function copyOf(
       customFields: readCustomFieldValues(
         (l.data as Record<string, unknown> | null)?.customFieldValues,
       ),
-      data: lineTextData(l.data),
+      data: { ...lineTextData(l.data), na: lineNaColumns(l.data) },
     })),
   };
   return { values, source: doc };
@@ -1451,17 +1477,23 @@ export async function createDocumentForAgent(
         listPresets(tx),
         listTemplates(tx),
       ]);
-      const rateByName = new Map(rates.map((r) => [r.name.toLowerCase(), r.id]));
+      // "HST", "13%" or the full name: matched loosely, refused when it fits several.
       const taxIds = (names: string[] | undefined, field: string) =>
         (names ?? []).map((n) => {
-          const found = rateByName.get(n.toLowerCase());
-          if (!found) {
+          const match = matchTaxRate(rates, n);
+          if (match.kind === "found") return match.rate.id;
+          if (match.kind === "ambiguous") {
             throw new InvoicingError(
-              `There's no tax rate called "${n}". Use one of: ${rates.map((r) => r.name).join(", ") || "none set up yet"}.`,
+              `"${n}" could be ${match.rates.map((r) => `"${r.name}"`).join(" or ")}. Say which.`,
               field,
             );
           }
-          return found;
+          throw new InvoicingError(
+            rates.length
+              ? `There's no tax rate called "${n}". Use one of: ${rates.map((r) => r.name).join(", ")}, or add it with add_tax_rate.`
+              : `No tax rates are set up yet, so "${n}" can't be charged. Add it first (assistants: add_tax_rate with its name and percentage), then try again.`,
+            field,
+          );
         });
 
       let preset: Record<string, unknown> = {};
@@ -1497,16 +1529,18 @@ export async function createDocumentForAgent(
         }
       }
 
-      let contactId: string | null = null;
-      if (a.customer.email && !a.customer.name) {
-        contactId = (await findCustomerByEmail(tx, a.customer.email))?.id ?? null;
-        if (!contactId) {
-          return fail(
-            "No customer has that email. Give the customer's name too, and they'll be added.",
-            "customer.name",
-          );
-        }
-      } else if (a.customer.name) {
+      // The email is the surer match ("Acme" and "Acme Inc." with one address are one
+      // customer), so it's tried first; the name finds or adds the customer otherwise.
+      let contactId: string | null = a.customer.email
+        ? ((await findCustomerByEmail(tx, a.customer.email))?.id ?? null)
+        : null;
+      if (!contactId && !a.customer.name) {
+        return fail(
+          "No customer has that email. Give the customer's name too, and they'll be added.",
+          "customer.name",
+        );
+      }
+      if (!contactId && a.customer.name) {
         const saved = await addCustomer(tx, {
           ...actor(ctx),
           name: a.customer.name,

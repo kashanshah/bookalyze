@@ -1,8 +1,27 @@
+import {
+  AI_INVOICING_FAQ,
+  FLOW,
+  FREE_FOR_AGENTS,
+  MCP_LINK,
+  PRO_FOR_AGENTS,
+  PROMPTS,
+  SETUP_STEPS,
+} from "../content/ai-invoicing";
 import { POSTS, type Post } from "../content/blog";
+import { COUNTRIES } from "../content/countries";
 import type { Feature } from "../content/features";
 import { FEATURES } from "../content/features";
 import { type Block, CATEGORIES, GUIDES, type Guide, guide } from "../content/guides";
-import { SITE_URL } from "./site";
+import { MARKETPLACES } from "../content/marketplaces";
+import {
+  BOOKS_INVOICING_PRO,
+  INVOICING_FREE,
+  INVOICING_PRO,
+  PACKAGES,
+  REVIEWS_ONLY,
+  SELLER_EXTRAS,
+} from "../content/pricing";
+import { CONTACT_EMAIL, SIGN_UP_URL, SITE_URL } from "./site";
 
 /**
  * The guides and feature pages as Markdown, for AI assistants and anyone who'd rather read plain
@@ -118,17 +137,91 @@ export function postMarkdown(p: Post, base = SITE_URL): string {
 const ABOUT = [
   "# Bookalyze",
   "",
-  "> Free invoicing for any business, and accounting and back office for marketplace sellers: Amazon, Walmart, Noon and eBay settlements in the books, payouts matched to bank deposits, stock and landed cost, cost of goods sold, channel profit and each product's profit after ads, review requests and buyer invoices, for several companies in several countries.",
+  "> Free invoicing for any business, also from AI assistants (Claude, ChatGPT, Gemini, Cursor and any MCP client), and accounting and back office for marketplace sellers: Amazon, Walmart, Noon and eBay settlements in the books, payouts matched to bank deposits, stock and landed cost, cost of goods sold, channel profit and each product's profit after ads, review requests and buyer invoices, for several companies in several countries.",
   "",
   'These are Bookalyze\'s own guides and feature pages, in Markdown. They describe the app as it is: screens are named the way the app names them ("Commerce → Channel profit → By product"). Anything not built yet is said so. Numbers in examples are made up.',
   "",
 ];
+
+/** The AI invoicing page (/ai-invoicing) as Markdown, for /ai-invoicing.md and /llms-full.txt. */
+export function aiInvoicingMarkdown(base = SITE_URL): string {
+  return [
+    "# AI invoicing: create and send invoices from Claude, ChatGPT or Cursor (MCP)",
+    "",
+    "> Invoice a client in one sentence from an AI assistant. Bookalyze finds or adds the customer, adds your tax, shows you the draft, then issues a real invoice (your numbering, posted to your books) and emails it with a link to pay. Free, no card.",
+    "",
+    `Web page: ${base}/ai-invoicing · MCP server: ${MCP_LINK}`,
+    "",
+    "## What happens after the sentence",
+    "",
+    ...FLOW.map((f, i) => `${i + 1}. **${f.title}** (\`${f.tool}\`). ${f.body}`),
+    "",
+    "## Things to ask",
+    "",
+    ...PROMPTS.map((p) => `- “${p.ask}” (\`${p.tool}\`)`),
+    "",
+    "## Set up",
+    "",
+    ...SETUP_STEPS.map((s, i) => `${i + 1}. **${s.title}.** ${s.body}`),
+    "",
+    `Guides: [Invoice a client from Claude](${guideUrl("invoice-from-claude", base)}.md), [Invoice a client from ChatGPT](${guideUrl("invoice-from-chatgpt", base)}.md), [Set up the Bookalyze MCP server](${guideUrl("set-up-mcp-server", base)}.md).`,
+    "",
+    "## Free and Pro",
+    "",
+    "Free invoicing ($0, no card):",
+    ...FREE_FOR_AGENTS.map((p) => `- ${p}`),
+    "",
+    "Invoicing Pro adds:",
+    ...PRO_FOR_AGENTS.map((p) => `- ${p}`),
+    "",
+    "## Questions",
+    "",
+    ...AI_INVOICING_FAQ.flatMap((q) => [`### ${q.q}`, "", q.a, ""]),
+  ].join("\n");
+}
+
+const usd = (n: number) => (n === 0 ? "free" : `US$${n}`);
+const plan = (p: { name: string; monthly: number; forWhom: string }) =>
+  `- ${p.name}: ${usd(p.monthly)}${p.monthly ? " per company per month" : ""}. ${p.forWhom}`;
+
+/**
+ * The facts an assistant is most often asked for, in one place: prices (from pricing.ts, the same
+ * table as /pricing), who makes it, where it works and how to start.
+ */
+export function keyFacts(base = SITE_URL): string[] {
+  return [
+    "## Key facts",
+    "",
+    `- Made by Teknoffice Technologies Inc., Mississauga, Ontario, Canada. Contact: ${CONTACT_EMAIL}`,
+    `- Marketplaces: ${MARKETPLACES.map((m) => m.name).join(", ")}`,
+    `- Seller countries with their own pages: ${COUNTRIES.map((c) => c.name).join(", ")}`,
+    "- Runs in the browser; several companies per account, each with its own books, currency and team",
+    "- Works from ChatGPT, Claude and Gemini through its MCP server",
+    `- Sign up: ${SIGN_UP_URL}. On paid plans the first company is free for 30 days`,
+    "",
+    `### Prices (${base}/pricing)`,
+    "",
+    plan(INVOICING_FREE),
+    plan(INVOICING_PRO),
+    ...PACKAGES.map(plan),
+    ...SELLER_EXTRAS.map((e) => `- ${e.name}: ${usd(e.monthly)} per company per month`),
+    plan(REVIEWS_ONLY),
+    `- ${BOOKS_INVOICING_PRO.name}: ${usd(BOOKS_INVOICING_PRO.monthly)} per company per month`,
+    "",
+  ];
+}
 
 /** /llms.txt: what Bookalyze is, and a link to every guide and feature in Markdown. */
 export function llmsTxt(base = SITE_URL): string {
   return [
     ...ABOUT,
     `Everything in one file: ${base}/llms-full.txt`,
+    "",
+    ...keyFacts(base),
+    "## Invoicing from AI assistants",
+    "",
+    `- [AI invoicing](${base}/ai-invoicing.md): create and send invoices from Claude, ChatGPT, Gemini, Cursor or any MCP client, in one sentence. Free.`,
+    `- MCP server: ${MCP_LINK} (Streamable HTTP; OAuth 2.1 sign-in or an API key as a Bearer token). Invoicing tools: create_invoice, issue_document, send_document, record_invoice_payment, convert_document, void_document, create_recurring_invoice, list_invoice_documents, get_invoice_document, customer_statement, ar_aging, list_tax_rates, add_tax_rate.`,
     "",
     ...CATEGORIES.flatMap((c) => {
       const guides = GUIDES.filter((g) => g.category === c.id);
@@ -151,6 +244,7 @@ export function llmsTxt(base = SITE_URL): string {
     "## Optional",
     "",
     `- [Invoicing](${base}/invoicing): free invoicing, every document kind, templates, Pay now, and Invoicing Pro`,
+    `- [Developers](${base}/developers): the REST API and MCP server`,
     `- [Free invoice generator](${base}/tools/invoice-generator): make a PDF invoice online, no sign-up`,
     `- [Pricing](${base}/pricing): plans and what each includes`,
     `- [Help](${base}/help): contact and support`,
@@ -162,6 +256,10 @@ export function llmsTxt(base = SITE_URL): string {
 export function llmsFullTxt(base = SITE_URL): string {
   return [
     ...ABOUT,
+    ...keyFacts(base),
+    aiInvoicingMarkdown(base),
+    "---",
+    "",
     ...GUIDES.flatMap((g) => [guideMarkdown(g, base), "---", ""]),
     ...FEATURES.flatMap((f) => [featureMarkdown(f, base), "---", ""]),
     ...POSTS.flatMap((p) => [postMarkdown(p, base), "---", ""]),

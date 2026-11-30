@@ -63,6 +63,68 @@ const CHECK: Block = {
   ],
 };
 
+/** Invoicing guides: what to have before the first prompt. */
+const INVOICE_BEFORE: Block = {
+  list: [
+    "A Bookalyze company with Invoicing. Free invoicing is enough: no card.",
+    "Your company's registered address (Entity & compliance → Profile) and, if you like, your logo and colour (Entity & compliance → Brand), so the invoice looks like yours.",
+    "Your assistant connected with **read and write** for that company (below).",
+  ],
+};
+
+/** What the assistant does with one sentence, tool by tool. */
+const INVOICE_FLOW: Block = {
+  steps: [
+    {
+      title: "Finds the customer, or adds them",
+      body: "By email first, then by name, so “Harbour Studio Inc.” with a known email is still the same customer. A new one is added with the name, email and address you gave (**create_invoice**).",
+    },
+    {
+      title: "Writes the lines",
+      body: "From your saved items by name, with their price and tax (**list_invoice_items**), or from your words: 12 hours at 85.00.",
+    },
+    {
+      title: "Adds the tax",
+      body: "“HST”, “VAT 5%” or “13%” finds the matching rate (**list_tax_rates**). If two could fit, it asks which.",
+    },
+    {
+      title: "Shows you the draft",
+      body: "The customer, each line, tax, total and due date, with a link to open it in Bookalyze. Change anything in plain words.",
+    },
+    {
+      title: "Issues and sends it, when you say so",
+      body: "It takes your next number and posts to the books (**issue_document**), then emails the PDF with a link to the invoice's own page, where your customer can pay by card if you take card payments (**send_document**).",
+    },
+  ],
+};
+
+const INVOICE_NO_TAX: Block = {
+  p: "A company that only uses Invoicing starts without tax rates. Ask your assistant to add the one you charge, for example “Add HST at 13%” or “Add VAT at 20%” (**add_tax_rate**). Where your country has a standard rate (Canada's GST and HST, the UAE's VAT), Bookalyze uses it with its usual name. Bookalyze doesn't decide which tax applies to you: check with your accountant if you're not sure.",
+};
+
+const INVOICE_MORE: Block = {
+  list: [
+    "“Send Harbour Studio a quote for the brand guidelines, 1,500 plus HST, valid for 30 days.” Then: “They accepted. Turn it into an invoice and send it.” (**convert_document**)",
+    "“Northwind Prints paid 900 into the bank today. Record it against their invoice.” (**record_invoice_payment**)",
+    "“Invoice Cedar Bookkeeping 450 on the 1st of every month for a year.” (**create_recurring_invoice**)",
+    "“Who owes me money, and how late is it?” (**ar_aging**)",
+    "“Email Harbour Studio a statement for this year.” (**send_customer_statement**)",
+    "“Void INV-0041, it went out twice.” (**void_document**)",
+  ],
+};
+
+const INVOICE_CHECK: Block = {
+  check: [
+    "The draft in Invoicing → Invoices before you say send",
+    "After sending, the invoice marked **Sent**, with its number, and a link to its page in the reply",
+    "The company's audit log records the invoice and the send, marked with the assistant",
+  ],
+};
+
+const INVOICE_PLANS: Block = {
+  note: "Everything here is on free invoicing. Invoicing Pro adds up to 50 invoices in one request (bulk_create_invoices), your own templates and custom fields by name, and no platform fee on card payments. When a request needs Pro, the assistant gets a link to add it and tells you.",
+};
+
 export const AI_GUIDES: readonly Guide[] = [
   {
     slug: "connect-ai-assistant",
@@ -368,6 +430,231 @@ export const AI_GUIDES: readonly Guide[] = [
       },
     ],
     related: ["buyer-invoices", "connect-ai-assistant", "invoice-requests", "ai-assistant-safety"],
+  },
+  {
+    slug: "invoice-from-claude",
+    category: "invoicing",
+    title: "Invoice a client from Claude",
+    summary:
+      "Connect Claude to Bookalyze once, then make and send real invoices in one sentence: the customer found or added, your tax, your numbering, and a link to pay.",
+    sections: [
+      { heading: "Before you start", blocks: [INVOICE_BEFORE] },
+      { heading: "Connect Claude", blocks: connectSteps("claude") },
+      {
+        heading: "Claude Code or Claude Desktop",
+        blocks: [
+          { p: "In Claude Code, run this once in a terminal:" },
+          { code: assistant("claude-code").command?.(LINK) ?? "" },
+          { p: assistant("claude-code").after ?? "" },
+          {
+            p: "In the Claude desktop app, add it under Plugins → Add → Add custom connector with the same link.",
+          },
+        ],
+      },
+      {
+        heading: "The prompt",
+        blocks: [
+          { p: "One message is enough. The names and amounts here are made up:" },
+          {
+            code: "Invoice Harbour Studio (accounts@harbourstudio.example) for 12 hours of design at 85.00 an hour, plus 13% HST, due in 14 days. Show me the draft, then email it.",
+          },
+          {
+            note: "In a chat, select + → Connectors and make sure Bookalyze is on. Mentioning Bookalyze in the message helps Claude pick it.",
+            tone: "tip",
+          },
+        ],
+      },
+      { heading: "What Claude does", blocks: [INVOICE_FLOW] },
+      { heading: "If you haven't set up tax yet", blocks: [INVOICE_NO_TAX] },
+      { heading: "More you can ask", blocks: [INVOICE_MORE, INVOICE_PLANS] },
+      { heading: "What you should see", blocks: [INVOICE_CHECK] },
+    ],
+    related: [
+      "invoice-from-chatgpt",
+      "set-up-mcp-server",
+      "invoicing-first-invoice",
+      "ai-assistant-safety",
+    ],
+  },
+  {
+    slug: "invoice-from-chatgpt",
+    category: "invoicing",
+    title: "Invoice a client from ChatGPT",
+    summary:
+      "Add Bookalyze to ChatGPT as a custom connector, then ask ChatGPT to invoice a client. It makes a real invoice in Bookalyze, shows you the draft and emails it when you say so.",
+    sections: [
+      { heading: "Before you start", blocks: [INVOICE_BEFORE] },
+      { heading: "Connect ChatGPT", blocks: connectSteps("chatgpt") },
+      {
+        heading: "The prompt",
+        blocks: [
+          { p: "One message is enough. The names and amounts here are made up:" },
+          {
+            code: "Use Bookalyze to invoice Northwind Prints (billing@northwind.example) for 250 flyers at 0.80 each and a 45.00 design fee, plus 5% GST, due on receipt. Show me the draft first.",
+          },
+          {
+            p: "ChatGPT asks before it changes anything in Bookalyze. Say yes to the draft, then say “send it” when it looks right.",
+          },
+        ],
+      },
+      { heading: "What ChatGPT does", blocks: [INVOICE_FLOW] },
+      {
+        heading: "A ChatGPT invoice versus a Bookalyze invoice",
+        blocks: [
+          {
+            p: "Without a connector, ChatGPT can write text that looks like an invoice, which you then copy somewhere. With Bookalyze connected, the same request makes the real document: it takes your next number, saves the customer, posts to your books, emails the PDF and knows when it's paid.",
+          },
+        ],
+      },
+      { heading: "If you haven't set up tax yet", blocks: [INVOICE_NO_TAX] },
+      { heading: "More you can ask", blocks: [INVOICE_MORE, INVOICE_PLANS] },
+      { heading: "What you should see", blocks: [INVOICE_CHECK] },
+    ],
+    related: [
+      "invoice-from-claude",
+      "set-up-mcp-server",
+      "invoicing-first-invoice",
+      "ai-assistant-safety",
+    ],
+  },
+  {
+    slug: "set-up-mcp-server",
+    category: "ai",
+    title: "Set up the Bookalyze MCP server",
+    summary:
+      "Connect any MCP client to Bookalyze: the server address, signing in with OAuth or an API key, Claude Code, Cursor and config files, and the invoicing tools an agent gets.",
+    sections: [
+      {
+        heading: "The server",
+        blocks: [
+          {
+            table: {
+              head: ["", "Bookalyze"],
+              rows: [
+                ["Address", LINK],
+                ["Transport", "Streamable HTTP (stateless, JSON responses)"],
+                [
+                  "Sign-in",
+                  "OAuth 2.1 with dynamic registration (MCP authorization 2025-06-18), or an API key as a Bearer token",
+                ],
+                [
+                  "Same tools over REST",
+                  `${APP_URL.replace(/\/$/, "")}/api/v1 (OpenAPI at /api/v1/openapi.json)`,
+                ],
+              ],
+            },
+          },
+          {
+            p: "Every tool acts as you, with your role in each company, under the same checks as the app. A read-only connection doesn't even see the tools that change things.",
+          },
+        ],
+      },
+      {
+        heading: "Chat assistants: no setup beyond the link",
+        blocks: [
+          { where: "Settings → AI assistants" },
+          {
+            p: "ChatGPT, Claude and Gemini add Bookalyze as a custom connector. **Connect** copies the link and opens the right page; the assistant then sends you to Bookalyze to sign in and choose what it may do. See Invoice a client from Claude and Invoice a client from ChatGPT.",
+          },
+        ],
+      },
+      {
+        heading: "Claude Code and Gemini CLI",
+        blocks: [
+          { code: assistant("claude-code").command?.(LINK) ?? "" },
+          { p: assistant("claude-code").after ?? "" },
+          { code: assistant("gemini-cli").command?.(LINK) ?? "" },
+          { p: assistant("gemini-cli").after ?? "" },
+        ],
+      },
+      {
+        heading: "Cursor and VS Code",
+        blocks: [
+          {
+            p: "In Settings → AI assistants, **Add to Cursor** and **Add to VS Code** install Bookalyze in one click. The editor then opens Bookalyze to sign in.",
+          },
+        ],
+      },
+      {
+        heading: "Any other client, or a script",
+        blocks: [
+          {
+            p: "Clients that support MCP sign-in only need the address. For ones that don't, or for scripts and CI, make an API key and send it as a header. Keep the key out of files you share:",
+          },
+          {
+            code: `{\n  "mcpServers": {\n    "bookalyze": {\n      "type": "http",\n      "url": "${LINK}",\n      "headers": { "Authorization": "Bearer \${BOOKALYZE_API_KEY}" }\n    }\n  }\n}`,
+          },
+          { where: "Account → API keys → New key" },
+          {
+            list: [
+              "**Access:** read only, or read and write. Invoicing needs read and write.",
+              "**Companies:** all of yours, or the ones you tick.",
+              "**Expires:** after 30 days, 90 days, a year, or never. Revoke it any time.",
+            ],
+          },
+          {
+            note: "The key is shown once. It works as you, so treat it like a password, and give an agent its own key so you can revoke it alone.",
+            tone: "caution",
+          },
+        ],
+      },
+      {
+        heading: "The invoicing tools",
+        blocks: [
+          {
+            table: {
+              head: ["Tool", "What it does"],
+              rows: [
+                [
+                  "create_invoice",
+                  "Makes an invoice, quote or any other document from names: the customer by email or name (added if new), lines as free text or saved items, tax by name. Can issue and send it in the same call.",
+                ],
+                ["get_invoice_document", "One document with its lines, payments and links"],
+                [
+                  "list_invoice_documents",
+                  "Documents by kind, status, customer or date; overdue ones",
+                ],
+                ["issue_document", "Numbers a draft and posts it to the books"],
+                ["send_document", "Emails it with the PDF and a link to view and pay"],
+                ["record_invoice_payment", "Money received, into a bank or cash account"],
+                ["convert_document", "A quote into an invoice, an invoice into a credit note"],
+                ["void_document", "Cancels an issued document and reverses what it posted"],
+                [
+                  "create_recurring_invoice",
+                  "Repeats an invoice weekly, monthly, quarterly or yearly",
+                ],
+                [
+                  "customer_statement, send_customer_statement",
+                  "A customer's statement of account",
+                ],
+                ["ar_aging", "Who owes you what, and how late"],
+                [
+                  "list_invoice_items, list_tax_rates, add_tax_rate, list_payment_accounts",
+                  "What create_invoice and record_invoice_payment can use",
+                ],
+                ["bulk_create_invoices", "Up to 50 invoices in one call (Invoicing Pro)"],
+              ],
+            },
+          },
+          {
+            p: "Results include **appUrl** (the document in Bookalyze) and, once issued, **hostedUrl** (your customer's page) and **payNowUrl**. A refused request names the field to fix; one that needs Invoicing Pro includes an **upgradeUrl**.",
+          },
+        ],
+      },
+      {
+        heading: "Check it works",
+        blocks: [
+          {
+            check: [
+              "Asked “List my Bookalyze companies”, the agent answers with your companies",
+              "Asked to draft an invoice, it replies with the total and a link that opens the draft in Bookalyze",
+              "The company's audit log shows what it did, marked with its name or key",
+            ],
+          },
+        ],
+      },
+    ],
+    related: ["connect-ai-assistant", "invoice-from-claude", "ai-assistant-safety"],
   },
   {
     slug: "ai-assistant-safety",

@@ -7,18 +7,27 @@ import {
   guessBulkMapping,
   INVOICE_DOCUMENT_KINDS,
   INVOICING_PRO_FEATURES,
+  matchTaxRate,
+  minorUnits,
   parseCustomFieldDefs,
+  plainRate,
   readCsvTable,
+  taxPackFor,
 } from "@bookalyze/core";
 import {
+  applyTaxPack,
   getDocument,
   getInvoicingSettings,
+  invoicingAccountOptions,
   listDocuments,
   listInvoiceItems,
   listPresets,
+  listTaxRates,
   listTemplates,
   relatedDocuments,
+  schema,
 } from "@bookalyze/db";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
   archiveInvoiceItemAction,
@@ -33,6 +42,7 @@ import { createBulkDocuments } from "@/app/o/[slug]/invoicing/bulk/actions";
 import { saveInvoiceTemplateAction } from "@/app/o/[slug]/invoicing/templates/actions";
 import { nowIn } from "@/lib/dates";
 import { inOrg } from "@/server/accounting";
+import { audit } from "@/server/audit";
 import {
   getInvoicingContext,
   hasInvoicingPro,
@@ -43,6 +53,7 @@ import {
   createRecurringForAgent,
   customerStatement,
   defaultStatementPeriod,
+  hostedUrl,
   sendCustomerStatement,
   sendDocumentForAgent,
 } from "@/server/invoicing-send";
@@ -68,6 +79,45 @@ const statementPdfUrl = (
 
 const pdfUrl = (origin: string, slug: string, documentId: string) =>
   `${origin}/api/o/${encodeURIComponent(slug)}/invoicing/documents/${documentId}/pdf`;
+
+const appUrl = (origin: string, slug: string, documentId: string) =>
+  `${origin}/o/${encodeURIComponent(slug)}/invoicing/documents/${documentId}`;
+
+/** "452.0000" in CAD → "452.00": a stored total (already rounded) as the currency writes it. */
+function inMinorUnits(amount: string, currency: string): string {
+  const [whole = "0", fraction = ""] = String(amount).split(".");
+  const digits = minorUnits(currency);
+  if (fraction.slice(digits).replace(/0/g, "")) return String(amount);
+  return digits ? `${whole}.${fraction.padEnd(digits, "0").slice(0, digits)}` : whole;
+}
+
+/**
+ * Where a document can be seen, for an agent to hand back: `pdfUrl` (needs the same API key or
+ * sign-in), `appUrl` (the document in Bookalyze), and once issued `hostedUrl` (the customer's own
+ * page, no sign-in) and `payNowUrl` (card payment, when the company takes cards and money is owed).
+ */
+async function documentLinks(slug: string, origin: string, documentId: string) {
+  const ctx = await getInvoicingContext(slug);
+  const found = await inOrg(ctx, async (tx) => {
+    const doc = await getDocument(tx, documentId);
+    if (!doc) return null;
+    const settings = doc.shareToken ? await getInvoicingSettings(tx) : null;
+    return {
+      total: doc.total,
+      currency: doc.currency,
+      token: doc.shareToken,
+      payNow: doc.shareToken ? payNowOpen(doc, settings) : false,
+    };
+  });
+  return {
+    total: found ? inMinorUnits(found.total, found.currency) : null,
+    currency: found?.currency ?? null,
+    pdfUrl: pdfUrl(origin, slug, documentId),
+    appUrl: appUrl(origin, slug, documentId),
+    hostedUrl: found?.token ? hostedUrl(found.token) : null,
+    payNowUrl: found?.token && found.payNow ? payNowUrl(found.token) : null,
+  };
+}
 
 export const invoicingOperations = [
   defineOperation({
@@ -111,7 +161,7 @@ export const invoicingOperations = [
     name: "get_invoice_document",
     title: "Get an invoice or other document",
     description:
-      "One document with its lines, totals, payments, history and related documents (the quote an invoice came from, credit notes against it), plus `pdfUrl`: GET it with the same API key to download the PDF. Issued documents print exactly as they were issued. `payNowUrl` is the customer's card-payment link (Stripe) when the company takes card payments and the document is open with something owed; otherwise null.",
+      "One document with its lines, totals, payments, history and related documents (the quote an invoice came from, credit notes against it), plus `pdfUrl` (GET it with the same API key to download the PDF; issued documents print exactly as they were issued), `appUrl` (the document in Bookalyze, for the user) and `hostedUrl` (the customer's own page to view, download, accept or pay, no sign-in; null while a draft). `payNowUrl` is the customer's card-payment link (Stripe) when the company takes card payments and the document is open with something owed; otherwise null.",
     access: "read",
     http: "GET /companies/{company}/invoicing/documents/{documentId}",
     input: z.object({ company, documentId: id("document") }),
@@ -124,11 +174,17 @@ export const invoicingOperations = [
         const settings = await getInvoicingSettings(tx);
         const { shareToken, storageKey: _key, data: _data, ...rest } = doc;
         const payNow = shareToken && payNowOpen(doc, settings) ? payNowUrl(shareToken) : null;
-        return { ...rest, related, payNow };
+        return { ...rest, related, payNow, shareToken };
       });
       if (!result) throw notFoundError("document");
-      const { payNow, ...doc } = result;
-      return { ...doc, pdfUrl: pdfUrl(origin, input.company, doc.id), payNowUrl: payNow };
+      const { payNow, shareToken, ...doc } = result;
+      return {
+        ...doc,
+        pdfUrl: pdfUrl(origin, input.company, doc.id),
+        appUrl: appUrl(origin, input.company, doc.id),
+        hostedUrl: shareToken ? hostedUrl(shareToken) : null,
+        payNowUrl: payNow,
+      };
     },
   }),
 
@@ -136,11 +192,12 @@ export const invoicingOperations = [
     name: "create_invoice",
     title: "Create an invoice, quote or other document",
     description: [
-      "Creates a document from names, the way you'd describe it: the customer by `name` or `email` (found, or added as a new customer), lines from saved items by `item` name (price, tax and account fill in) or as free text with `description`, `quantity` and `unitPrice`, tax rates by name in `taxes` (see list_tax_rates), and optionally a `preset` or `template` by name (list_invoice_presets, list_invoice_templates).",
-      "Dates default to today and the company's payment terms; the currency to the customer's or the main currency.",
+      "Creates a document from names, the way you'd describe it, in one call: the customer by `email` and/or `name` (matched by email first, then by name; added as a new customer when neither matches), lines from saved items by `item` name (price, tax and account fill in; see list_invoice_items) or as free text with `description`, `quantity` and `unitPrice`, tax rates by name in `taxes` (see list_tax_rates), and optionally a `preset` or `template` by name (list_invoice_presets, list_invoice_templates). `kind` makes a quote, credit note, proforma and so on instead of an invoice.",
+      "Dates default to today and the company's payment terms; the currency to the main currency.",
       "Saved as a draft unless `issue: true`, which numbers it and posts it to the books (give `fxRate` for a foreign currency if you know it; otherwise the day's published rate is used). A sales receipt issued at once also needs `paidIntoAccountId`.",
+      "`send: true` also issues it and emails it to the customer (or `sendTo`) with the PDF and a link to pay. Show the user the draft and ask before sending: once sent it can't be unsent, only voided.",
       '`customFields` fills in the company\'s custom fields (Invoicing Pro) by key or name, e.g. `{ "Project code": "PRJ-118" }`.',
-      "Returns the document's id, status and number.",
+      "Returns the document's id, status, number, `total`, and its links: `appUrl` (open it in Bookalyze), `pdfUrl` (needs the API key), and once issued `hostedUrl` (the customer's page) and `payNowUrl`. A refusal names the field to fix in `fields`; one that needs Invoicing Pro gives an `upgradeUrl`.",
     ].join(" "),
     access: "write",
     module: "invoicing",
@@ -188,6 +245,11 @@ export const invoicingOperations = [
         .max(500)
         .default([]),
       issue: z.boolean().default(false),
+      send: z
+        .boolean()
+        .default(false)
+        .describe("Issue it and email it to the customer. Ask the user first."),
+      sendTo: emails.optional().describe("Who to email it to (default: the customer's email)."),
       fxRate: rate.optional(),
       paidIntoAccountId: z.uuid().optional(),
       customFields: z
@@ -195,9 +257,26 @@ export const invoicingOperations = [
         .optional()
         .describe("Custom field values by key or name (Invoicing Pro)."),
     }),
-    run: async ({ input: { company: slug, ...value }, origin }) => {
-      const created = unwrap(await createInvoiceAction(slug, value));
-      return { ...created, pdfUrl: pdfUrl(origin, slug, created.id) };
+    run: async ({ input: { company: slug, send, sendTo, ...value }, origin }) => {
+      const created = unwrap(
+        await createInvoiceAction(slug, { ...value, issue: value.issue || send }),
+      );
+      let sent = false;
+      let warning: string | undefined;
+      if (send) {
+        const ctx = await getInvoicingContext(slug);
+        const r = await sendDocumentForAgent(ctx, created.id, sendTo ? { to: sendTo } : {});
+        if (r.ok) sent = true;
+        else
+          warning = `Issued as ${created.numberText ?? "a document"} but not sent: ${r.message} Fix that, then call send_document.`;
+      }
+      return {
+        ...created,
+        ...(sent ? { status: "sent" } : {}),
+        ...(send ? { sent } : {}),
+        ...(warning ? { warning } : {}),
+        ...(await documentLinks(slug, origin, created.id)),
+      };
     },
   }),
 
@@ -205,7 +284,7 @@ export const invoicingOperations = [
     name: "issue_document",
     title: "Issue a draft document",
     description:
-      "Issues a draft: gives it the next number in its series, posts it to the books when its kind does (invoices, credit notes, sales receipts, debit notes), and freezes how it looks. `fxRate` for a foreign currency (default: the day's published rate). A sales receipt needs `paidIntoAccountId` (a bank or cash account from list_bank_accounts) and `method`. Refused, naming the field, when the books are closed for its date.",
+      "Issues a draft: gives it the next number in its series, posts it to the books when its kind does (invoices, credit notes, sales receipts, debit notes), and freezes how it looks. `fxRate` for a foreign currency (default: the day's published rate). A sales receipt needs `paidIntoAccountId` (a bank or cash account from list_payment_accounts) and `method`. Refused, naming the field, when the books are closed for its date. Returns its number and links: `hostedUrl` (the customer's page), `payNowUrl`, `appUrl` and `pdfUrl`.",
     access: "write",
     module: "invoicing",
     http: "POST /companies/{company}/invoicing/documents/{documentId}/issue",
@@ -216,22 +295,38 @@ export const invoicingOperations = [
       paidIntoAccountId: z.uuid().optional(),
       method: z.enum(["bank_transfer", "card", "cash", "cheque", "other"]).optional(),
     }),
-    run: async ({ input }) =>
-      unwrap(
+    run: async ({ input, origin }) => {
+      const issued = unwrap(
         await issueDocumentAction(input.company, input.documentId, {
           fxRate: input.fxRate ?? null,
           paidInto: input.paidIntoAccountId
             ? { accountId: input.paidIntoAccountId, method: input.method ?? "card" }
             : null,
         }),
-      ),
+      );
+      return { ...issued, ...(await documentLinks(input.company, origin, input.documentId)) };
+    },
+  }),
+
+  defineOperation({
+    name: "list_payment_accounts",
+    title: "List accounts payments go into",
+    description:
+      "The bank and cash accounts an invoice payment can go into (works for companies that use only Invoicing, too): id, name and currency. Give one to record_invoice_payment as `account` (its name) or `accountId`; with only one, it's used without asking.",
+    access: "read",
+    http: "GET /companies/{company}/invoicing/payment-accounts",
+    input: z.object({ company }),
+    run: async ({ input }) => {
+      const ctx = await getInvoicingContext(input.company);
+      return inOrg(ctx, async (tx) => (await invoicingAccountOptions(tx)).money);
+    },
   }),
 
   defineOperation({
     name: "record_invoice_payment",
     title: "Record a payment on an invoice",
     description:
-      "Records money received against an issued invoice: `amount` in the invoice's currency, `paidOn`, the bank or cash `accountId` it went into (list_bank_accounts) and `method`. Posts it to the books (debit the account, credit Accounts receivable) and marks the invoice partly paid or paid. `fxRate` for a foreign currency (default: that day's published rate). A payment can't be more than what's still owed.",
+      "Records money received against an issued invoice: `amount` in the invoice's currency, `paidOn` (default today), the bank or cash account it went into as `account` (its name) or `accountId` (see list_payment_accounts; left out when the company has only one), and `method`. Posts it to the books (debit the account, credit Accounts receivable) and marks the invoice partly paid or paid. `fxRate` for a foreign currency (default: that day's published rate). A payment can't be more than what's still owed.",
     access: "write",
     module: "invoicing",
     http: "POST /companies/{company}/invoicing/documents/{documentId}/payments",
@@ -239,15 +334,43 @@ export const invoicingOperations = [
       company,
       documentId: id("document"),
       amount: amount("How much was paid, in the invoice's currency."),
-      paidOn: isoDate("The day it was paid."),
-      accountId: id("bank or cash account"),
+      paidOn: isoDate("The day it was paid (default today).").optional(),
+      accountId: z.uuid().optional().describe("The bank or cash account (list_payment_accounts)."),
+      account: z.string().trim().max(200).optional().describe("Or the account's name."),
       method: z.enum(["bank_transfer", "card", "cash", "cheque", "other"]).default("bank_transfer"),
       fxRate: rate.optional(),
       reference: z.string().max(200).optional(),
       notes: z.string().max(1000).optional(),
     }),
-    run: async ({ input: { company: slug, documentId, ...value } }) =>
-      unwrap(await recordInvoicePaymentAction(slug, documentId, value)),
+    run: async ({ input: { company: slug, documentId, account, accountId, paidOn, ...value } }) => {
+      const ctx = await getInvoicingContext(slug);
+      let into = accountId;
+      if (!into) {
+        const options = await inOrg(ctx, async (tx) => (await invoicingAccountOptions(tx)).money);
+        const named = account
+          ? options.filter((o) => o.name.toLowerCase() === account.toLowerCase())
+          : options;
+        if (named.length !== 1 || !named[0]) {
+          const names = options.map((o) => `"${o.name}"`).join(", ") || "none";
+          throw new ApiError(
+            422,
+            "invalid_request",
+            account
+              ? `There's no bank or cash account called "${account}". Use one of: ${names}.`
+              : `Say which account the money went into: ${names}. Pass its name as \`account\`.`,
+            { fields: { account: "Choose the account the money went into." } },
+          );
+        }
+        into = named[0].id;
+      }
+      return unwrap(
+        await recordInvoicePaymentAction(slug, documentId, {
+          ...value,
+          accountId: into,
+          paidOn: paidOn ?? nowIn(ctx.profile.timezone).date,
+        }),
+      );
+    },
   }),
 
   defineOperation({
@@ -330,6 +453,143 @@ export const invoicingOperations = [
         unwrap(await archiveInvoiceItemAction(slug, saved.id, archived));
       }
       return saved;
+    },
+  }),
+
+  defineOperation({
+    name: "list_tax_rates",
+    title: "List tax rates",
+    description:
+      "The company's sales tax rates (VAT, GST, HST…): name, rate in percent, and whether the tax can be claimed back. Use a rate's name, a word of it or its percentage (\"HST\", \"13%\") in create_invoice's `taxes`. When the one you need isn't there, add it with add_tax_rate.",
+    access: "read",
+    http: "GET /companies/{company}/invoicing/tax-rates",
+    input: z.object({ company }),
+    run: async ({ input }) => {
+      const ctx = await getInvoicingContext(input.company);
+      const rates = await inOrg(ctx, (tx) => listTaxRates(tx));
+      return rates.map((r) => ({
+        id: r.id,
+        name: r.name,
+        rate: plainRate(String(r.rate)),
+        recoverable: r.isRecoverable,
+        account: r.accountName,
+      }));
+    },
+  }),
+
+  defineOperation({
+    name: "add_tax_rate",
+    title: "Add a tax rate",
+    description:
+      'Adds a sales tax rate so invoices can charge it, e.g. `name: "HST", rate: "13"` or `name: "VAT", rate: "20"`. Where the company\'s country has a standard rate that fits (Canada\'s GST/HST, the UAE\'s VAT), that one is used, with its usual name and account; otherwise a new rate is made with its own payable account. Returns the existing rate instead when one with that name and percentage is already there. Check with the user that the rate is right for them: Bookalyze doesn\'t decide which tax applies.',
+    access: "write",
+    module: "invoicing",
+    http: "POST /companies/{company}/invoicing/tax-rates",
+    input: z.object({
+      company,
+      name: z.string().trim().min(1).max(80).describe("What the tax is called: VAT, GST, HST…"),
+      rate: z
+        .string()
+        .trim()
+        .regex(/^\d{1,3}(\.\d{1,4})?$/, "Give the percentage, like 13 or 9.975.")
+        .refine((r) => Number(r) <= 100, "A rate can't be over 100%.")
+        .describe("The percentage, e.g. 13 for 13%."),
+      recoverable: boolish
+        .optional()
+        .describe("Whether tax paid on purchases can be claimed back (default true)."),
+    }),
+    run: async ({ input }) => {
+      const ctx = await getInvoicingContext(input.company);
+      const wanted = `${input.name} ${plainRate(input.rate)}%`;
+      const result = await inOrg(ctx, async (tx) => {
+        const existing = await listTaxRates(tx);
+        const same = existing.find((r) => r.name.toLowerCase() === input.name.toLowerCase());
+        const already =
+          same && plainRate(String(same.rate)) === plainRate(input.rate)
+            ? same
+            : (() => {
+                const m = matchTaxRate(existing, wanted);
+                return m.kind === "found" ? m.rate : undefined;
+              })();
+        if (already) return { rate: already, created: false };
+
+        const pack = ctx.profile?.countryCode ? taxPackFor(ctx.profile.countryCode) : undefined;
+        const fromPack = pack ? matchTaxRate(pack.rates, wanted) : null;
+        let id: string | undefined;
+        if (pack && fromPack?.kind === "found") {
+          await applyTaxPack(tx, {
+            orgId: ctx.org.id,
+            userId: ctx.session.user.id,
+            pack,
+            rates: [fromPack.rate],
+          });
+          const [row] = await tx
+            .select({ id: schema.taxRates.id })
+            .from(schema.taxRates)
+            .where(sql`lower(${schema.taxRates.name}) = lower(${fromPack.rate.name})`)
+            .limit(1);
+          id = row?.id;
+        } else {
+          const name = /\d/.test(input.name) ? input.name : wanted;
+          const accountName = `${input.name} payable`;
+          const [account] = await tx
+            .select({ id: schema.accounts.id })
+            .from(schema.accounts)
+            .where(
+              and(
+                eq(schema.accounts.subtype, "sales_tax"),
+                sql`lower(${schema.accounts.name}) = lower(${accountName})`,
+              ),
+            )
+            .limit(1);
+          const accountId =
+            account?.id ??
+            (
+              await tx
+                .insert(schema.accounts)
+                .values({
+                  organizationId: ctx.org.id,
+                  name: accountName,
+                  type: "liability",
+                  subtype: "sales_tax",
+                  description: "Sales tax collected, less tax paid that can be claimed back.",
+                  createdBy: ctx.session.user.id,
+                })
+                .returning({ id: schema.accounts.id })
+            )[0]?.id;
+          if (!accountId) throw new Error("Could not create the tax account");
+          const [row] = await tx
+            .insert(schema.taxRates)
+            .values({
+              organizationId: ctx.org.id,
+              name,
+              rate: input.rate,
+              accountId,
+              isRecoverable: input.recoverable ?? true,
+              createdBy: ctx.session.user.id,
+            })
+            .returning({ id: schema.taxRates.id });
+          id = row?.id;
+        }
+        const rate = (await listTaxRates(tx)).find((r) => r.id === id);
+        if (!rate) throw new Error("The tax rate wasn't saved");
+        await audit(tx, {
+          orgId: ctx.org.id,
+          actorUserId: ctx.session.user.id,
+          action: "tax_rate.created",
+          entityType: "tax_rate",
+          entityId: rate.id,
+          after: { name: rate.name, rate: rate.rate, from: "api" },
+        });
+        return { rate, created: true };
+      });
+      return {
+        id: result.rate.id,
+        name: result.rate.name,
+        rate: plainRate(String(result.rate.rate)),
+        recoverable: result.rate.isRecoverable,
+        created: result.created,
+      };
     },
   }),
 

@@ -1,6 +1,6 @@
 import { funnelRates } from "@bookalyze/core";
-import { getDb, platformFunnel, platformSignupSources } from "@bookalyze/db";
-import { BarChart3 } from "lucide-react";
+import { getDb, platformFunnel, platformInvoicing, platformSignupSources } from "@bookalyze/db";
+import { BarChart3, FileText } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/shell/page-header";
@@ -32,9 +32,10 @@ export default async function GrowthPage({
   const to = new Date();
   const from = new Date(to.getTime() - period.days * 86_400_000);
   const query = { from, to, exclude: env().PLATFORM_ADMIN_EMAILS };
-  const [funnel, sources] = await Promise.all([
+  const [funnel, sources, invoicing] = await Promise.all([
     platformFunnel(getDb(), query),
     platformSignupSources(getDb(), query),
+    platformInvoicing(getDb(), query),
   ]);
   const steps = funnelRates([
     { key: "signed_up", label: "Signed up", count: funnel.signedUp },
@@ -47,6 +48,47 @@ export default async function GrowthPage({
     { label: "Paying", value: funnel.paying, hint: "Charged at least once, still on a plan" },
     { label: "Payment failed", value: funnel.paymentFailed, hint: "Stripe is retrying the card" },
     { label: "Cancelled", value: funnel.cancelled, hint: "Or cancelling at the period's end" },
+  ];
+  const invoicingPlans = [
+    {
+      label: "Free Invoicing",
+      value: invoicing.freePlan,
+      hint: "New companies now on the $0 plan (no card)",
+    },
+    {
+      label: "Invoicing Pro",
+      value: invoicing.proPlan,
+      hint: "New companies with Pro, on its own or in a package",
+    },
+    {
+      label: "First invoice issued",
+      value: invoicing.firstIssued,
+      hint: "Companies that issued their very first document",
+    },
+    {
+      label: "Companies invoicing",
+      value: invoicing.issuing,
+      hint: "Issued at least one document",
+    },
+  ];
+  const invoicingUse = [
+    {
+      label: "Documents issued",
+      value: invoicing.issued,
+      hint: `${count.format(invoicing.invoices)} of them invoices; quotes, credit notes and others too`,
+    },
+    {
+      label: "Made by an AI assistant or the API",
+      value: invoicing.byAgent,
+      hint: "Of the documents issued: through MCP or the REST API",
+    },
+    { label: "Emailed to customers", value: invoicing.sent, hint: "First sent from Bookalyze" },
+    { label: "Paid in full", value: invoicing.paid, hint: "Any way: Pay now, bank, cash" },
+    {
+      label: "Paid online (Pay now)",
+      value: invoicing.payNow,
+      hint: "Card payments through Stripe, refunds aside",
+    },
   ];
 
   return (
@@ -165,10 +207,47 @@ export default async function GrowthPage({
         </>
       )}
 
+      <section className="grid gap-3">
+        <div>
+          <h2 className="flex items-center gap-2 font-semibold">
+            <FileText className="size-4 text-muted-foreground" />
+            Invoicing
+          </h2>
+          <p className="text-muted-foreground text-sm">
+            Across every company, in the last {period.label}. Plans count companies created in the
+            period; the rest count what happened in it. Amazon order invoices are made
+            automatically, so they aren't counted.
+          </p>
+        </div>
+        <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {invoicingPlans.map((o) => (
+            <Stat key={o.label} {...o} />
+          ))}
+        </ul>
+        <ul className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+          {invoicingUse.map((o) => (
+            <Stat key={o.label} {...o} />
+          ))}
+        </ul>
+      </section>
+
       <p className="text-muted-foreground text-sm">
         Visits and clicks on Start free are in Vercel: the bookalyze-site project → Analytics (the
-        “Start free” event, by page). People are counted in the period they signed up in.
+        “Start free” event, by page). People are counted in the period they signed up in. Step by
+        step use (an invoice created, issued, sent, downloaded or paid, and the free invoice
+        generator on the site) is in PostHog, as events named after what happened, such as
+        “document_issued” or “invoice_generator_downloaded”.
       </p>
     </>
+  );
+}
+
+function Stat({ label, value, hint }: { label: string; value: number; hint: string }) {
+  return (
+    <li className="grid content-start gap-1 rounded-2xl border bg-card p-4 shadow-xs">
+      <span className="text-muted-foreground text-sm">{label}</span>
+      <span className="font-semibold text-2xl tabular-nums">{count.format(value)}</span>
+      <span className="text-muted-foreground text-xs">{hint}</span>
+    </li>
   );
 }

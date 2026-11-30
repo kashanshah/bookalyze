@@ -1,7 +1,10 @@
 import {
+  applyLineNa,
   BUILTIN_TEMPLATE_NAMES,
   INVOICE_DOCUMENT_KINDS,
+  LINE_NA_COLUMNS,
   LINE_TYPES,
+  lineNaColumns,
   PAYMENT_TERMS,
   parseDecimal,
 } from "@bookalyze/core";
@@ -81,29 +84,37 @@ export const earlyDiscountSettingsSchema = z.object({
   days: z.string().trim().max(5).default(""),
 });
 
-export const documentLineSchema = z.object({
-  type: z.enum(LINE_TYPES),
-  itemId: optionalUuid,
-  description: z.string().max(4000, "Keep a line under 4,000 characters.").default(""),
-  quantity: decimal.default("1"),
-  unit: text(40),
-  unitPrice: decimal.default("0"),
-  discount,
-  taxRateIds: z.array(z.uuid()).max(5, "At most 5 taxes on a line.").default([]),
-  accountId: optionalUuid,
-  /** Line custom field values by key (Invoicing Pro); checked against Settings on the server. */
-  customFields: customFieldValues,
-  data: z
-    .object({
-      sku: text(80),
-      hsCode: text(40),
-      origin: text(80),
-      weight: text(40),
-    })
-    .partial()
-    .nullish()
-    .transform((v) => v ?? {}),
-});
+export const documentLineSchema = z
+  .object({
+    type: z.enum(LINE_TYPES),
+    itemId: optionalUuid,
+    description: z.string().max(4000, "Keep a line under 4,000 characters.").default(""),
+    quantity: decimal.default("1"),
+    unit: text(40),
+    unitPrice: decimal.default("0"),
+    discount,
+    taxRateIds: z.array(z.uuid()).max(5, "At most 5 taxes on a line.").default([]),
+    accountId: optionalUuid,
+    /** Line custom field values by key (Invoicing Pro); checked against Settings on the server. */
+    customFields: customFieldValues,
+    data: z
+      .object({
+        sku: text(80),
+        hsCode: text(40),
+        origin: text(80),
+        weight: text(40),
+        /** Columns that don't apply and print "N/A" (core `line-na.ts`). */
+        na: z.array(z.enum(LINE_NA_COLUMNS)).max(LINE_NA_COLUMNS.length),
+      })
+      .partial()
+      .nullish()
+      .transform((v) => v ?? {}),
+  })
+  // N/A columns set the numbers they stand for (quantity 1, price 0, no discount, no tax).
+  .transform((line) => {
+    const na = lineNaColumns(line.data);
+    return applyLineNa({ ...line, data: { ...line.data, na } }, na);
+  });
 
 export type DocumentLineInput = z.input<typeof documentLineSchema>;
 

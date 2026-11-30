@@ -6,13 +6,17 @@ import { GENERATOR_PAGES } from "../content/invoice-templates";
 import { MARKETPLACES } from "../content/marketplaces";
 import { SITE_URL } from "./site";
 
-export type SitemapEntry = { url: string; priority: number };
+/** `lastModified` (YYYY-MM-DD) only where the page carries a real date: blog posts and the blog index. */
+export type SitemapEntry = { url: string; priority: number; lastModified?: string };
 
 /** Every public page, most important first. */
 export function sitemapEntries(base = SITE_URL): SitemapEntry[] {
-  const pages: { path: string; priority: number }[] = [
+  const postDate = (p: (typeof POSTS)[number]) => p.updated ?? p.date;
+  const latestPost = POSTS.map(postDate).sort().at(-1);
+  const pages: { path: string; priority: number; lastModified?: string }[] = [
     { path: "", priority: 1 },
     { path: "/invoicing", priority: 0.9 },
+    { path: "/ai-invoicing", priority: 0.9 },
     { path: "/tools/invoice-generator", priority: 0.8 },
     ...GENERATOR_PAGES.map((p) => ({ path: `/tools/invoice-generator/${p.slug}`, priority: 0.7 })),
     { path: "/features", priority: 0.8 },
@@ -24,13 +28,13 @@ export function sitemapEntries(base = SITE_URL): SitemapEntry[] {
     ...COUNTRIES.map((c) => ({ path: `/sellers/${c.slug}`, priority: 0.8 })),
     { path: "/guides", priority: 0.7 },
     ...GUIDES.map((g) => ({ path: `/guides/${g.slug}`, priority: 0.6 })),
-    { path: "/blog", priority: 0.6 },
-    ...POSTS.map((p) => ({ path: `/blog/${p.slug}`, priority: 0.6 })),
+    { path: "/blog", priority: 0.6, lastModified: latestPost },
+    ...POSTS.map((p) => ({ path: `/blog/${p.slug}`, priority: 0.6, lastModified: postDate(p) })),
     { path: "/developers", priority: 0.6 },
     { path: "/help", priority: 0.6 },
     { path: "/contact", priority: 0.5 },
   ];
-  return pages.map(({ path, priority }) => ({ url: `${base}${path}`, priority }));
+  return pages.map(({ path, ...rest }) => ({ url: `${base}${path}`, ...rest }));
 }
 
 const escapeXml = (s: string) =>
@@ -48,7 +52,7 @@ const escapeXml = (s: string) =>
 export function sitemapXml(entries: SitemapEntry[]): string {
   const urls = entries.map(
     (e) =>
-      `  <url>\n    <loc>${escapeXml(e.url)}</loc>\n    <changefreq>monthly</changefreq>\n    <priority>${e.priority.toFixed(1)}</priority>\n  </url>`,
+      `  <url>\n    <loc>${escapeXml(e.url)}</loc>\n${e.lastModified ? `    <lastmod>${e.lastModified}</lastmod>\n` : ""}    <changefreq>monthly</changefreq>\n    <priority>${e.priority.toFixed(1)}</priority>\n  </url>`,
   );
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',

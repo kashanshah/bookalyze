@@ -1,6 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb } from "../client";
-import { platformFunnel, platformSignupSources, recordSignupSource } from "../growth";
+import {
+  platformFunnel,
+  platformInvoicing,
+  platformSignupSources,
+  recordSignupSource,
+} from "../growth";
 import * as schema from "../schema";
 
 const ownerUrl =
@@ -30,7 +35,13 @@ async function person(key: string, verified: boolean, createdAt = at) {
   return ids[key];
 }
 
-async function company(userId: string, key: string, status?: string, ending = false) {
+async function company(
+  userId: string,
+  key: string,
+  status?: string,
+  ending = false,
+  items: string[] = [],
+) {
   const [org] = await owner.db
     .insert(schema.organization)
     .values({ name: key, slug: `growth-${key}`, createdAt: at })
@@ -48,7 +59,33 @@ async function company(userId: string, key: string, status?: string, ending = fa
       cancelAtPeriodEnd: ending,
       stripeUpdatedAt: at,
     });
+    for (const itemKey of items) {
+      await owner.db.insert(schema.subscriptionItems).values({
+        organizationId: orgId,
+        itemKey,
+        stripeItemId: `si_growth_${key}_${itemKey}`,
+        stripePriceId: `price_growth_${itemKey}`,
+      });
+    }
   }
+  ids[`org:${key}`] = orgId;
+  return orgId;
+}
+
+async function issued(
+  orgId: string,
+  issuedAt: Date,
+  extra: Partial<typeof schema.documents.$inferInsert> = {},
+) {
+  await owner.db.insert(schema.documents).values({
+    organizationId: orgId,
+    kind: "invoice",
+    status: "sent",
+    currency: "USD",
+    issueDate: issuedAt.toISOString().slice(0, 10),
+    issuedAt,
+    ...extra,
+  });
 }
 
 beforeAll(async () => {
@@ -61,6 +98,18 @@ beforeAll(async () => {
   await company(await person("paying", true), "paying", "active");
   await company(await person("failed", true), "failed", "past_due");
   await company(await person("gone", true), "gone", "canceled");
+  // Free Invoicing: a $0 subscription, no card. It isn't "Gave a card" or "Paying".
+  const free = await company(await person("free", true), "free", "active", false, [
+    "invoicing_free",
+  ]);
+  const pro = await company(await person("pro", true), "pro", "trialing", false, ["invoicing_pro"]);
+  await issued(free, at, { sentAt: at });
+  await issued(free, new Date("2001-03-12T00:00:00Z"), { source: "api", paidAt: at });
+  await issued(free, at, { kind: "quote", status: "accepted" });
+  await issued(pro, new Date("2001-02-20T00:00:00Z")); // issued its first one the month before
+  await issued(pro, at);
+  // Amazon order invoices are made automatically: not counted.
+  await issued(pro, at, { source: "marketplace_order" });
   // Not counted: a platform admin, and someone from another month.
   await company(await person("admin", true), "admin", "active");
   await person("later", true, new Date("2001-04-02T00:00:00Z"));
@@ -74,11 +123,11 @@ afterAll(async () => {
 describe("sign-up analytics", () => {
   it("counts how far each person got with their first company", async () => {
     expect(await platformFunnel(app.db, period)).toEqual({
-      signedUp: 9,
-      verified: 8,
-      withCompany: 7,
-      cardGiven: 5,
-      trialing: 1,
+      signedUp: 11,
+      verified: 10,
+      withCompany: 9,
+      cardGiven: 6,
+      trialing: 2,
       paying: 1,
       paymentFailed: 1,
       cancelled: 2,
@@ -119,9 +168,26 @@ describe("sign-up analytics", () => {
   it("groups the funnel by where people came from", async () => {
     const rows = await platformSignupSources(app.db, period);
     expect(rows).toEqual([
-      { source: "Direct", signedUp: 7, withCompany: 5, cardGiven: 3, paying: 0 },
+      { source: "Direct", signedUp: 9, withCompany: 7, cardGiven: 4, paying: 0 },
       { source: "google", signedUp: 1, withCompany: 1, cardGiven: 1, paying: 1 },
       { source: "reddit.com", signedUp: 1, withCompany: 1, cardGiven: 1, paying: 0 },
     ]);
+  });
+
+  it("counts invoicing use, leaving out Amazon order invoices and platform admins", async () => {
+    const admin = ids["org:admin"] ?? "";
+    await issued(admin, at);
+    expect(await platformInvoicing(app.db, period)).toEqual({
+      freePlan: 1,
+      proPlan: 1,
+      firstIssued: 1,
+      issuing: 2,
+      issued: 4,
+      invoices: 3,
+      byAgent: 1,
+      sent: 1,
+      paid: 1,
+      payNow: 0,
+    });
   });
 });

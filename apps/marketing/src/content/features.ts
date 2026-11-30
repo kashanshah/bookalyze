@@ -159,6 +159,9 @@ export const FEATURES: readonly Feature[] = [
       "ai-assistant-month-end",
       "ai-invoice-in-one-prompt",
       "invoicing-from-chatgpt-or-claude",
+      "invoice-from-claude",
+      "invoice-from-chatgpt",
+      "set-up-mcp-server",
       "ai-assistant-safety",
     ],
   },
@@ -255,6 +258,7 @@ export const FEATURES: readonly Feature[] = [
       "invoicing-reminders",
       "invoicing-credit-notes",
       "invoicing-statements",
+      "invoice-from-claude",
     ],
   },
   {

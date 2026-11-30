@@ -1,7 +1,9 @@
 import {
+  applyLineNa,
   BUILTIN_TEMPLATE_NAMES,
   type CustomFieldDef,
   type InvoiceDocumentKind,
+  type LineNaColumn,
   type LineType,
   type RenderBrand,
   type RenderSeller,
@@ -29,7 +31,14 @@ export type EditorLine = {
   weight: string;
   /** Line custom field values by key (Invoicing Pro). */
   customFields: Record<string, string>;
+  /** Columns that don't apply: they print "N/A" (core `line-na.ts`). */
+  na: LineNaColumn[];
 };
+
+/** The line's figures as its N/A columns set them: quantity 1, price 0, no discount, no tax. */
+export function effectiveLine(line: EditorLine): EditorLine {
+  return applyLineNa(line, line.na);
+}
 
 /** One payment of a deposit or milestone schedule, as typed. */
 export type EditorMilestone = {
@@ -169,7 +178,7 @@ export function toDocumentInput(v: EditorValues): DocumentInput {
     customFields: v.customFields,
     schedule: v.schedule.length ? v.schedule : [],
     earlyDiscount: v.earlyDiscount,
-    lines: v.lines.map((l) => ({
+    lines: v.lines.map(effectiveLine).map((l) => ({
       type: l.type,
       itemId: l.itemId || null,
       description: l.description,
@@ -180,7 +189,7 @@ export function toDocumentInput(v: EditorValues): DocumentInput {
       taxRateIds: l.taxRateIds,
       accountId: l.accountId || null,
       customFields: l.customFields,
-      data: { sku: l.sku, hsCode: l.hsCode, origin: l.origin, weight: l.weight },
+      data: { sku: l.sku, hsCode: l.hsCode, origin: l.origin, weight: l.weight, na: l.na },
     })),
   };
 }

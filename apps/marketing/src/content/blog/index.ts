@@ -1,8 +1,11 @@
 import { AMAZON_BUYER_INVOICES } from "./amazon-buyer-invoices";
 import { CANADA_GST_HST_INVOICE_REQUIREMENTS } from "./canada-gst-hst-invoice-requirements";
+import { CHATGPT_INVOICE_GENERATOR_VS_REAL_INVOICING } from "./chatgpt-invoice-generator-vs-real-invoicing";
 import { FREE_VS_PAID_INVOICING_SOFTWARE } from "./free-vs-paid-invoicing-software";
 import { GET_PAID_FASTER } from "./get-paid-faster";
+import { HOW_TO_CREATE_INVOICES_WITH_AI_AGENTS } from "./how-to-create-invoices-with-ai-agents";
 import { INTRODUCING_INVOICING } from "./introducing-invoicing";
+import { INVOICING_WITH_CLAUDE } from "./invoicing-with-claude";
 import type { Post } from "./types";
 import { UAE_TAX_INVOICE_REQUIREMENTS } from "./uae-tax-invoice-requirements";
 
@@ -10,6 +13,9 @@ export type { Post } from "./types";
 
 /** Every post, newest first. */
 export const POSTS: readonly Post[] = [
+  HOW_TO_CREATE_INVOICES_WITH_AI_AGENTS,
+  INVOICING_WITH_CLAUDE,
+  CHATGPT_INVOICE_GENERATOR_VS_REAL_INVOICING,
   INTRODUCING_INVOICING,
   FREE_VS_PAID_INVOICING_SOFTWARE,
   GET_PAID_FASTER,

@@ -1,8 +1,10 @@
 "use client";
 
+import { track } from "@vercel/analytics";
 import { ArrowRight, Download, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { SAMPLES, TEMPLATES, type TemplateId } from "@/content/invoicing";
+import { googleEvent } from "@/lib/ga";
 import {
   GENERATOR_ACCENTS as ACCENTS,
   type GeneratorDraft as Draft,
@@ -12,6 +14,7 @@ import {
   upgradeDraft,
 } from "@/lib/invoice";
 import { renderPaperHtml } from "@/lib/invoice-render";
+import { siteEvent } from "@/lib/posthog";
 import { cn, INVOICING_SIGN_UP_URL } from "@/lib/site";
 import { buttonClass } from "./button";
 import { InvoiceFrame, type InvoiceFrameHandle } from "./invoice-frame";
@@ -100,6 +103,20 @@ export function InvoiceGenerator({
   useEffect(() => {
     if (ready) save(storageKey, draft);
   }, [draft, ready, storageKey]);
+
+  // "Started" once per visit, at the first change after the draft (or a fresh one) is loaded.
+  const baseline = useRef<Draft | "counted" | null>(null);
+  useEffect(() => {
+    if (!ready || baseline.current === "counted") return;
+    if (baseline.current === null) {
+      baseline.current = draft;
+      return;
+    }
+    if (baseline.current !== draft) {
+      baseline.current = "counted";
+      generatorEvent("invoice_generator_started", { template: draft.template });
+    }
+  }, [draft, ready]);
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
@@ -379,7 +396,13 @@ export function InvoiceGenerator({
         <div className="grid gap-3 sm:grid-cols-2">
           <button
             type="button"
-            onClick={() => paper.current?.print()}
+            onClick={() => {
+              generatorEvent("invoice_generator_downloaded", {
+                template: draft.template,
+                lines: String(draft.lines.length),
+              });
+              paper.current?.print();
+            }}
             className={buttonClass({ size: "lg", className: "w-full" })}
           >
             <Download />
@@ -408,6 +431,17 @@ export function InvoiceGenerator({
 
 const INPUT =
   "h-10 w-full rounded-lg border border-input bg-card px-3 text-sm shadow-xs outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30";
+
+/**
+ * Counted in PostHog, Google Analytics and Vercel Analytics, like "Start free" (growth.tsx).
+ * What kind of invoice only: never what's typed into it.
+ */
+function generatorEvent(name: string, properties: Record<string, string>) {
+  const props = { ...properties, page: window.location.pathname };
+  track(name, props);
+  siteEvent(name, props);
+  googleEvent(name, props);
+}
 
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (

@@ -60,6 +60,7 @@ import { PaymentNotice, type PaymentNoticeProps } from "@/emails/invoicing/payme
 import { ReceiptEmail } from "@/emails/invoicing/receipt-email";
 import { nowIn } from "@/lib/dates";
 import { inOrg } from "./accounting";
+import { productEvent } from "./analytics";
 import { audit } from "./audit";
 import { loadDocumentBrand } from "./brand";
 import { sendEmail } from "./email";
@@ -743,6 +744,7 @@ async function paid(
   }
   if (!outcome) return "duplicate";
   if (outcome.duplicate) return "duplicate";
+  productEvent(ctx, "invoice_paid_online", { kind: head.kind, status: outcome.status });
 
   await postFeeFor(ctx, action.account, action.paymentIntentId, action.chargeId).catch((error) =>
     logWarn("stripe_connect.fee_failed", { orgId, documentId }, error),

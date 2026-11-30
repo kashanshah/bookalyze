@@ -5,9 +5,11 @@ import { notFound } from "next/navigation";
 import { ButtonLink } from "@/components/button";
 import { anchor, GuideBlock } from "@/components/guide-blocks";
 import { GuideLinks } from "@/components/guide-links";
+import { JsonLd } from "@/components/json-ld";
 import { Section } from "@/components/section";
 import { CATEGORIES, GUIDES, guide } from "@/content/guides";
-import { SIGN_UP_URL } from "@/lib/site";
+import { OG_ALT, SIGN_UP_URL } from "@/lib/site";
+import { breadcrumbs, guideArticle } from "@/lib/structured-data";
 
 export function generateStaticParams() {
   return GUIDES.map((g) => ({ slug: g.slug }));
@@ -29,7 +31,12 @@ export async function generateMetadata({
       canonical: `/guides/${g.slug}`,
       types: { "text/markdown": `/guides/${g.slug}.md` },
     },
-    openGraph: { type: "article", title: g.title, description: g.summary },
+    openGraph: {
+      type: "article",
+      title: g.title,
+      description: g.summary,
+      images: [{ url: "/opengraph-image.png", width: 1200, height: 630, alt: OG_ALT }],
+    },
   };
 }
 
@@ -40,6 +47,15 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
 
   return (
     <Section className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_15rem] lg:items-start">
+      <JsonLd
+        data={[
+          guideArticle(g),
+          breadcrumbs([
+            ["Guides", "/guides"],
+            [g.title, `/guides/${g.slug}`],
+          ]),
+        ]}
+      />
       <article className="grid min-w-0 gap-10">
         <header className="fade-in-0 slide-in-from-bottom-3 grid animate-in gap-4 duration-700">
           <nav aria-label="Breadcrumb" className="text-muted-foreground text-sm">

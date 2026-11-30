@@ -120,6 +120,7 @@ export const POPULAR_GUIDES: readonly string[] = [
   "automatic-review-requests",
   "buyer-invoices",
   "ai-invoice-in-one-prompt",
+  "invoice-from-claude",
   "channel-profit",
   "profit-after-ads",
 ];

@@ -69,6 +69,7 @@ import {
   statementInputSchema,
 } from "@/lib/validation/invoicing";
 import { inOrg } from "./accounting";
+import { productEvent } from "./analytics";
 import { audit } from "./audit";
 import { type DocumentBrand, loadDocumentBrand } from "./brand";
 import { type EmailAttachment, sendEmail } from "./email";
@@ -442,6 +443,7 @@ export async function sendDocumentEmail(
       pdf: sent.attached,
     });
   });
+  productEvent(ctx, "document_sent", { kind: doc.kind, pdf: Boolean(sent.attached) });
   return { ok: true, to: v.to };
 }
 

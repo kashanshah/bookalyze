@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { ClosingCta } from "@/components/cta";
 import { Faq, type Question } from "@/components/faq";
+import { JsonLd } from "@/components/json-ld";
 import { Checklist, Section, SectionHeading } from "@/components/section";
 import { CONTACT_EMAIL } from "@/lib/site";
+import { breadcrumbs, softwareApplication } from "@/lib/structured-data";
 import { PricingTable } from "./pricing-table";
 
 export const metadata: Metadata = {
@@ -14,6 +17,7 @@ export const metadata: Metadata = {
 
 const EVERY_PLAN = [
   "Invoicing: every document, templates, reminders and Pay now",
+  "ChatGPT, Claude and Gemini connected, and the API + MCP server for agents",
   "As many teammates as you need",
   "No limits on orders, marketplaces or bank accounts",
   "No order-volume tiers: the price doesn't grow with your sales",
@@ -36,6 +40,19 @@ const FAQ: Question[] = [
   {
     q: "Is invoicing really free?",
     a: "Yes. Invoicing on its own is $0 for good and needs no card: every kind of document, six templates, email, reminders, recurring invoices and Pay now (with a 1% platform fee on card payments). Every paid plan includes it too. Invoicing Pro ($9 a month, $15 with Books, included in Seller Plus) adds your own templates, no badge, no platform fee and the extras for sending a lot of invoices.",
+  },
+  {
+    q: "Can I invoice from ChatGPT or Claude on the free plan?",
+    a: (
+      <>
+        Yes. The MCP server and the API come with free invoicing: connect your assistant and it can
+        create, send and record payments on invoices. Bulk invoicing (50 in one request) is part of
+        Invoicing Pro.{" "}
+        <Link href="/ai-invoicing" className="font-medium text-primary hover:underline">
+          About AI invoicing
+        </Link>
+      </>
+    ),
   },
   {
     q: "Can I buy only review requests?",
@@ -78,6 +95,7 @@ const FAQ: Question[] = [
 export default function PricingPage() {
   return (
     <>
+      <JsonLd data={[softwareApplication(), breadcrumbs([["Pricing", "/pricing"]])]} />
       <Section className="grid gap-14">
         <div className="fade-in-0 slide-in-from-bottom-3 animate-in duration-700">
           <SectionHeading
