@@ -39,6 +39,8 @@ export type PaperRenderOptions = {
   status?: DocumentStatus;
   /** The Amazon order template's order number and marketplace. */
   order?: { id: string; marketplace: string };
+  /** "Made with Bookalyze" in the footer; on unless the generator's visitor turns it off. */
+  badge?: boolean;
 };
 
 /** "Line one\nLine two" with the tax number, as typed, on its own last line. */
@@ -51,7 +53,7 @@ function addressOf(party: PaperDocument["from"]): string {
 
 /**
  * A document as the renderer's input. Tax numbers print exactly as typed ("TRN 1002…"), under the
- * address, as the generator's form asks for them; free invoicing always prints the badge.
+ * address, as the generator's form asks for them. The badge prints unless `badge: false`.
  */
 export function paperRenderInput(doc: PaperDocument, options: PaperRenderOptions): RenderInput {
   const status = options.status ?? "issued";
@@ -119,7 +121,7 @@ export function paperRenderInput(doc: PaperDocument, options: PaperRenderOptions
       logoHeight: 40,
       letterhead: null,
     },
-    settings: { paymentInstructions: null, forceBadge: true },
+    settings: { paymentInstructions: null, forceBadge: options.badge !== false },
   };
 }
 
@@ -136,7 +138,14 @@ export function renderPaperHtml(
   try {
     return renderDocumentHtml(
       paperRenderModel(doc, options),
-      { engine: "design", design: builtinDesign(builtinName(options.template)) },
+      {
+        engine: "design",
+        design: {
+          ...builtinDesign(builtinName(options.template)),
+          // The built-in designs print the badge themselves; follow the option instead.
+          badge: options.badge !== false,
+        },
+      },
       { fontBaseUrl },
     );
   } catch {

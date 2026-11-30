@@ -54,13 +54,19 @@ describe("the site's invoices, drawn by the app's renderer", () => {
     expect(model.lines[0]?.description).toBe("Item");
   });
 
-  it("always prints Made with Bookalyze", () => {
+  it("prints Made with Bookalyze unless it's turned off", () => {
     const sample = SAMPLES[2];
     if (!sample) throw new Error("missing sample");
     for (const t of TEMPLATES) {
       const html = renderPaperHtml(sampleDocument(sample), { template: t.id }, "/fonts/");
       expect(html, t.id).toContain("Made with <b>Bookalyze</b>");
       expect(html, t.id).toContain('url("/fonts/Geist-Regular.woff2")');
+      const plain = renderPaperHtml(
+        sampleDocument(sample),
+        { template: t.id, badge: false },
+        "/fonts/",
+      );
+      expect(plain, t.id).not.toContain("Made with");
     }
   });
 

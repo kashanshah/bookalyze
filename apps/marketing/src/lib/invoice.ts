@@ -106,6 +106,8 @@ export const GENERATOR_ACCENTS = [
 export type GeneratorDraft = {
   template: TemplateId;
   accent: string;
+  /** Leave "Made with Bookalyze" off the invoice. Optional: drafts saved before it show the line. */
+  hideBadge?: boolean;
   title: string;
   number: string;
   issueDate: string;
