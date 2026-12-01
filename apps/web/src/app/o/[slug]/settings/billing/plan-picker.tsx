@@ -12,6 +12,7 @@ import {
 } from "@bookalyze/core";
 import { track } from "@vercel/analytics";
 import { ArrowLeft, ArrowRight, Check, CreditCard } from "lucide-react";
+import { useTheme } from "next-themes";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -85,6 +86,8 @@ export function PlanPicker({
     offered.includes(suggested) ? suggested : (offered[0] ?? "books"),
   );
   const [clientSecret, setClientSecret] = useState<string | null>(null);
+  // Checkout is styled for the theme it opens in (server/stripe.ts CHECKOUT_BRANDING).
+  const { resolvedTheme } = useTheme();
   const [pending, start] = useTransition();
   const total = selectionTotal({ package: pkg, interval });
   const per = interval === "year" ? "year" : "month";
@@ -190,13 +193,20 @@ export function PlanPicker({
           disabled={!canBuy || pending}
           onClick={() =>
             start(async () => {
-              const result = await startCheckoutAction(slug, { package: pkg, interval });
+              const result = await startCheckoutAction(slug, {
+                package: pkg,
+                interval,
+                theme: resolvedTheme === "dark" ? "dark" : "light",
+              });
               if (!result.ok) {
                 toast.error(result.message);
                 return;
               }
               track("Plan chosen", { plan: pkg, interval });
-              if ("url" in result) window.location.assign(result.url);
+              if ("started" in result) {
+                toast.success("You're on free invoicing.");
+                window.location.assign(`/o/${slug}`);
+              } else if ("url" in result) window.location.assign(result.url);
               else if (publishableKey) setClientSecret(result.clientSecret);
               else toast.error("The card form isn't set up. Reload the page and try again.");
             })

@@ -124,7 +124,7 @@ export default async function StartPage({
           </p>
         </div>
 
-        {checkout === "done" ? <WaitForStripe /> : null}
+        {checkout === "done" ? <WaitForStripe slug={slug} /> : null}
         {checkout === "cancelled" ? (
           <p className="rounded-xl border bg-card px-4 py-3 text-sm">
             Nothing was charged. Choose a plan when you're ready; the company opens after that.

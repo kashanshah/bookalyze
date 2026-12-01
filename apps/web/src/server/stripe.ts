@@ -2,7 +2,7 @@ import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { stripeKeysPair } from "@bookalyze/core";
 import { env } from "./env";
-import { logError } from "./log";
+import { logError, logWarn } from "./log";
 
 /**
  * Stripe's REST API, the few calls billing needs (no SDK). Test mode unless the owner has set
@@ -68,6 +68,8 @@ async function call<T>(
   version?: string,
   /** A connected account to act on (Stripe Connect's Stripe-Account header). */
   account?: string,
+  /** Stripe's Idempotency-Key: a repeated POST with the same key returns the first result. */
+  idempotencyKey?: string,
 ): Promise<T> {
   const key = stripeKey();
   if (!key) throw new StripeError("Billing isn't set up yet.");
@@ -80,6 +82,7 @@ async function call<T>(
       Authorization: `Bearer ${key}`,
       ...(version ? { "Stripe-Version": version } : {}),
       ...(account ? { "Stripe-Account": account } : {}),
+      ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
       ...(method === "POST" ? { "Content-Type": "application/x-www-form-urlencoded" } : {}),
     },
     body: method === "POST" ? body : undefined,
@@ -124,6 +127,19 @@ export async function createCustomer(input: { name: string; email: string; orgId
   });
 }
 
+/**
+ * Checkout's look for the app's light or dark theme: the card colour behind it, the brand
+ * button and rounded corners, so the embedded form sits in the page instead of a white box.
+ * Hex versions of `--card` and `--primary` in globals.css (Checkout takes hex only); Geist isn't
+ * one of Checkout's fonts, so Inter, the closest. Stripe picks readable text colours itself.
+ */
+export const CHECKOUT_BRANDING = {
+  light: { background_color: "#ffffff", button_color: "#4c55ca" },
+  dark: { background_color: "#16171e", button_color: "#7e8ef4" },
+} as const;
+
+export type CheckoutTheme = keyof typeof CHECKOUT_BRANDING;
+
 /** The version embedded Checkout's "ui_mode: embedded" is written against (Stripe.js "basil"). */
 const EMBEDDED_CHECKOUT_VERSION = "2025-03-31.basil";
 
@@ -140,6 +156,8 @@ export async function createCheckoutSession(input: {
   paymentMethodCollection: "always" | "if_required";
   /** A free subscription this one replaces: cancelled once this one starts (billing-webhook). */
   replacesSubscriptionId?: string | null;
+  /** The app's theme where the form opens, so Checkout matches it. */
+  theme?: CheckoutTheme;
   /**
    * On our page (Stripe's embedded form, returns a client secret) or on Stripe's (returns a URL).
    * Embedded has no cancel button: people just choose another plan.
@@ -155,29 +173,45 @@ export async function createCheckoutSession(input: {
         return_url: `${input.page.returnUrl}${input.page.returnUrl.includes("?") ? "&" : "?"}session_id={CHECKOUT_SESSION_ID}`,
       }
     : { success_url: input.page.successUrl, cancel_url: input.page.cancelUrl };
-  return call<{ id: string; url: string | null; client_secret: string | null }>(
-    "POST",
-    "/v1/checkout/sessions",
-    {
-      mode: "subscription",
-      customer: input.customerId,
-      client_reference_id: input.orgId,
-      line_items: input.priceIds.map((price) => ({ price, quantity: 1 })),
-      payment_method_collection: input.paymentMethodCollection,
-      metadata: { organization_id: input.orgId },
-      subscription_data: {
-        metadata: {
-          organization_id: input.orgId,
-          ...(input.replacesSubscriptionId
-            ? { replaces_subscription: input.replacesSubscriptionId }
-            : {}),
-        },
-        ...(input.trialEnd ? { trial_end: input.trialEnd } : {}),
+  const params = {
+    mode: "subscription",
+    customer: input.customerId,
+    client_reference_id: input.orgId,
+    line_items: input.priceIds.map((price) => ({ price, quantity: 1 })),
+    payment_method_collection: input.paymentMethodCollection,
+    metadata: { organization_id: input.orgId },
+    subscription_data: {
+      metadata: {
+        organization_id: input.orgId,
+        ...(input.replacesSubscriptionId
+          ? { replaces_subscription: input.replacesSubscriptionId }
+          : {}),
       },
-      ...where,
+      ...(input.trialEnd ? { trial_end: input.trialEnd } : {}),
     },
-    input.page.embedded ? EMBEDDED_CHECKOUT_VERSION : undefined,
-  );
+    ...where,
+  };
+  const version = input.page.embedded ? EMBEDDED_CHECKOUT_VERSION : undefined;
+  type Session = { id: string; url: string | null; client_secret: string | null };
+  if (!input.theme) return call<Session>("POST", "/v1/checkout/sessions", params, version);
+  const branding = {
+    ...CHECKOUT_BRANDING[input.theme],
+    border_style: "rounded",
+    font_family: "inter",
+  };
+  try {
+    return await call<Session>(
+      "POST",
+      "/v1/checkout/sessions",
+      { ...params, branding_settings: branding },
+      version,
+    );
+  } catch (error) {
+    // Looks are never worth a failed payment: without them, Checkout uses the dashboard's.
+    if (!(error instanceof StripeError)) throw error;
+    logWarn("stripe.branding_rejected", { theme: input.theme });
+    return call<Session>("POST", "/v1/checkout/sessions", params, version);
+  }
 }
 
 export async function createPortalSession(input: { customerId: string; returnUrl: string }) {
@@ -205,6 +239,40 @@ export type StripeSubscription = {
 
 export async function getSubscription(id: string) {
   return call<StripeSubscription>("GET", `/v1/subscriptions/${encodeURIComponent(id)}`);
+}
+
+/**
+ * Starts a subscription without Checkout: free invoicing's $0 price needs no card and no
+ * payment page, so it is created straight away.
+ */
+export async function createSubscription(input: {
+  customerId: string;
+  orgId: string;
+  priceId: string;
+  idempotencyKey: string;
+}) {
+  return call<StripeSubscription>(
+    "POST",
+    "/v1/subscriptions",
+    {
+      customer: input.customerId,
+      items: [{ price: input.priceId, quantity: 1 }],
+      metadata: { organization_id: input.orgId },
+    },
+    undefined,
+    undefined,
+    input.idempotencyKey,
+  );
+}
+
+/** A customer's subscriptions, newest first (every status). */
+export async function listSubscriptions(customerId: string) {
+  const result = await call<{ data: StripeSubscription[] }>("GET", "/v1/subscriptions", {
+    customer: customerId,
+    status: "all",
+    limit: 10,
+  });
+  return result.data;
 }
 
 /** Cancels a subscription now, e.g. free invoicing once a paid plan replaces it. */
