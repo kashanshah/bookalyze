@@ -32,7 +32,7 @@ import { z } from "zod";
 import { type BrandInput, brandSchema } from "@/lib/validation/brand";
 import { inOrg } from "@/server/accounting";
 import { audit } from "@/server/audit";
-import { getEntityContext } from "@/server/compliance";
+import { getCompanyProfileContext, getEntityContext } from "@/server/compliance";
 import { isOrgAdmin } from "@/server/org";
 import { removeStoredFile } from "@/server/storage";
 
@@ -85,7 +85,7 @@ export async function saveDetailsAction(
   slug: string,
   input: z.input<typeof detailsSchema>,
 ): Promise<EntityResult> {
-  const ctx = await getEntityContext(slug);
+  const ctx = await getCompanyProfileContext(slug);
   if (!isOrgAdmin(ctx)) return { ok: false, message: "Only owners and admins can change this." };
   const parsed = detailsSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
@@ -128,7 +128,7 @@ export async function saveIdentifierAction(
   slug: string,
   input: z.input<typeof identifierSchema>,
 ): Promise<EntityResult> {
-  const ctx = await getEntityContext(slug);
+  const ctx = await getCompanyProfileContext(slug);
   const parsed = identifierSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   try {
@@ -154,7 +154,7 @@ export async function deleteIdentifierAction(
   slug: string,
   identifierId: string,
 ): Promise<EntityResult> {
-  const ctx = await getEntityContext(slug);
+  const ctx = await getCompanyProfileContext(slug);
   if (!id.safeParse(identifierId).success) return { ok: false, message: "Unknown number." };
   await inOrg(ctx, async (tx) => {
     await deleteIdentifier(tx, identifierId);
@@ -207,7 +207,7 @@ export async function savePersonAction(
   slug: string,
   input: z.input<typeof personSchema>,
 ): Promise<EntityResult> {
-  const ctx = await getEntityContext(slug);
+  const ctx = await getCompanyProfileContext(slug);
   const parsed = personSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   try {
@@ -230,7 +230,7 @@ export async function savePersonAction(
 }
 
 export async function deletePersonAction(slug: string, personId: string): Promise<EntityResult> {
-  const ctx = await getEntityContext(slug);
+  const ctx = await getCompanyProfileContext(slug);
   if (!id.safeParse(personId).success) return { ok: false, message: "Unknown person." };
   await inOrg(ctx, async (tx) => {
     await deletePerson(tx, personId);

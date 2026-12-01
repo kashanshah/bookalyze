@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/shell/page-header";
 import { ENTITY_TYPE_OPTIONS } from "@/lib/validation/org-profile";
 import { inOrg } from "@/server/accounting";
-import { getEntityContext } from "@/server/compliance";
+import { getCompanyProfileContext } from "@/server/compliance";
 import { isOrgAdmin } from "@/server/org";
 import { ProfileScreen } from "./profile";
 
@@ -16,7 +16,7 @@ export default async function CompanyProfilePage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const ctx = await getEntityContext(slug);
+  const ctx = await getCompanyProfileContext(slug);
   const { profile } = ctx;
   const { details, identifiers, people } = await inOrg(ctx, async (tx) => ({
     details: await getEntityDetails(tx),

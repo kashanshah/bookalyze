@@ -40,6 +40,24 @@ export async function getEntityContext(slug: string): Promise<EntityContext> {
   return ctx as EntityContext;
 }
 
+/**
+ * The context for the company's Profile (legal details, address, registration numbers, people):
+ * Entity & compliance, or Invoicing, since every document prints the company's address and tax
+ * number from here. Documents and the compliance calendar stay with Entity & compliance.
+ */
+export async function getCompanyProfileContext(slug: string): Promise<EntityContext> {
+  const ctx = await getOrgContext(slug);
+  if (!ctx.profile) notFound();
+  if (can(ctx.plan, ctx.enabledModules, "entity.profile")) {
+    await guardWrites(ctx, "entity");
+  } else if (can(ctx.plan, ctx.enabledModules, "invoicing.documents")) {
+    await guardWrites(ctx, "invoicing");
+  } else {
+    notFound();
+  }
+  return ctx as EntityContext;
+}
+
 /** A calendar item with whether it was ticked as done. */
 export type CalendarEntry = ComplianceItem & { occurrence: string; done: boolean };
 
