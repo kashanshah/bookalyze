@@ -44,6 +44,7 @@ import {
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { isTouchDevice, shareOrCopy } from "@/lib/clipboard";
 import {
   answerQuoteAction,
   convertDocumentAction,
@@ -253,15 +254,24 @@ export function DocumentActions(props: DocumentActionsProps) {
           ) : null}
           {props.hostedUrl ? (
             <DropdownMenuItem
-              onSelect={() => {
+              onSelect={(event) => {
                 const url = props.hostedUrl ?? "";
-                navigator.clipboard
-                  .writeText(url)
-                  .then(() => toast.success("Link copied. Anyone with it can view this document."))
-                  .catch(() => toast.error("Couldn't copy the link."));
+                // Straight from the tap: phones open the share sheet (with Copy), others copy.
+                void shareOrCopy(
+                  { url, title: label },
+                  (event.currentTarget as Element | null)?.closest("[role=menu]"),
+                ).then((result) => {
+                  if (result === "copied") {
+                    toast.success("Link copied. Anyone with it can view this document.");
+                  } else if (result === "failed") {
+                    toast.error(
+                      "Couldn't copy the link. Open the document's page and copy it from there.",
+                    );
+                  }
+                });
               }}
             >
-              <Link2 /> Copy the customer's link
+              <Link2 /> {isTouchDevice() ? "Share the customer's link" : "Copy the customer's link"}
             </DropdownMenuItem>
           ) : null}
           {can("send") ? (
