@@ -41,6 +41,8 @@ export type CheckoutResult =
 const selection = z.object({
   package: z.enum(SOLD_PACKAGE_KEYS as [string, ...string[]]),
   interval: z.enum(["month", "year"]),
+  /** The app's theme, so the card form matches it. */
+  theme: z.enum(["light", "dark"]).optional(),
 });
 
 async function ownerContext(slug: string) {
@@ -59,6 +61,7 @@ export async function startCheckoutAction(slug: string, input: unknown): Promise
   const choice = parsed.data as {
     package: (typeof SOLD_PACKAGE_KEYS)[number];
     interval: "month" | "year";
+    theme?: "light" | "dark";
   };
   const active = ctx.billing.state.subscription;
   const itemKeys = ctx.billing.state.items.map((i) => i.itemKey);
@@ -137,6 +140,7 @@ export async function startCheckoutAction(slug: string, input: unknown): Promise
       orgId: ctx.org.id,
       trialEnd: terms.trialEnd,
       paymentMethodCollection: terms.paymentMethodCollection,
+      theme: choice.theme,
       replacesSubscriptionId: upgradingFromFree ? (active?.stripeSubscriptionId ?? null) : null,
       priceIds: lookups.map((l) => prices.get(l)?.id ?? ""),
       page: embedded

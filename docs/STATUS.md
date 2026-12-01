@@ -1221,6 +1221,11 @@ steps and its column names; adding software is a data change in `IMPORT_SOURCES`
   Stripe's API (`createSubscription`, an idempotency key per company per minute) and records it
   at once (`syncSubscription`), so there's no Stripe page and no "authorize to charge" wording.
   Paid packages still go through Checkout; core `checkoutTerms` decides what it asks.
+- **Checkout matches the theme:** the plan picker sends the app's resolved theme and
+  `createCheckoutSession` adds `branding_settings` (card background, brand button, rounded,
+  Inter) from `CHECKOUT_BRANDING` in server/stripe.ts, hex copies of `--card`/`--primary`. If
+  Stripe rejects the branding, the session is created again without it. Card fields stay in
+  Stripe's iframe (PCI SAQ A); a theme switch while the form is open applies next time.
 - **Back from Checkout:** `/start/<slug>?checkout=done` calls `syncFromStripeAction` every 3s,
   which reads the customer's subscriptions from Stripe and records them, so a slow or missing
   webhook can't leave the owner waiting. After a minute it says to reload or contact support.
