@@ -275,6 +275,30 @@ createServer(async (req, res) => {
       url: `http://localhost:${port}/checkout/${session.id}`,
     });
   }
+  // Starting a subscription without Checkout (free invoicing's $0 price needs no card), and a
+  // customer's subscriptions (the app reads them back after Checkout and the portal).
+  if (path === "/v1/subscriptions" && req.method === "POST") {
+    if (!customers.has(form.customer))
+      return json(res, 400, { error: { message: "No such customer" } });
+    const prices = list(form.items).map((item) => PRICES.find((p) => p.id === item.price));
+    if (!prices.length || prices.some((p) => !p))
+      return json(res, 400, { error: { message: "No such price" } });
+    const sub = {
+      id: next("sub"),
+      customer: form.customer,
+      status: "active",
+      trialEnd: null,
+      metadata: form.metadata ?? {},
+      items: prices.map((price) => ({ id: next("si"), price })),
+    };
+    subscriptions.set(sub.id, sub);
+    setTimeout(() => sendEvent("customer.subscription.created", subscriptionObject(sub)), 50);
+    return json(res, 200, subscriptionObject(sub));
+  }
+  if (path === "/v1/subscriptions" && req.method === "GET") {
+    const subs = [...subscriptions.values()].filter((s) => s.customer === form.customer);
+    return json(res, 200, { data: subs.reverse().map(subscriptionObject) });
+  }
   match = /^\/v1\/subscriptions\/([\w]+)$/.exec(path);
   if (match && req.method === "GET") {
     const sub = subscriptions.get(match[1]);
