@@ -166,14 +166,14 @@ function InvoiceForm({
           ))}
           {draft.missingAddress ? (
             <p className="text-sm">
-              Add the registered address in{" "}
+              Add your address on the{" "}
               <Link
                 href={`/o/${slug}/company`}
                 className="text-primary underline-offset-4 hover:underline"
               >
-                Company
+                Profile
               </Link>{" "}
-              before creating an invoice.
+              page before creating an invoice.
             </p>
           ) : null}
           {draft.registrationNote ? (

@@ -421,12 +421,12 @@ export function DocumentEditor({ slug, data }: { slug: string; data: EditorData 
         >
           {data.missingAddress ? (
             <p className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
-              Your company address isn&apos;t set, so it won&apos;t print.{" "}
+              Your address isn&apos;t set, so it won&apos;t print.{" "}
               <Link
                 href={`/o/${slug}/company`}
                 className="font-medium underline underline-offset-4"
               >
-                Add it on the Company page
+                Add it on the Profile page
               </Link>
               .
             </p>

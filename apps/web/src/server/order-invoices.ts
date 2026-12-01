@@ -368,7 +368,7 @@ export async function issueOrderInvoice(
     if (missingAddress) {
       return {
         ok: false as const,
-        message: "Add the company's registered address before creating an invoice.",
+        message: "Add your address on the Profile page before creating an invoice.",
       };
     }
     const existing = await getMarketplaceDocument(tx, orderId);
@@ -449,7 +449,7 @@ export async function sampleInvoice(
   const today = nowIn(profile.timezone).date;
   return prepareOrderInvoice({
     number: formatInvoiceNumber(1, numbering ?? numberingOf(await getBranding(tx)), today),
-    seller: { ...seller, address: seller.address ?? "Your registered address" },
+    seller: { ...seller, address: seller.address ?? "Your address" },
     buyer: {
       name: "Sample customer",
       company: null,

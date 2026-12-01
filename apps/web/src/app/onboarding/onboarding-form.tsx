@@ -1,5 +1,6 @@
 "use client";
 
+import { entityWording, isIndividual } from "@bookalyze/core";
 import {
   ArrowLeft,
   ArrowRight,
@@ -146,9 +147,9 @@ export function OnboardingForm({
     if (to > step) {
       const errs = unreadable(step, step);
       if (STEPS[step]?.key === "company") {
-        if (name.trim().length < 2) errs.name = "Give your company a name.";
-        if (profile.legalName.trim().length < 2)
-          errs.legalName = "Enter the registered legal name.";
+        if (name.trim().length < 2)
+          errs.name = individual ? "Give it a name." : "Give your company a name.";
+        if (profile.legalName.trim().length < 2) errs.legalName = words.legalNameMissing;
       }
       setLocalErrors(errs);
       if (Object.keys(errs).length) return;
@@ -160,6 +161,13 @@ export function OnboardingForm({
   const country = countries.find((c) => c.code === profile.countryCode);
   const region = profile.subdivisions.find((s) => s.code === profile.subdivisionCode);
   const entity = ENTITY_CHOICES.find((c) => c.value === profile.entityType);
+  // A person invoicing in their own name: their name, no registration, no "company".
+  const individual = isIndividual(profile.entityType);
+  const words = entityWording(profile.entityType);
+  const titleOf = (s: (typeof ALL_STEPS)[number]) =>
+    s.key === "company" && individual
+      ? { title: "About you", description: "Your name and how you work" }
+      : s;
   const current = STEPS[step] ?? ALL_STEPS[0];
   const indexOf = (key: StepKey) => STEPS.findIndex((s) => s.key === key);
 
@@ -232,10 +240,10 @@ export function OnboardingForm({
                       !active && !done && "text-muted-foreground",
                     )}
                   >
-                    {s.title}
+                    {titleOf(s).title}
                   </span>
                   <span className="block truncate text-muted-foreground text-xs">
-                    {s.description}
+                    {titleOf(s).description}
                   </span>
                 </span>
               </button>
@@ -259,7 +267,7 @@ export function OnboardingForm({
               tabIndex={-1}
               className="font-semibold text-xl tracking-tight outline-none"
             >
-              {current.title}
+              {titleOf(current).title}
             </h2>
           </div>
         </div>
@@ -281,11 +289,19 @@ export function OnboardingForm({
               "fade-in-0 animate-in duration-300",
             )}
           >
+            <div className="grid gap-3">
+              <p className="font-medium text-sm">Is it a business, or just you?</p>
+              <EntityTypePicker state={profile} />
+            </div>
             <div className="grid gap-5 sm:grid-cols-2">
               <Field
-                label="What do you call this company?"
+                label={individual ? "What should we call it?" : "What do you call this company?"}
                 htmlFor="name"
-                hint="Shown across Bookalyze, e.g. Kazomo Inc."
+                hint={
+                  individual
+                    ? "Shown across Bookalyze, e.g. your name or Freelance design."
+                    : "Shown across Bookalyze, e.g. Kazomo Inc."
+                }
                 error={errors.name}
               >
                 <Input
@@ -301,9 +317,9 @@ export function OnboardingForm({
                 />
               </Field>
               <Field
-                label="Registered legal name"
+                label={words.legalNameField}
                 htmlFor="legalName"
-                hint="Exactly as on your registration documents."
+                hint={words.legalNameHint}
                 error={errors.legalName}
               >
                 <Input
@@ -318,30 +334,28 @@ export function OnboardingForm({
                 />
               </Field>
             </div>
-            <div className="grid gap-3">
-              <p className="font-medium text-sm">What kind of business is it?</p>
-              <EntityTypePicker state={profile} />
-            </div>
             <div className="grid gap-5 sm:grid-cols-2">
+              {individual ? null : (
+                <Field
+                  label="Registration date (optional)"
+                  htmlFor="incorporationDate"
+                  hint="Used to work out your first financial year."
+                  error={errors.incorporationDate}
+                >
+                  <Input
+                    id="incorporationDate"
+                    name="incorporationDate"
+                    type="date"
+                    value={profile.incorporationDate}
+                    aria-invalid={Boolean(errors.incorporationDate)}
+                    onChange={(e) => profile.setIncorporationDate(e.target.value)}
+                  />
+                </Field>
+              )}
               <Field
-                label="Registration date (optional)"
-                htmlFor="incorporationDate"
-                hint="Used to work out your first financial year."
-                error={errors.incorporationDate}
-              >
-                <Input
-                  id="incorporationDate"
-                  name="incorporationDate"
-                  type="date"
-                  value={profile.incorporationDate}
-                  aria-invalid={Boolean(errors.incorporationDate)}
-                  onChange={(e) => profile.setIncorporationDate(e.target.value)}
-                />
-              </Field>
-              <Field
-                label="Trade name (optional)"
+                label={`${words.tradeName} (optional)`}
                 htmlFor="tradeName"
-                hint="If you sell under a different name."
+                hint={words.tradeNameHint}
                 error={errors.tradeName}
               >
                 <Input
@@ -398,12 +412,14 @@ export function OnboardingForm({
               current.key === "review" && "slide-in-from-right-4 fade-in-0 animate-in duration-300",
             )}
           >
-            <ReviewRow title="Company" onEdit={() => go(indexOf("company"))}>
+            <ReviewRow title={individual ? "You" : "Company"} onEdit={() => go(indexOf("company"))}>
               <p className="font-medium">{name || "—"}</p>
               <p className="text-muted-foreground">
                 {profile.legalName}
                 {entity ? ` · ${entity.label}` : ""}
-                {profile.incorporationDate ? ` · registered ${profile.incorporationDate}` : ""}
+                {profile.incorporationDate && !individual
+                  ? ` · registered ${profile.incorporationDate}`
+                  : ""}
               </p>
             </ReviewRow>
             <ReviewRow title="Location & currency" onEdit={() => go(indexOf("location"))}>
@@ -420,9 +436,10 @@ export function OnboardingForm({
                 <p className="font-medium">
                   Ends {profile.fiscalYearEndDay} {MONTHS[profile.fiscalYearEndMonth - 1]} each year
                 </p>
-                {profile.firstFiscalYearStart || profile.incorporationDate ? (
+                {profile.firstFiscalYearStart || (!individual && profile.incorporationDate) ? (
                   <p className="text-muted-foreground">
-                    First year starts {profile.firstFiscalYearStart || profile.incorporationDate}
+                    First year starts{" "}
+                    {profile.firstFiscalYearStart || (!individual && profile.incorporationDate)}
                   </p>
                 ) : null}
               </ReviewRow>
@@ -463,7 +480,13 @@ export function OnboardingForm({
           ) : (
             <Button key="submit" type="submit" size="lg" disabled={pending}>
               {pending ? <Spinner /> : <Check />}
-              {pending ? "Creating…" : plan ? "Create and start invoicing" : "Create company"}
+              {pending
+                ? "Creating…"
+                : plan
+                  ? "Create and start invoicing"
+                  : individual
+                    ? "Create"
+                    : "Create company"}
             </Button>
           )}
         </div>

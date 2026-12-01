@@ -9,6 +9,7 @@ import {
   HandHeart,
   Store,
   User,
+  UserRound,
   Users,
 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -47,6 +48,12 @@ export const ENTITY_CHOICES = [
     label: "Sole proprietorship",
     description: "Owned and run by one person, incl. sole establishments.",
     icon: <User />,
+  },
+  {
+    value: "individual",
+    label: "Just me, as a person",
+    description: "No registered business: freelance, side or personal work in your own name.",
+    icon: <UserRound />,
   },
   { value: "llc", label: "LLC", description: "Limited liability company.", icon: <Briefcase /> },
   {
@@ -290,7 +297,10 @@ export function FiscalYearFields({
   const matchesPreset = FY_PRESETS.some((p) => p.value === presetKey);
   const [customMode, setCustomMode] = useState(!matchesPreset);
   const preset = customMode || !matchesPreset ? "custom" : presetKey;
-  const firstStart = state.firstFiscalYearStart || state.incorporationDate || null;
+  const firstStart =
+    state.firstFiscalYearStart ||
+    (state.entityType === "individual" ? null : state.incorporationDate) ||
+    null;
   let fy: ReturnType<typeof fiscalYearFor> | null = null;
   try {
     fy = fiscalYearFor(todayIso(), {

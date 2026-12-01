@@ -20,6 +20,7 @@ import { tenantIsolationPolicy } from "./tenancy";
 export const ENTITY_TYPES = [
   "corporation",
   "sole_proprietorship",
+  "individual",
   "partnership",
   "llc",
   "nonprofit",
