@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { entityWording, isIndividual } from "@bookalyze/core";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   EntityTypePicker,
@@ -52,13 +53,16 @@ function SettingsForm({
     {},
   );
   const fields = useProfileState(profile, countries);
+  // Read when a save lands, without re-running the toast when the type is changed.
+  const individualRef = useRef(false);
+  individualRef.current = isIndividual(fields.entityType);
   const [changed, setDirty] = useState(false);
   const dirty = changed || fields.touched;
   const { clearTouched } = fields;
 
   useEffect(() => {
     if (state.saved) {
-      toast.success("Company settings saved");
+      toast.success(individualRef.current ? "Settings saved" : "Company settings saved");
       setDirty(false);
       clearTouched();
     } else if (state.message) {
@@ -68,13 +72,24 @@ function SettingsForm({
     }
   }, [state, clearTouched]);
 
+  // A person invoicing in their own name: their name, no registration date.
+  const individual = isIndividual(fields.entityType);
+  const words = entityWording(fields.entityType);
+
   return (
     <form action={action} onChange={() => setDirty(true)}>
       {!canEdit ? (
         <Alert className="mb-6">Only owners and admins can change these settings.</Alert>
       ) : null}
       <fieldset disabled={!canEdit || pending} className="divide-y">
-        <SettingsSection title="Company" description="How this company is named and structured.">
+        <SettingsSection
+          title={individual ? "You" : "Company"}
+          description={
+            individual
+              ? "Your name, as Bookalyze and your invoices show it."
+              : "How this company is named and structured."
+          }
+        >
           <div className="grid gap-5 sm:grid-cols-2">
             <Field
               label="Display name"
@@ -85,8 +100,9 @@ function SettingsForm({
               <Input id="name" name="name" required defaultValue={name} />
             </Field>
             <Field
-              label="Registered legal name"
+              label={words.legalNameField}
               htmlFor="legalName"
+              hint={individual ? words.legalNameHint : undefined}
               error={state.errors?.legalName}
             >
               <Input
@@ -98,8 +114,9 @@ function SettingsForm({
               />
             </Field>
             <Field
-              label="Trade name (optional)"
+              label={`${words.tradeName} (optional)`}
               htmlFor="tradeName"
+              hint={individual ? words.tradeNameHint : undefined}
               error={state.errors?.tradeName}
             >
               <Input
@@ -109,22 +126,28 @@ function SettingsForm({
                 onChange={(e) => fields.setTradeName(e.target.value)}
               />
             </Field>
-            <Field label="Business type" htmlFor="entityType" error={state.errors?.entityType}>
+            <Field
+              label="Business or individual"
+              htmlFor="entityType"
+              error={state.errors?.entityType}
+            >
               <EntityTypePicker state={fields} compact />
             </Field>
-            <Field
-              label="Registration date"
-              htmlFor="incorporationDate"
-              error={state.errors?.incorporationDate}
-            >
-              <Input
-                id="incorporationDate"
-                name="incorporationDate"
-                type="date"
-                value={fields.incorporationDate}
-                onChange={(e) => fields.setIncorporationDate(e.target.value)}
-              />
-            </Field>
+            {individual ? null : (
+              <Field
+                label="Registration date"
+                htmlFor="incorporationDate"
+                error={state.errors?.incorporationDate}
+              >
+                <Input
+                  id="incorporationDate"
+                  name="incorporationDate"
+                  type="date"
+                  value={fields.incorporationDate}
+                  onChange={(e) => fields.setIncorporationDate(e.target.value)}
+                />
+              </Field>
+            )}
           </div>
         </SettingsSection>
         <SettingsSection

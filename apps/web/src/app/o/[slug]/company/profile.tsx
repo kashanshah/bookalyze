@@ -1,6 +1,12 @@
 "use client";
 
-import { type IdentifierKind, identifierKind, JURISDICTIONS, PERSON_ROLES } from "@bookalyze/core";
+import {
+  entityWording,
+  type IdentifierKind,
+  identifierKind,
+  JURISDICTIONS,
+  PERSON_ROLES,
+} from "@bookalyze/core";
 import { Building2, Hash, Pencil, Plus, Trash2, UserRound } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -38,6 +44,8 @@ export type ProfileView = {
   legalName: string;
   tradeName: string | null;
   entityTypeLabel: string;
+  /** A person invoicing in their own name: no incorporation, and "Address" not "Registered address". */
+  individual: boolean;
   fiscalYearEnd: string;
   incorporationDate: string | null;
   jurisdiction: string | null;
@@ -134,6 +142,7 @@ export function ProfileScreen({ view }: { view: ProfileView }) {
     set(value);
   };
   const jurisdiction = JURISDICTIONS.find((j) => j.code === view.jurisdiction);
+  const words = entityWording(view.individual ? "individual" : null);
   const kindLabel = (i: ProfileView["identifiers"][number]) =>
     i.kind === "other" ? (i.label ?? "Other") : (identifierKind(i.kind)?.label ?? i.kind);
   const roleLabel = (r: string) => PERSON_ROLES.find((p) => p.key === r)?.label ?? r;
@@ -142,8 +151,12 @@ export function ProfileScreen({ view }: { view: ProfileView }) {
     <div className="grid gap-6">
       <Section
         icon={Building2}
-        title="Company details"
-        description="Who the company is legally, and where it's registered."
+        title={view.individual ? "Your details" : "Company details"}
+        description={
+          view.individual
+            ? "Your name and the address printed on your invoices."
+            : "Who the company is legally, and where it's registered."
+        }
         action={
           view.canEditDetails ? (
             <Button variant="outline" size="sm" onClick={() => open(setEditingDetails, true)}>
@@ -154,23 +167,29 @@ export function ProfileScreen({ view }: { view: ProfileView }) {
         }
       >
         <dl className="divide-y">
-          <Row label="Legal name" value={view.legalName} />
-          <Row label="Trade name" value={view.tradeName} />
-          <Row label="Type of business" value={view.entityTypeLabel} />
-          <Row label="Incorporated in" value={jurisdiction?.label} />
-          <Row
-            label="Date of incorporation"
-            value={
-              view.incorporationDate
-                ? formatDate(view.incorporationDate, view.locale, "long")
-                : null
-            }
-          />
+          <Row label={words.legalName} value={view.legalName} />
+          <Row label={words.tradeName} value={view.tradeName} />
+          <Row label="Type" value={view.entityTypeLabel} />
+          {view.individual ? null : (
+            <>
+              <Row label="Incorporated in" value={jurisdiction?.label} />
+              <Row
+                label="Date of incorporation"
+                value={
+                  view.incorporationDate
+                    ? formatDate(view.incorporationDate, view.locale, "long")
+                    : null
+                }
+              />
+            </>
+          )}
           <Row label="Financial year ends" value={view.fiscalYearEnd} />
-          <Row label="Registered address" value={view.registeredAddress} />
+          <Row label={words.address} value={view.registeredAddress} />
         </dl>
         <p className="border-t bg-muted/30 px-5 py-2.5 text-muted-foreground text-xs">
-          Legal name, trade name, type and financial year are changed in Company settings.
+          {view.individual
+            ? "Your name, business name, type and financial year are changed in Settings."
+            : "Legal name, trade name, type and financial year are changed in Company settings."}
         </p>
       </Section>
 
@@ -300,6 +319,7 @@ export function ProfileScreen({ view }: { view: ProfileView }) {
 }
 
 function DetailsForm({ view, onDone }: { view: ProfileView; onDone: () => void }) {
+  const words = entityWording(view.individual ? "individual" : null);
   const [jurisdiction, setJurisdiction] = useState(view.jurisdiction ?? "");
   const [incorporationDate, setIncorporationDate] = useState(view.incorporationDate ?? "");
   const [address, setAddress] = useState(view.registeredAddress ?? "");
@@ -321,48 +341,50 @@ function DetailsForm({ view, onDone }: { view: ProfileView; onDone: () => void }
               incorporationDate,
               registeredAddress: address,
             }),
-          "Company details saved",
+          view.individual ? "Details saved" : "Company details saved",
         );
       }}
     >
       <DialogHeader>
-        <DialogTitle>Company details</DialogTitle>
+        <DialogTitle>{view.individual ? "Your details" : "Company details"}</DialogTitle>
         <DialogDescription>
-          Where and when the company was incorporated sets which annual filings go on the calendar.
+          {view.individual
+            ? "The address printed on your invoices and other documents."
+            : "Where and when the company was incorporated sets which annual filings go on the calendar."}
         </DialogDescription>
       </DialogHeader>
-      <Field
-        label="Where is it incorporated?"
-        htmlFor="jurisdiction"
-        error={errors.jurisdiction}
-        hint={hint}
-      >
-        <Combobox
-          id="jurisdiction"
-          value={jurisdiction}
-          onChange={setJurisdiction}
-          placeholder="Choose a place…"
-          options={options.map((j) => ({ value: j.code, label: j.label }))}
-        />
-      </Field>
-      <Field
-        label="Date of incorporation"
-        htmlFor="incorporation-date"
-        error={errors.incorporationDate}
-        hint="The anniversary sets when the annual return is due."
-      >
-        <Input
-          id="incorporation-date"
-          type="date"
-          value={incorporationDate}
-          onChange={(e) => setIncorporationDate(e.target.value)}
-        />
-      </Field>
-      <Field
-        label="Registered address"
-        htmlFor="registered-address"
-        error={errors.registeredAddress}
-      >
+      {view.individual ? null : (
+        <>
+          <Field
+            label="Where is it incorporated?"
+            htmlFor="jurisdiction"
+            error={errors.jurisdiction}
+            hint={hint}
+          >
+            <Combobox
+              id="jurisdiction"
+              value={jurisdiction}
+              onChange={setJurisdiction}
+              placeholder="Choose a place…"
+              options={options.map((j) => ({ value: j.code, label: j.label }))}
+            />
+          </Field>
+          <Field
+            label="Date of incorporation"
+            htmlFor="incorporation-date"
+            error={errors.incorporationDate}
+            hint="The anniversary sets when the annual return is due."
+          >
+            <Input
+              id="incorporation-date"
+              type="date"
+              value={incorporationDate}
+              onChange={(e) => setIncorporationDate(e.target.value)}
+            />
+          </Field>
+        </>
+      )}
+      <Field label={words.address} htmlFor="registered-address" error={errors.registeredAddress}>
         <Textarea
           id="registered-address"
           rows={3}

@@ -1,4 +1,4 @@
-import { identifierKindsFor } from "@bookalyze/core";
+import { identifierKindsFor, isIndividual } from "@bookalyze/core";
 import { getEntityDetails, listIdentifiers, listPeople } from "@bookalyze/db";
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/shell/page-header";
@@ -34,7 +34,11 @@ export default async function CompanyProfilePage({
       <PageHeader
         eyebrow="Company"
         title="Profile"
-        description="The company's legal details, registration numbers and the people behind it, all in one place."
+        description={
+          isIndividual(profile.entityType)
+            ? "Your name, address and any tax or registration numbers, all in one place."
+            : "The company's legal details, registration numbers and the people behind it, all in one place."
+        }
       />
       <ProfileScreen
         view={{
@@ -44,6 +48,7 @@ export default async function CompanyProfilePage({
           country: profile.countryCode,
           legalName: profile.legalName,
           tradeName: profile.tradeName,
+          individual: isIndividual(profile.entityType),
           entityTypeLabel:
             ENTITY_TYPE_OPTIONS.find((o) => o.value === profile.entityType)?.label ??
             profile.entityType,

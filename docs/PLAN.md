@@ -101,7 +101,7 @@ Four markets are targeted, so nothing built now should assume Canada or the UAE:
 ### Organization settings (all editable in Settings → General)
 
 - **Location, currency, timezone, locale:** see above.
-- **Legal entity type:** corporation, sole proprietorship/establishment, partnership, LLC, nonprofit, and so on. It drives the **equity section** of the chart of accounts: a corporation gets Share Capital, Retained Earnings and Dividends; a sole establishment gets Owner's Capital and Owner's Drawings.
+- **Legal entity type:** corporation, sole proprietorship/establishment, individual, partnership, LLC, nonprofit, and so on. An **individual** is a person invoicing in their own name with no registered business: the app asks for their full name and address, never an incorporation date or jurisdiction, and says "you" rather than "the company" (`entityWording()` in core). It drives the **equity section** of the chart of accounts: a corporation gets Share Capital, Retained Earnings and Dividends; a sole establishment gets Owner's Capital and Owner's Drawings.
 - **First fiscal year start:** defaults to the incorporation date, so a company formed mid-year gets a correct **short first year** (e.g. 23 Jun – 31 Dec).
 - **Fiscal year end** is stored as month + day:
   - The default is 31 Dec (a calendar year).

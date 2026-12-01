@@ -5,6 +5,7 @@ import { z } from "zod";
 export const ENTITY_TYPE_OPTIONS = [
   { value: "corporation", label: "Corporation" },
   { value: "sole_proprietorship", label: "Sole proprietorship / establishment" },
+  { value: "individual", label: "Individual" },
   { value: "partnership", label: "Partnership" },
   { value: "llc", label: "LLC" },
   { value: "nonprofit", label: "Nonprofit" },
@@ -36,7 +37,7 @@ function isValidLocale(locale: string): boolean {
 
 export const orgProfileSchema = z
   .object({
-    legalName: z.string().trim().min(2, "Enter the legal name").max(200),
+    legalName: z.string().trim().min(2, "Enter the name").max(200),
     tradeName: z
       .string()
       .trim()
@@ -76,7 +77,9 @@ export const orgProfileSchema = z
     }
     const fyError = validateFiscalYearEnd(v.fiscalYearEndMonth, v.fiscalYearEndDay);
     if (fyError) ctx.addIssue({ code: "custom", path: ["fiscalYearEndDay"], message: fyError });
-  });
+  })
+  // A person has no registration date; the form hides it, and a stale value isn't kept.
+  .transform((v) => (v.entityType === "individual" ? { ...v, incorporationDate: undefined } : v));
 
 export type OrgProfileInput = z.infer<typeof orgProfileSchema>;
 
