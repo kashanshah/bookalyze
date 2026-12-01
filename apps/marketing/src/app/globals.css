@@ -116,6 +116,18 @@
   }
 }
 
+/* iOS Safari zooms the page into any field whose text is under 16px when it gets focus. Below the
+   sm breakpoint, form fields use 16px so typing on a phone keeps the page at its size. Unlayered on
+   purpose: it has to beat `text-sm` and friends, which live in Tailwind's utilities layer. The app
+   (apps/web) does the same per component with `text-base sm:text-sm`. */
+@media (max-width: 39.99rem) {
+  input:not([type="checkbox"], [type="radio"], [type="color"], [type="range"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
