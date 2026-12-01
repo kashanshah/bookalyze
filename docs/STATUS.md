@@ -1217,10 +1217,13 @@ steps and its column names; adding software is a data change in `IMPORT_SOURCES`
 
 - **Sold:** `SOLD_PACKAGE_KEYS` is every package now, so Checkout and the plan picker offer
   Invoicing (free), Invoicing Pro ($9/$90) and Books + Invoicing Pro ($15/$150).
-- **No card for free invoicing:** core `checkoutTerms(package, trialEnd, now)` decides what
-  Checkout asks. A paid package keeps `payment_method_collection: "always"` (the card is taken
-  now, even with a trial); a free one sends `if_required` and no trial. Stripe needs a $0 price
-  for this, and then shows no card form.
+- **No Checkout for free invoicing:** "Start free, no card" creates the $0 subscription with
+  Stripe's API (`createSubscription`, an idempotency key per company per minute) and records it
+  at once (`syncSubscription`), so there's no Stripe page and no "authorize to charge" wording.
+  Paid packages still go through Checkout; core `checkoutTerms` decides what it asks.
+- **Back from Checkout:** `/start/<slug>?checkout=done` calls `syncFromStripeAction` every 3s,
+  which reads the customer's subscriptions from Stripe and records them, so a slow or missing
+  webhook can't leave the owner waiting. After a minute it says to reload or contact support.
 - **The webhook** records a free subscription like any other (`parseLookupKey` already read the
   keys; the `subscription_items` check allowed them). A free-plan company is entitled to
   `invoicing` only; its other switched-on modules are read-only (`readOnlyModules`).

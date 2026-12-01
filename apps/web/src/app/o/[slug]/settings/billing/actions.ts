@@ -13,12 +13,15 @@ import { z } from "zod";
 import { productEvent } from "@/server/analytics";
 import { audit } from "@/server/audit";
 import { signupTrialDaysFor } from "@/server/billing";
+import { syncSubscription } from "@/server/billing-webhook";
 import { env } from "@/server/env";
 import { getOrgContext } from "@/server/org";
 import {
   createCheckoutSession,
   createCustomer,
   createPortalSession,
+  createSubscription,
+  listSubscriptions,
   pricesByLookupKey,
   StripeError,
   stripeConfigured,
@@ -31,6 +34,8 @@ export type BillingResult = { ok: true; url: string } | { ok: false; message: st
 export type CheckoutResult =
   | { ok: true; clientSecret: string }
   | { ok: true; url: string }
+  /** Free invoicing: started straight away, with no payment page. */
+  | { ok: true; started: true }
   | { ok: false; message: string };
 
 const selection = z.object({
@@ -90,6 +95,26 @@ export async function startCheckoutAction(slug: string, input: unknown): Promise
         });
       });
     }
+    if (isFreePackage(choice.package)) {
+      // $0 needs no card, so there's no payment page: Stripe records it and the company opens.
+      // The key stops a double tap from starting two (Stripe keeps keys for a day; a minute is
+      // enough here and lets someone start again after cancelling).
+      const subscription = await createSubscription({
+        customerId,
+        orgId: ctx.org.id,
+        priceId: prices.get(lookups[0] ?? "")?.id ?? "",
+        idempotencyKey: `free:${ctx.org.id}:${lookups[0]}:${Math.floor(Date.now() / 60_000)}`,
+      });
+      const result = await syncSubscription(subscription);
+      if (result !== "applied") {
+        return {
+          ok: false,
+          message: "Stripe didn't start the plan. Try again, or contact support.",
+        };
+      }
+      productEvent(ctx, "plan_started_free", { package: choice.package });
+      return { ok: true, started: true };
+    }
     const atSignUp = ctx.billing.entitlement.mode === "needs_card";
     const base = atSignUp
       ? `${env().BETTER_AUTH_URL}/start/${slug}`
@@ -135,6 +160,31 @@ export async function startCheckoutAction(slug: string, input: unknown): Promise
     };
   } catch (error) {
     if (error instanceof StripeError) return { ok: false, message: error.message };
+    throw error;
+  }
+}
+
+/**
+ * After Checkout: reads the company's subscriptions from Stripe and records them, so the company
+ * opens even when Stripe's webhook is slow or didn't arrive. Returns whether one is now recorded.
+ */
+export async function syncFromStripeAction(slug: string): Promise<{ ok: boolean }> {
+  const ctx = await getOrgContext(slug);
+  if (ctx.role !== "owner" || !stripeConfigured()) return { ok: false };
+  const customerId = ctx.billing.state.account?.stripeCustomerId;
+  if (!customerId) return { ok: false };
+  try {
+    const live = (await listSubscriptions(customerId)).filter(
+      (s) => s.status !== "canceled" && s.status !== "incomplete_expired",
+    );
+    let applied = false;
+    // Oldest first, so a paid plan that replaced free invoicing is recorded last.
+    for (const subscription of live.reverse()) {
+      if ((await syncSubscription(subscription)) === "applied") applied = true;
+    }
+    return { ok: applied };
+  } catch (error) {
+    if (error instanceof StripeError) return { ok: false };
     throw error;
   }
 }

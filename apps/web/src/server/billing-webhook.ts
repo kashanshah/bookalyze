@@ -181,6 +181,14 @@ async function cancelDuplicate(orgId: string, subscription: StripeSubscription) 
 }
 
 /**
+ * Records a subscription read from Stripe without waiting for its webhook: free invoicing
+ * started here, and the page people land on after Checkout. Same rules as the webhook.
+ */
+export async function syncSubscription(subscription: StripeSubscription): Promise<WebhookResult> {
+  return apply(subscription, new Date());
+}
+
+/**
  * One Stripe event. Subscriptions are applied as Stripe reports them (for Checkout, read fresh
  * from Stripe); a failed invoice starts the grace period and a paid one ends it.
  */

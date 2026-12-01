@@ -68,6 +68,8 @@ async function call<T>(
   version?: string,
   /** A connected account to act on (Stripe Connect's Stripe-Account header). */
   account?: string,
+  /** Stripe's Idempotency-Key: a repeated POST with the same key returns the first result. */
+  idempotencyKey?: string,
 ): Promise<T> {
   const key = stripeKey();
   if (!key) throw new StripeError("Billing isn't set up yet.");
@@ -80,6 +82,7 @@ async function call<T>(
       Authorization: `Bearer ${key}`,
       ...(version ? { "Stripe-Version": version } : {}),
       ...(account ? { "Stripe-Account": account } : {}),
+      ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
       ...(method === "POST" ? { "Content-Type": "application/x-www-form-urlencoded" } : {}),
     },
     body: method === "POST" ? body : undefined,
@@ -205,6 +208,40 @@ export type StripeSubscription = {
 
 export async function getSubscription(id: string) {
   return call<StripeSubscription>("GET", `/v1/subscriptions/${encodeURIComponent(id)}`);
+}
+
+/**
+ * Starts a subscription without Checkout: free invoicing's $0 price needs no card and no
+ * payment page, so it is created straight away.
+ */
+export async function createSubscription(input: {
+  customerId: string;
+  orgId: string;
+  priceId: string;
+  idempotencyKey: string;
+}) {
+  return call<StripeSubscription>(
+    "POST",
+    "/v1/subscriptions",
+    {
+      customer: input.customerId,
+      items: [{ price: input.priceId, quantity: 1 }],
+      metadata: { organization_id: input.orgId },
+    },
+    undefined,
+    undefined,
+    input.idempotencyKey,
+  );
+}
+
+/** A customer's subscriptions, newest first (every status). */
+export async function listSubscriptions(customerId: string) {
+  const result = await call<{ data: StripeSubscription[] }>("GET", "/v1/subscriptions", {
+    customer: customerId,
+    status: "all",
+    limit: 10,
+  });
+  return result.data;
 }
 
 /** Cancels a subscription now, e.g. free invoicing once a paid plan replaces it. */

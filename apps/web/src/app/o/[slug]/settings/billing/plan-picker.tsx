@@ -196,7 +196,10 @@ export function PlanPicker({
                 return;
               }
               track("Plan chosen", { plan: pkg, interval });
-              if ("url" in result) window.location.assign(result.url);
+              if ("started" in result) {
+                toast.success("You're on free invoicing.");
+                window.location.assign(`/o/${slug}`);
+              } else if ("url" in result) window.location.assign(result.url);
               else if (publishableKey) setClientSecret(result.clientSecret);
               else toast.error("The card form isn't set up. Reload the page and try again.");
             })
