@@ -4760,11 +4760,8 @@ test("free invoicing: signs up with no card, its books open read-only, then move
   await expect(page.getByText("No card needed", { exact: true })).toBeVisible();
   await expect(page.getByText(/Free forever.+for this company/)).toBeVisible();
   await expect(page.getByText("Just invoicing: free")).toHaveCount(0);
+  // $0 needs no card, so there's no payment page: the company opens straight away.
   await page.getByRole("button", { name: "Start free, no card" }).click();
-  await expect(page.getByRole("heading", { name: "Stripe test checkout" })).toBeVisible();
-  await expect(page.getByText("invoicing_free_month")).toBeVisible();
-  await expect(page.getByText("No card needed")).toBeVisible();
-  await page.getByRole("button", { name: "Start" }).click();
   await expect(page).toHaveURL(/\/o\/paper-lane-/);
 
   // Plan and billing: free invoicing, and the books already started behind it.
