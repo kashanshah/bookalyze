@@ -203,7 +203,8 @@ export async function openPortalAction(slug: string): Promise<BillingResult> {
   try {
     const session = await createPortalSession({
       customerId,
-      returnUrl: `${env().BETTER_AUTH_URL}/o/${slug}/settings/billing`,
+      // `portal=done` makes the page read the subscription back from Stripe on return.
+      returnUrl: `${env().BETTER_AUTH_URL}/o/${slug}/settings/billing?portal=done`,
     });
     return { ok: true, url: session.url };
   } catch (error) {

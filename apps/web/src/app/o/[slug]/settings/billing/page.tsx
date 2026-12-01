@@ -21,6 +21,7 @@ import {
 } from "@/server/stripe";
 import { PlanPicker } from "./plan-picker";
 import { PortalButton } from "./portal-button";
+import { SyncAfterPortal } from "./sync-after-portal";
 
 export const metadata: Metadata = { title: "Plan and billing" };
 
@@ -43,16 +44,23 @@ export default async function BillingPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ readonly?: string; checkout?: string; upgrade?: string }>;
+  searchParams: Promise<{
+    readonly?: string;
+    checkout?: string;
+    upgrade?: string;
+    portal?: string;
+  }>;
 }) {
   const { slug } = await params;
-  const { readonly, checkout, upgrade } = await searchParams;
+  const { readonly, checkout, upgrade, portal } = await searchParams;
   const ctx = await getOrgContext(slug);
   const { entitlement, readOnly, state } = ctx.billing;
   const owner = ctx.role === "owner";
   const configured = stripeConfigured();
   const subscription = state.subscription;
   const current = subscription && !["canceled", "incomplete_expired"].includes(subscription.status);
+  // Cancelled in Manage billing: it runs to the end of the period, then stops with no charge.
+  const ending = Boolean(current && subscription?.cancelAtPeriodEnd);
   // Free invoicing: nothing to renew, and every paid plan is a step up.
   const onFree = Boolean(current) && isFreePlan(state.items.map((i) => i.itemKey));
   const locale = ctx.profile?.locale ?? "en-CA";
@@ -79,6 +87,7 @@ export default async function BillingPage({
 
   return (
     <div className="grid max-w-4xl gap-6">
+      {portal === "done" && owner && configured ? <SyncAfterPortal slug={slug} /> : null}
       <PageHeader
         eyebrow="Settings"
         title="Plan and billing"
@@ -148,9 +157,11 @@ export default async function BillingPage({
               Free trial: {daysLeft} {daysLeft === 1 ? "day" : "days"} left
             </h2>
             <p className="text-muted-foreground text-sm">
-              {current
-                ? `Everything is included, with nothing held back, until ${trialEnds}. Your card is charged on ${chargeOn} for the plan below, unless you cancel before then in Manage billing.`
-                : `Everything is included, with nothing held back, until ${trialEnds}. Add a card and choose a plan to keep what you use; nothing is charged before ${chargeOn}.`}
+              {ending
+                ? `Everything is included, with nothing held back, until ${trialEnds}. You've cancelled, so nothing is charged; after that, choose a plan any time to keep what you use.`
+                : current
+                  ? `Everything is included, with nothing held back, until ${trialEnds}. Your card is charged on ${chargeOn} for the plan below, unless you cancel before then in Manage billing.`
+                  : `Everything is included, with nothing held back, until ${trialEnds}. Add a card and choose a plan to keep what you use; nothing is charged before ${chargeOn}.`}
             </p>
           </div>
         </section>
