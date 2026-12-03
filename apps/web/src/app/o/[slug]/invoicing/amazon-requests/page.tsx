@@ -126,7 +126,9 @@ export default async function AmazonRequestsPage({
                 : "No invoice yet";
               return (
                 <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
-                  <div className="min-w-0 flex-1">
+                  {/* A basis, not flex-1: with basis 0 the text squeezes to one word per line
+                      whenever the actions happen to fit beside it on a phone. */}
+                  <div className="min-w-0 grow basis-64">
                     <p className="flex flex-wrap items-center gap-2 font-medium text-sm">
                       <span className="tabular">{r.externalOrderId}</span>
                       <Badge variant={status.variant}>{status.label}</Badge>
@@ -136,7 +138,7 @@ export default async function AmazonRequestsPage({
                       {r.orderId ? "" : " · order not synced yet"}
                     </p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-1">
+                  <div className="-ms-2.5 flex flex-wrap items-center gap-1 sm:ms-0">
                     {admin ? (
                       <RequestActions slug={slug} requestId={r.id} status={r.status} />
                     ) : null}
