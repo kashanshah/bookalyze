@@ -3,7 +3,8 @@ import { jobStep, logInfo } from "@/server/log";
 import { runAllReviewRequests } from "@/server/reviews";
 
 /**
- * The hourly job (scheduled in vercel.json), so requests go out at the hour each company chose.
+ * Every 4 hours (vercel.json, in the same slot as the other jobs), so requests go out at the first
+ * run at or after the hour each company chose.
  * Vercel Cron calls this with "Authorization: Bearer $CRON_SECRET"; anything else is refused.
  * It plans automatic review requests for new orders, then sends the ones that are due.
  */

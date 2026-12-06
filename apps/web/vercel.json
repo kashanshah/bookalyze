@@ -3,23 +3,23 @@
   "crons": [
     {
       "path": "/api/cron/fx-rates",
-      "schedule": "15 22 * * 1-5"
+      "schedule": "0 0 * * 2-6"
     },
     {
       "path": "/api/cron/orders",
-      "schedule": "0,30 * * * *"
+      "schedule": "0 */4 * * *"
     },
     {
       "path": "/api/cron/review-requests",
-      "schedule": "0 * * * *"
+      "schedule": "0 */4 * * *"
     },
     {
       "path": "/api/cron/invoicing",
-      "schedule": "0 * * * *"
+      "schedule": "0 */4 * * *"
     },
     {
       "path": "/api/cron/listings",
-      "schedule": "30 * * * *"
+      "schedule": "0 */4 * * *"
     }
   ]
 }
