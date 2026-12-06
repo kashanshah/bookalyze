@@ -3,8 +3,8 @@ import { runInvoicingJob } from "@/server/invoicing-jobs";
 import { jobStep, logInfo } from "@/server/log";
 
 /**
- * The invoicing job, hourly on the :00 slot (vercel.json), with the review-request job, so the
- * database wakes once for both and sleeps in between. Vercel Cron calls it with
+ * The invoicing job, every 4 hours (vercel.json) in the same slot as the other jobs, so the
+ * database wakes once for all of them and sleeps in between. Vercel Cron calls it with
  * "Authorization: Bearer $CRON_SECRET"; anything else is refused. It makes recurring invoices,
  * adds late fees and sends payment reminders for companies that have something due.
  */

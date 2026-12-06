@@ -298,8 +298,9 @@ Real company details are entered in the app and never committed.
 - **Web:**
   - `server/fx.ts` has `syncBankOfCanada()`, using the Valet API with 14 currencies, and
     `suggestRate()`, which fetches the missing week on demand for back-dated entries.
-  - `/api/cron/fx-rates` is scheduled weekdays at 22:15 UTC by `apps/web/vercel.json`. It needs
-    `CRON_SECRET`.
+  - `/api/cron/fx-rates` (the daily job) is scheduled Tuesday to Saturday at 00:00 UTC by
+    `apps/web/vercel.json`, after the Bank of Canada's weekday rates are out and in the same slot as
+    the 4-hourly jobs, so the database wakes once for both. It needs `CRON_SECRET`.
   - The `RateField` component pre-fills the Bank of Canada or fixed rate on transactions and
     journal entries. It follows the date until the person types their own rate.
   - Transfers between currencies ask for "Amount sent" and "Amount received" and show the bank's
@@ -834,8 +835,8 @@ steps and its column names; adding software is a data change in `IMPORT_SOURCES`
     while the budget lasts, then stops with `more: true`.
 - **Runs:** "Bring in new orders" (`syncOrdersAction`, any member, 20 s per call; the button
   calls again while `more`, up to 30 rounds, refreshing the list) and the order job
-  `/api/cron/orders`, every half hour (on the hour and half past, with the hourly jobs, so the
-  database sleeps in between; it was every 5 minutes) (`syncAllOrders`, 220 s; passes of at most 60 s per channel, then leftover time to channels still with more;
+  `/api/cron/orders`, every 4 hours (00, 04, 08… UTC, with the other jobs, so the database wakes
+  six times a day and sleeps in between; it was every 5 minutes, then every half hour) (`syncAllOrders`, 220 s; passes of at most 60 s per channel, then leftover time to channels still with more;
   over `syncable_sales_channels()`; route `maxDuration = 300`). Amazon allows about one order's
   items every 2 s, so a first sync of thousands of orders takes a few hours, on its own. Orders
   aren't listed again within 10 minutes of the last listing (`FRESH_MS`); items carry on.
@@ -1153,7 +1154,7 @@ steps and its column names; adding software is a data change in `IMPORT_SOURCES`
   (`/api/o/[slug]/invoicing/customers/[id]/statement`) and email.
 - **Settings → Sending and reminders:** reminders on or off and their days (Pro), late fees (Pro),
   saved emails per kind (Pro; free invoicing can still edit each send), send me a copy.
-- **Job:** `/api/cron/invoicing`, hourly at :00 (`vercel.json`), `runInvoicingJob` over
+- **Job:** `/api/cron/invoicing`, every 4 hours with the other jobs (`vercel.json`), `runInvoicingJob` over
   `invoicing_due_orgs()` with a system context (`loadSystemOrgContext`, no user): recurring
   first, then late fees, then reminders.
 - **API and MCP:** `send_document`, `create_recurring_invoice`, `customer_statement` and
@@ -1622,7 +1623,8 @@ Branch `claude/pay-now-toggle`. No migration: an invoice that turns it off keeps
   lasts, then refund check → GET actions → POST. Not offered yet: tried again a day later, up to
   5 tries; errors retry an hour later. One request row per order (`review_requests`, unique
   `order_id`); a sent row is never overwritten (`recordReviewOutcome`).
-- **Runs:** the hourly job `/api/cron/review-requests` ("5 * * * *" in `apps/web/vercel.json`,
+- **Runs:** the job `/api/cron/review-requests` (every 4 hours, "0 */4 * * *" in `apps/web/vercel.json`,
+  so a request goes out at the first run at or after its send hour,
   `CRON_SECRET`, 240 s, at most 60 s per company, over the security-definer
   `review_request_orgs()`), and the buttons (`askReviewsAction`, 45 s per call; the client calls
   again while `more`, up to 20 rounds). Orders still come in daily, so new deliveries are
@@ -2468,7 +2470,8 @@ Branch `claude/pay-now-toggle`. No migration: an invoice that turns it off keeps
   other sellers, and at most 25 products (`MAX_HOURLY_WATCHES`); 200 watches in total. A failed
   look retries in an hour; a switched-off channel or bad credentials retries in a day. A
   throttle stops that run without marking the product done.
-- **Job:** `/api/cron/listings` at minute 20 (`vercel.json`), 45 s budget, up to 20 due watches
+- **Job:** `/api/cron/listings` every 4 hours with the other jobs (`vercel.json`; an "Hourly" watch is
+  checked at most every 4 hours until the schedule is tightened again), 45 s budget, up to 20 due watches
   per company, 400 ms between calls. Companies come from `listing_watch_orgs()` (security
   definer), then each company is opened with `withOrg`.
 - **Schema** (migration `0037_listing_watches`): `listing_watches` (unique per company, channel
