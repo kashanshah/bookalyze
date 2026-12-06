@@ -3,7 +3,10 @@ import { checkDueListingWatches } from "@/server/listing-watch";
 import { jobStep, logInfo } from "@/server/log";
 
 /**
- * The listing watch job, every 4 hours with the other jobs (vercel.json). Vercel Cron calls it with
+ * Not scheduled on its own any more: /api/cron/regular (twice a day) and the catch-up when someone
+ * opens the app run the same work (server/background.ts). Kept for running by hand with CRON_SECRET.
+ *
+ * The listing watch job. Vercel Cron calls it with
  * "Authorization: Bearer $CRON_SECRET"; anything else is refused. It checks products that are
  * due and emails owners and admins when something changed.
  */

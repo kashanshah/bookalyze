@@ -6,20 +6,8 @@
       "schedule": "0 0 * * 2-6"
     },
     {
-      "path": "/api/cron/orders",
-      "schedule": "0 */4 * * *"
-    },
-    {
-      "path": "/api/cron/review-requests",
-      "schedule": "0 */4 * * *"
-    },
-    {
-      "path": "/api/cron/invoicing",
-      "schedule": "0 */4 * * *"
-    },
-    {
-      "path": "/api/cron/listings",
-      "schedule": "0 */4 * * *"
+      "path": "/api/cron/regular",
+      "schedule": "0 0,12 * * *"
     }
   ]
 }

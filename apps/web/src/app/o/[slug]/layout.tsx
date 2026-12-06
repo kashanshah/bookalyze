@@ -6,6 +6,7 @@ import { AnalyticsIdentity } from "@/components/growth/product-analytics";
 import { MobileNav } from "@/components/shell/mobile-nav";
 import { Sidebar, SidebarContent } from "@/components/shell/sidebar";
 import { HelpButton } from "@/components/support/help-button";
+import { catchUpOnVisit } from "@/server/background";
 import { readOnlyLabels } from "@/server/billing";
 import { getOrgContext, listUserOrgs } from "@/server/org";
 import { isSupportAgent } from "@/server/support";
@@ -22,6 +23,9 @@ export default async function OrgLayout({
   // Created since sign-up asks for a card, and no plan chosen yet: finish that first.
   if (ctx.billing.entitlement.mode === "needs_card") redirect(`/start/${slug}`);
   const orgs = await listUserOrgs(ctx.session.user.id);
+  // Background work (orders, review requests, recurring invoices, listing watches) runs twice a day;
+  // opening the app runs it too, after the page is sent, when it's been over 4 hours.
+  catchUpOnVisit();
   // The trial, while no card or plan has been given: owners are asked on every page.
   const trialLeft = trialDaysLeft(ctx.billing.entitlement.trialEndsOn);
   const trialEnding =

@@ -10,6 +10,7 @@ export * from "./growth";
 export * from "./imports";
 export * from "./inventory";
 export * from "./invoicing";
+export * from "./jobs";
 export * from "./organization";
 export * from "./product-reviews";
 export * from "./reconciliation";

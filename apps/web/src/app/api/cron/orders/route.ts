@@ -5,8 +5,10 @@ import { jobStep, logInfo } from "@/server/log";
 import { runWalmartAdsJob } from "@/server/walmart-ads-sync";
 
 /**
- * The order job, every 4 hours (vercel.json; in the same slot as the other jobs, so the database
- * wakes six times a day and sleeps in between). Vercel Cron calls it with
+ * Not scheduled on its own any more: /api/cron/regular (twice a day) and the catch-up when someone
+ * opens the app run the same work (server/background.ts). Kept for running by hand with CRON_SECRET.
+ *
+ * The order job. Vercel Cron calls it with
  * "Authorization: Bearer $CRON_SECRET"; anything else is refused. It brings in new and changed
  * Amazon orders, then the items of orders still without them (Amazon allows about one order's
  * items every 2 seconds, so a large first sync carries on run after run). The budget ends each

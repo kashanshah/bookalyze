@@ -3,8 +3,10 @@ import { runInvoicingJob } from "@/server/invoicing-jobs";
 import { jobStep, logInfo } from "@/server/log";
 
 /**
- * The invoicing job, every 4 hours (vercel.json) in the same slot as the other jobs, so the
- * database wakes once for all of them and sleeps in between. Vercel Cron calls it with
+ * Not scheduled on its own any more: /api/cron/regular (twice a day) and the catch-up when someone
+ * opens the app run the same work (server/background.ts). Kept for running by hand with CRON_SECRET.
+ *
+ * The invoicing job. Vercel Cron calls it with
  * "Authorization: Bearer $CRON_SECRET"; anything else is refused. It makes recurring invoices,
  * adds late fees and sends payment reminders for companies that have something due.
  */
