@@ -1125,6 +1125,20 @@ export async function hasOrders(tx: Transaction) {
   return Boolean(row);
 }
 
+/**
+ * The channels the Orders list can be narrowed to: every channel with orders on show (Noon's,
+ * brought in by upload, included), by name.
+ */
+export async function orderFilterChannels(tx: Transaction) {
+  return tx
+    .select({ id: salesChannels.id, name: salesChannels.name })
+    .from(salesChannels)
+    .where(
+      sql`exists (select 1 from ${orders} o where o.channel_id = ${salesChannels.id}) and (${salesChannels.connectionId} is null or exists (select 1 from ${connections} c where c.id = ${salesChannels.connectionId} and c.status <> 'disconnected'))`,
+    )
+    .orderBy(asc(salesChannels.name));
+}
+
 /** Channels orders are being brought in for (switched on, started, connection has credentials). */
 export async function orderSyncChannels(tx: Transaction) {
   return tx
