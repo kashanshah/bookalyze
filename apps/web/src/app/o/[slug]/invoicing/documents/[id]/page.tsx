@@ -245,7 +245,8 @@ export default async function DocumentPage({
           ) : null}
         </div>
 
-        <aside className="grid content-start gap-8">
+        {/* One column no wider than the panel: long payment references wrap instead of widening it. */}
+        <aside className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-8">
           {payments.length > 0 ? (
             <section className="grid gap-3">
               <h2 className="font-semibold text-sm">Payments</h2>

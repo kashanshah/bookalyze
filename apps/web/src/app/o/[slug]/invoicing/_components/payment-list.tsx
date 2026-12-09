@@ -60,7 +60,7 @@ export function PaymentList({
   return (
     <ul className="divide-y rounded-xl border">
       {payments.map((p) => (
-        <li key={p.id} className="flex items-center justify-between gap-3 px-4 py-3">
+        <li key={p.id} className="flex items-start justify-between gap-3 px-4 py-3">
           <div className="min-w-0">
             <p className="text-sm">
               {rowLabel({
@@ -69,12 +69,12 @@ export function PaymentList({
                 fromDeposit: Boolean(p.fromDeposit),
               })}
             </p>
-            <p className="truncate text-muted-foreground text-xs">
+            <p className="break-words text-muted-foreground text-xs">
               {p.paidOnLabel}
               {p.reference ? ` · ${p.reference}` : ""}
             </p>
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1">
             <Amount value={p.amount} currency={currency} locale={locale} className="text-sm" />
             {canRemove && !p.fromCredit && p.method !== "discount" ? (
               <Button
