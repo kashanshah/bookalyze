@@ -1,8 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { POSTS } from "../content/blog";
+import { COMPARISONS } from "../content/comparisons";
 import { FEATURES } from "../content/features";
 import { GUIDES, guide } from "../content/guides";
-import { featureMarkdown, guideMarkdown, llmsFullTxt, llmsTxt } from "./markdown";
+import {
+  comparisonMarkdown,
+  featureMarkdown,
+  guideMarkdown,
+  llmsFullTxt,
+  llmsTxt,
+} from "./markdown";
 
 describe("markdown for AI assistants", () => {
   it("writes a guide's sections, tables, steps, notes and related guides", () => {
@@ -38,5 +45,15 @@ describe("markdown for AI assistants", () => {
     }
     // A table cell's own "|" doesn't break the table.
     expect(full).not.toMatch(/\| [^|\n]*[^\\]\|[^ |\n]/);
+  });
+
+  it("writes each comparison with its table, and lists it in llms.txt", () => {
+    const index = llmsTxt("https://example.test");
+    for (const c of COMPARISONS) {
+      const md = comparisonMarkdown(c, "https://example.test");
+      expect(md).toContain(`| | Bookalyze | ${c.name} |`);
+      expect(md).toContain("| Noon (UAE, Saudi Arabia, Egypt) | Yes | No |");
+      expect(index).toContain(`(https://example.test/compare/${c.slug}.md)`);
+    }
   });
 });

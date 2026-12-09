@@ -8,6 +8,7 @@ import {
   SETUP_STEPS,
 } from "../content/ai-invoicing";
 import { POSTS, type Post } from "../content/blog";
+import { type Cell, COMPARISONS, type Comparison } from "../content/comparisons";
 import { COUNTRIES } from "../content/countries";
 import type { Feature } from "../content/features";
 import { FEATURES } from "../content/features";
@@ -115,6 +116,47 @@ export function featureMarkdown(f: Feature, base = SITE_URL): string {
       return g ? [`- [${g.title}](${guideUrl(slug, base)}.md)`] : [];
     }),
     "",
+  ].join("\n");
+}
+
+const yesNo = (c: Cell) => cell(c === true ? "Yes" : c === false ? "No" : c);
+const compareUrl = (slug: string, base: string) => `${base}/compare/${slug}`;
+
+/** A comparison page as Markdown: the table, who should pick which, and the questions. */
+export function comparisonMarkdown(c: Comparison, base = SITE_URL): string {
+  return [
+    `# ${c.heading}`,
+    "",
+    `> ${c.lead}`,
+    "",
+    `Web page: ${compareUrl(c.slug, base)}`,
+    "",
+    c.intro,
+    "",
+    ...c.pick.flatMap((p) => [`## ${p.who}`, "", ...p.when.map((w) => `- ${w}`), ""]),
+    "## Side by side",
+    "",
+    c.checked,
+    "",
+    ...c.table.flatMap((g) => [
+      `### ${g.title}`,
+      "",
+      `| | Bookalyze | ${c.name} |`,
+      "| --- | --- | --- |",
+      ...g.rows.map((r) => `| ${cell(r.feature)} | ${yesNo(r.us)} | ${yesNo(r.them)} |`),
+      "",
+    ]),
+    ...c.sections.flatMap((s) => [
+      `## ${s.title}`,
+      "",
+      s.body,
+      "",
+      ...s.points.map((p) => `- ${p}`),
+      "",
+    ]),
+    "## Questions",
+    "",
+    ...c.faq.flatMap((q) => [`### ${q.q}`, "", q.a, ""]),
   ].join("\n");
 }
 
@@ -237,6 +279,12 @@ export function llmsTxt(base = SITE_URL): string {
     "",
     ...FEATURES.map((f) => `- [${f.name}](${featureUrl(f.slug, base)}.md): ${f.tagline}`),
     "",
+    "## Comparisons",
+    "",
+    ...COMPARISONS.map(
+      (c) => `- [Bookalyze vs ${c.name}](${compareUrl(c.slug, base)}.md): ${c.description}`,
+    ),
+    "",
     "## Blog",
     "",
     ...POSTS.map((p) => `- [${p.title}](${postUrl(p.slug, base)}): ${p.summary}`),
@@ -262,6 +310,7 @@ export function llmsFullTxt(base = SITE_URL): string {
     "",
     ...GUIDES.flatMap((g) => [guideMarkdown(g, base), "---", ""]),
     ...FEATURES.flatMap((f) => [featureMarkdown(f, base), "---", ""]),
+    ...COMPARISONS.flatMap((c) => [comparisonMarkdown(c, base), "---", ""]),
     ...POSTS.flatMap((p) => [postMarkdown(p, base), "---", ""]),
   ].join("\n");
 }

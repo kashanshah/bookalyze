@@ -159,6 +159,7 @@ export const SITE_FOOTER_COLUMNS: readonly { title: string; links: readonly Site
     links: [
       { label: "Guides", on: "site", path: "/guides" },
       { label: "Blog", on: "site", path: "/blog" },
+      { label: "Bookalyze vs A2X", on: "site", path: "/compare/a2x" },
       {
         label: "Connect ChatGPT, Claude or Gemini",
         on: "site",

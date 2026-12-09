@@ -35,6 +35,7 @@ const nextConfig: NextConfig = {
         { source: "/ingest/:path*", destination: "https://us.i.posthog.com/:path*" },
         { source: "/guides/:slug.md", destination: "/guides-md/:slug" },
         { source: "/features/:slug.md", destination: "/features-md/:slug" },
+        { source: "/compare/:slug.md", destination: "/compare-md/:slug" },
       ],
       fallback: [],
     };
