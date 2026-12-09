@@ -1,4 +1,5 @@
 import { POSTS } from "../content/blog";
+import { COMPARISONS } from "../content/comparisons";
 import { COUNTRIES } from "../content/countries";
 import { FEATURES } from "../content/features";
 import { GUIDES } from "../content/guides";
@@ -26,6 +27,8 @@ export function sitemapEntries(base = SITE_URL): SitemapEntry[] {
     ...MARKETPLACES.map((m) => ({ path: `/marketplaces/${m.slug}`, priority: 0.8 })),
     { path: "/sellers", priority: 0.7 },
     ...COUNTRIES.map((c) => ({ path: `/sellers/${c.slug}`, priority: 0.8 })),
+    { path: "/compare", priority: 0.6 },
+    ...COMPARISONS.map((c) => ({ path: `/compare/${c.slug}`, priority: 0.7 })),
     { path: "/guides", priority: 0.7 },
     ...GUIDES.map((g) => ({ path: `/guides/${g.slug}`, priority: 0.6 })),
     { path: "/blog", priority: 0.6, lastModified: latestPost },

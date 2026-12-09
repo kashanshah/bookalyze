@@ -2168,6 +2168,12 @@ Branch `claude/pay-now-toggle`. No migration: an invoice that turns it off keeps
   collected on our own site, so G2's stars never go in the markup. Tests: core
   `product-reviews.test.ts`, db `product-reviews.test.ts` (RLS), marketing
   `structured-data.test.ts`.
+- **Comparison pages (2026-12-09):** `/compare` and `/compare/<slug>` from
+  `content/comparisons.ts` (first: A2X): who should pick which, a feature table (stacked cards
+  under `md`), sections, questions, guides. Each also at `/compare/<slug>.md` and in llms.txt,
+  llms-full.txt and the sitemap; "Bookalyze vs A2X" is in the footer. Every claim about the other
+  tool comes from its own site on the date in `checked`; recheck prices when either side changes
+  them, and keep our side true to this file.
 - **Vercel Analytics events** (custom events need Vercel Pro; otherwise they're ignored):
   `Start free` on the site (any link to `/sign-up`, with the page and header/footer/page),
   `Sign up` (email form), `Plan chosen` (plan, interval) and `Card given` (back from Checkout).
