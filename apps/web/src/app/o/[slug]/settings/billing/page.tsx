@@ -91,7 +91,7 @@ export default async function BillingPage({
       <PageHeader
         eyebrow="Settings"
         title="Plan and billing"
-        description={`What ${ctx.org.name} pays for. Each company has its own plan; people, orders and marketplaces are unlimited.`}
+        description={`What ${ctx.org.name} pays for. Each company has its own plan; orders and marketplaces are unlimited, and so are people on any paid plan (free invoicing is for one person).`}
       />
 
       {blocked ? (

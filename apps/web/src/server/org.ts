@@ -6,6 +6,7 @@ import {
   getPlan,
   isModuleKey,
   type ModuleKey,
+  memberLimit,
   type Plan,
 } from "@bookalyze/core";
 import { getDb, schema, withOrg } from "@bookalyze/db";
@@ -171,6 +172,12 @@ export async function loadSystemOrgContext(orgId: string): Promise<OrgContext | 
     activeModules: activeModules(plan, enabledModules),
     billing,
   };
+}
+
+/** How many people may belong to the company (core `memberLimit`), or null for no limit. */
+export async function companyMemberLimit(orgId: string): Promise<number | null> {
+  const ctx = await loadSystemOrgContext(orgId);
+  return ctx ? memberLimit(ctx.billing.entitlement) : null;
 }
 
 /** Whether a context is a system one (a job or a public link), not a signed-in person. */

@@ -511,6 +511,18 @@ export function effectiveEnabledModules(
   return out;
 }
 
+/** People a company on free invoicing (or with no plan) may have: its owner alone. */
+export const FREE_MEMBER_LIMIT = 1;
+
+/**
+ * How many people may belong to a company, or null for no limit. Free invoicing (or no plan at
+ * all) is for one person; any paid plan, early access and the trial take the limit away. Members
+ * already there stay: the limit only stops new ones joining.
+ */
+export function memberLimit(entitlement: Pick<Entitlement, "modules">): number | null {
+  return entitlement.modules.some((m) => m !== "invoicing") ? null : FREE_MEMBER_LIMIT;
+}
+
 /** Modules switched on but not paid for: they open read-only. */
 export function readOnlyModules(
   enabled: readonly ModuleKey[],

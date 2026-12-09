@@ -1526,6 +1526,16 @@ Branch `claude/invoice-line-na`. No migration: the choice lives in `document_lin
   links to Settings → Custom fields. The preview sample gives every priced line made-up values.
 - Dev: `/dev/invoice-designer` has two line fields (`?fields=0` for none).
 
+### Team members: free invoicing is for one person (2026-12-09)
+
+`memberLimit(entitlement)` (core billing) is `FREE_MEMBER_LIMIT` = 1 when the company has nothing
+beyond free Invoicing (or no plan), and no limit on any paid plan, early access or the trial. It's
+sold as an Invoicing Pro point ("Your team", feature `invoicing.team`). Enforced by Better Auth's
+`membershipLimit` (via `companyMemberLimit` in server/org.ts) whenever someone joins, so an
+invitation sent on a paid plan can't be used after it ends; the invite action also counts pending
+invitations. Members already there stay. The Team members page shows an upgrade card in place of
+the invite form once the one place is taken.
+
 ### Invoicing Pro: badge, and what happens when Pro ends (2026-12-01)
 
 - **Badge:** `DEFAULT_DESIGN.badge` is now `false`, so the built-in templates (and new designs)
