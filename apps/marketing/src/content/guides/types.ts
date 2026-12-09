@@ -1,6 +1,6 @@
 /**
  * The guides (bookalyze.com/guides): how Bookalyze works, written for sellers. Each guide is
- * data, so the index can search it and every guide looks the same. Text may use **bold**.
+ * data, so the index can search it and every guide looks the same. Text may use **bold** and [links](https://…) to other sites.
  * Keep every guide true to the app (docs/STATUS.md): name screens the way the app does
  * ("Commerce → Settlements"), and say what isn't built yet rather than leave it out.
  */

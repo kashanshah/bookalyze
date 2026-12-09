@@ -21,6 +21,22 @@ describe("structured data", () => {
     const org = organization(BASE);
     expect(org["@id"]).toBe(`${BASE}/#organization`);
     expect(org.legalName).toBe("Teknoffice Technologies Inc.");
+    expect(org.sameAs).toEqual([
+      "https://www.g2.com/products/bookalyze/reviews",
+      "https://www.saashub.com/bookalyze",
+    ]);
+    expect(org.parentOrganization).toEqual({
+      "@type": "Organization",
+      name: "Teknoffice Technologies Inc.",
+      url: "https://www.teknoffice.com",
+      sameAs: ["https://www.linkedin.com/company/teknoffice/"],
+    });
+    expect(org.founder).toEqual({
+      "@type": "Person",
+      name: "Kashan Shah",
+      url: "https://www.kashanshah.com",
+      sameAs: ["https://www.linkedin.com/in/kashanshah/", "https://github.com/kashanshah"],
+    });
     expect(website(BASE).publisher).toEqual({ "@id": `${BASE}/#organization` });
     expect(softwareApplication(BASE).publisher).toEqual({ "@id": `${BASE}/#organization` });
   });

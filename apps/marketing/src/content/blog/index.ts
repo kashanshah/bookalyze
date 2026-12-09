@@ -6,6 +6,7 @@ import { GET_PAID_FASTER } from "./get-paid-faster";
 import { HOW_TO_CREATE_INVOICES_WITH_AI_AGENTS } from "./how-to-create-invoices-with-ai-agents";
 import { INTRODUCING_INVOICING } from "./introducing-invoicing";
 import { INVOICING_WITH_CLAUDE } from "./invoicing-with-claude";
+import { KAZOMO_CUSTOMER_STORY } from "./kazomo-customer-story";
 import type { Post } from "./types";
 import { UAE_TAX_INVOICE_REQUIREMENTS } from "./uae-tax-invoice-requirements";
 
@@ -13,6 +14,7 @@ export type { Post } from "./types";
 
 /** Every post, newest first. */
 export const POSTS: readonly Post[] = [
+  KAZOMO_CUSTOMER_STORY,
   HOW_TO_CREATE_INVOICES_WITH_AI_AGENTS,
   INVOICING_WITH_CLAUDE,
   CHATGPT_INVOICE_GENERATOR_VS_REAL_INVOICING,

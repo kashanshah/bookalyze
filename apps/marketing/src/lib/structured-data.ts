@@ -5,7 +5,7 @@
  * show (pricing.ts, FAQs, guides), so the two can't drift apart.
  */
 
-import { ratingSummary } from "@bookalyze/core";
+import { ratingSummary, SITE_COMPANY } from "@bookalyze/core";
 import { INVOICING_FREE, INVOICING_PRO, PACKAGES, REVIEWS_ONLY } from "../content/pricing";
 import type { SiteReview } from "./reviews";
 import { CONTACT_EMAIL, SIGN_UP_URL, SITE_URL } from "./site";
@@ -23,6 +23,22 @@ export const LISTINGS = [
   "https://www.saashub.com/bookalyze",
 ] as const;
 
+/** The company that owns Bookalyze, and its pages elsewhere. */
+export const PARENT_ORGANIZATION = {
+  "@type": "Organization",
+  name: SITE_COMPANY.name,
+  url: SITE_COMPANY.url,
+  sameAs: ["https://www.linkedin.com/company/teknoffice/"],
+} as const;
+
+/** Who started Bookalyze, and his pages elsewhere. */
+export const FOUNDER = {
+  "@type": "Person",
+  name: "Kashan Shah",
+  url: "https://www.kashanshah.com",
+  sameAs: ["https://www.linkedin.com/in/kashanshah/", "https://github.com/kashanshah"],
+} as const;
+
 export const DESCRIPTION =
   "Free invoicing for any business, and accounting for Amazon, Walmart, Noon and eBay sellers: settlements posted to the books, payouts matched to bank deposits, stock and FIFO cost of goods sold, profit per channel and per product after ads, for several companies in several countries.";
 
@@ -32,7 +48,7 @@ export function organization(base = SITE_URL): JsonLdObject {
     "@type": "Organization",
     "@id": id("organization", base),
     name: "Bookalyze",
-    legalName: "Teknoffice Technologies Inc.",
+    legalName: SITE_COMPANY.name,
     url: base,
     logo: `${base}/apple-touch-icon.png`,
     email: CONTACT_EMAIL,
@@ -45,6 +61,8 @@ export function organization(base = SITE_URL): JsonLdObject {
       addressCountry: "CA",
     },
     sameAs: [...LISTINGS],
+    parentOrganization: PARENT_ORGANIZATION,
+    founder: FOUNDER,
   };
 }
 

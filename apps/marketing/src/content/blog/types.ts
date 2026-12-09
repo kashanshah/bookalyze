@@ -1,13 +1,15 @@
 import type { Block } from "../guides/types";
 
 /**
- * The blog (bookalyze.com/blog): articles about invoicing, tax and getting paid, written to be
- * useful on their own. Posts reuse the guides' blocks (`p`, `list`, `table`, `note`…, with
- * **bold**), so they render and turn into Markdown the same way.
+ * The blog (bookalyze.com/blog): articles about invoicing, tax, getting paid and selling online,
+ * written to be useful on their own, and customer stories. Posts reuse the guides' blocks (`p`,
+ * `list`, `table`, `note`…, with **bold** and [links](https://…) to other sites), so they render
+ * and turn into Markdown the same way.
  *
  * Honesty rule (as for guides): say only what Bookalyze does, or what it is launching, in plain
- * words; never invent statistics, customers or quotes; be fair to other products; say when tax
- * rules should be checked with an adviser, and date the facts.
+ * words; never invent statistics, customers or quotes (a customer story uses only facts the
+ * customer gave us, and says so when the customer is our own business); be fair to other
+ * products; say when tax rules should be checked with an adviser, and date the facts.
  */
 export type Post = {
   slug: string;

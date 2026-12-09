@@ -183,6 +183,12 @@ export const SITE_FOOTER_COLUMNS: readonly { title: string; links: readonly Site
   { title: "Company", links: [TERMS, PRIVACY] },
 ];
 
+/** The company that makes Bookalyze, named (and linked) in the footer's copyright line. */
+export const SITE_COMPANY = {
+  name: "Teknoffice Technologies Inc.",
+  url: "https://www.teknoffice.com",
+} as const;
+
 export const SITE_TAGLINE =
   "Accounting built for Amazon, Walmart and Noon sellers, and eBay too, for every company you run. Works inside ChatGPT, Claude and Gemini.";
 

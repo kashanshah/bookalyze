@@ -23,4 +23,11 @@ describe("blog", () => {
       }
     }
   });
+
+  it("keeps the Kazomo customer story, with one link to Kazomo's own site", () => {
+    const story = post("kazomo-customer-story");
+    expect(story).toBeDefined();
+    const text = JSON.stringify(story?.sections);
+    expect(text.match(/\]\(https:\/\/www\.kazomo\.com\)/g)).toHaveLength(1);
+  });
 });
