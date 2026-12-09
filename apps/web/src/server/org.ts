@@ -10,7 +10,7 @@ import {
   type Plan,
 } from "@bookalyze/core";
 import { getDb, schema, withOrg } from "@bookalyze/db";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, count, eq, gt } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { loadOrgBilling, type OrgBilling } from "./billing";
@@ -178,6 +178,25 @@ export async function loadSystemOrgContext(orgId: string): Promise<OrgContext | 
 export async function companyMemberLimit(orgId: string): Promise<number | null> {
   const ctx = await loadSystemOrgContext(orgId);
   return ctx ? memberLimit(ctx.billing.entitlement) : null;
+}
+
+/** People in the company and invitations still waiting, which count towards the limit. */
+export async function companyTeamSize(orgId: string): Promise<number> {
+  const db = getDb();
+  const [[members], [invited]] = await Promise.all([
+    db.select({ n: count() }).from(schema.member).where(eq(schema.member.organizationId, orgId)),
+    db
+      .select({ n: count() })
+      .from(schema.invitation)
+      .where(
+        and(
+          eq(schema.invitation.organizationId, orgId),
+          eq(schema.invitation.status, "pending"),
+          gt(schema.invitation.expiresAt, new Date()),
+        ),
+      ),
+  ]);
+  return (members?.n ?? 0) + (invited?.n ?? 0);
 }
 
 /** Whether a context is a system one (a job or a public link), not a signed-in person. */

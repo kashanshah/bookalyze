@@ -22,7 +22,7 @@ const REVIEWED_DIRECT_USE = [
   "server/banking.ts", // syncable_connections() for the daily job; the rest runs in withOrg()
   "server/compliance.ts", // organization, member, user for the daily reminders; the rest in withOrg()
   "server/fx.ts", // fx_rates (reference data)
-  "server/org.ts", // member, organization
+  "server/org.ts", // member, organization, invitation (team size)
   "server/organizations.ts", // organization
   "server/settlement-posting.ts", // organization for the daily job; the rest in withOrg()
   "server/noon-daily.ts", // organization for the daily job; the rest in withOrg()
