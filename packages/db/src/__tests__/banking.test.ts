@@ -214,6 +214,34 @@ describe("bank connections", () => {
     expect(lines.find((l) => l.accountId === fees)?.amount).toBe("0.0400");
   });
 
+  it("keeps what the bank said in the transaction's Notes", async () => {
+    const deposit = line({
+      feedId: cadFeed,
+      externalId: "wise:10:TRANSFER-77",
+      amount: "120.0000",
+      kind: "deposit",
+      description: "Received money from Example Studio",
+      counterparty: "Example Studio Ltd",
+      reference: "INV-0042",
+    });
+    await sync([deposit]);
+    const [entry] = (await entriesOf(orgA)).filter((e) => e.sourceId === "wise:10:TRANSFER-77");
+    const [note] = await inOrg(orgA, (tx) =>
+      tx
+        .select({ notes: schema.transactionNotes.notes })
+        .from(schema.transactionNotes)
+        .where(eq(schema.transactionNotes.journalEntryId, entry?.id as string)),
+    );
+    expect(note?.notes).toBe(
+      [
+        "Wise: Received money from Example Studio",
+        "From: Example Studio Ltd",
+        "Reference: INV-0042",
+        "Wise transaction: TRANSFER-77",
+      ].join("\n"),
+    );
+  });
+
   it("brings in a card refund that reuses the charge's ID, on a later sync and in the same one", async () => {
     const charge = line({
       feedId: cadFeed,

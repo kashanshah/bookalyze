@@ -1,5 +1,6 @@
 import type { TransactionInput } from "../accounting/transactions";
-import { formatDecimal, parseDecimal } from "../money";
+import { minorUnits } from "../currency";
+import { AMOUNT_SCALE, formatDecimal, parseDecimal } from "../money";
 
 /**
  * A transaction from a bank, whatever it came from (a connection such as Wise, or later a
@@ -82,6 +83,40 @@ export function bankTransactionInput(
 export function bankMemo(line: BankTransaction): string {
   const text = line.description.replace(/\s+/g, " ").trim();
   return text.length > 200 ? `${text.slice(0, 197)}…` : text;
+}
+
+/**
+ * What the bank told us about a synced transaction, kept in its Notes: the bank's full
+ * description, who it came from or went to, the payment reference, the fee taken out and, for
+ * Wise, its own transaction number (to look it up there). Null when the bank gave nothing more
+ * than the description already in the memo.
+ */
+export function bankNotes(line: BankTransaction): string | null {
+  const clean = (text: string | null | undefined) => text?.replace(/\s+/g, " ").trim() || null;
+  const wise = /^wise:[^:]+:(.+?)(?::(?:credit|debit))?$/.exec(line.externalId);
+  const bank = wise ? "Wise" : "Bank";
+  const description = clean(line.description);
+  const counterparty = clean(line.counterparty);
+  const reference = clean(line.reference);
+  const fee = parseDecimal(line.fee || "0");
+  const more: string[] = [];
+  if (counterparty && counterparty.toLowerCase() !== description?.toLowerCase()) {
+    more.push(`${parseDecimal(line.amount) > 0n ? "From" : "To"}: ${counterparty}`);
+  }
+  if (reference && reference.toLowerCase() !== description?.toLowerCase()) {
+    more.push(`Reference: ${reference}`);
+  }
+  if (fee > 0n) {
+    // At the currency's own decimals: "6.11 USD", not "6.1100".
+    const places = Math.min(minorUnits(line.currency), AMOUNT_SCALE);
+    const shown = formatDecimal(fee / 10n ** BigInt(AMOUNT_SCALE - places), places);
+    more.push(`${bank} fee: ${shown} ${line.currency}`);
+  }
+  if (wise?.[1]) more.push(`Wise transaction: ${wise[1]}`);
+  // Nothing beyond the description, and it fits in the memo whole: no note needed.
+  if (!more.length && (!description || description.length <= 200)) return null;
+  const lines = [description ? `${bank}: ${description}` : null, ...more].filter(Boolean);
+  return lines.join("\n").slice(0, 5000);
 }
 
 /**
