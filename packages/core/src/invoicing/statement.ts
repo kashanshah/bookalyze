@@ -197,7 +197,7 @@ export function buildStatement(input: {
         date: p.paidOn,
         type: refund ? "refund" : "payment",
         kind: null,
-        description: `${refund ? "Refund" : p.method === "discount" ? "Early-payment discount" : "Payment"}${about}`,
+        description: `${refund ? "Refund" : p.method === "discount" ? "Early-payment discount" : p.method === "bank_fee" ? "Bank charges on the payment" : "Payment"}${about}`,
         charge: formatDecimal(refund ? size : 0n),
         credit: formatDecimal(refund ? 0n : size),
         documentId: p.documentId,

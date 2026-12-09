@@ -16,6 +16,7 @@ const METHOD_LABELS: Record<string, string> = {
   stripe: "Card (online)",
   credit: "Credit note",
   discount: "Early-payment discount",
+  bank_fee: "Bank fees",
   other: "Other",
 };
 

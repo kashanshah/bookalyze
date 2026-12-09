@@ -1,3 +1,4 @@
+export * from "./bank-fees";
 export * from "./bulk";
 export * from "./custom-fields";
 export * from "./early-discount";

@@ -8,6 +8,7 @@ import {
   linesWithTotals,
   recordDocumentPayment,
   removeDocumentPayment,
+  settleRestAsBankFees,
   storedTotals,
 } from "../invoicing-books";
 import {
@@ -460,6 +461,114 @@ describe("bank deposits matched to invoices", () => {
         matchDepositToDocument(tx, { ...ctx(), documentId: doc.id, entryId: deposit.id }),
       ),
     ).rejects.toThrow(/more than/);
+  });
+});
+
+describe("bank fees taken out of a payment", () => {
+  it("settles the rest: Dr bank charges, Cr receivable, and the invoice is paid", async () => {
+    const doc = await draft();
+    await issue(doc.id);
+    // Nothing received yet: there's no payment for the fee to have come out of.
+    await expect(
+      scoped((tx) =>
+        settleRestAsBankFees(tx, { ...ctx(), documentId: doc.id, accountId: code["6050"] ?? "" }),
+      ),
+    ).rejects.toThrow(/Record the payment/);
+    // 210 owed; the wire lost 6.11 on the way.
+    const deposit = await bankDeposit("2026-11-24", "203.89", "WIRE NORTHWIND");
+    const matched = await scoped((tx) =>
+      matchDepositToDocument(tx, { ...ctx(), documentId: doc.id, entryId: deposit.id }),
+    );
+    expect(matched.status).toBe("partly_paid");
+    // Only an expense account takes it.
+    await expect(
+      scoped((tx) =>
+        settleRestAsBankFees(tx, {
+          ...ctx(),
+          documentId: doc.id,
+          accountId: code.uncategorized_income ?? "",
+        }),
+      ),
+    ).rejects.toThrow(/expense account/);
+
+    const settled = await scoped((tx) =>
+      settleRestAsBankFees(tx, { ...ctx(), documentId: doc.id, accountId: code["6050"] ?? "" }),
+    );
+    expect(settled.status).toBe("paid");
+    expect(settled.amount).toBe("6.1100");
+    expect(settled.payment).toMatchObject({ method: "bank_fee", paidOn: "2026-11-24" });
+    expect(await entryLines(settled.journalEntryId)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ account: "6050", base: "6.1100" }),
+        expect.objectContaining({ account: "1100", base: "-6.1100" }),
+      ]),
+    );
+    // Not a refundable payment.
+    const options = await scoped((tx) => refundOptions(tx, doc.id));
+    const ids = options.kind === "payments" ? options.payments.map((p) => p.id) : [];
+    expect(ids).not.toContain(settled.payment.id);
+    // Paid in full: nothing more to settle.
+    await expect(
+      scoped((tx) =>
+        settleRestAsBankFees(tx, { ...ctx(), documentId: doc.id, accountId: code["6050"] ?? "" }),
+      ),
+    ).rejects.toThrow(/already paid/);
+
+    // Removing it reverses the charge and the rest is owed again.
+    await scoped((tx) => removeDocumentPayment(tx, { ...ctx(), paymentId: settled.payment.id }));
+    const reopened = await scoped((tx) => getDocumentRow(tx, doc.id));
+    expect(reopened?.status).toBe("partly_paid");
+    expect(reopened?.amountPaid).toBe("203.8900");
+  });
+
+  it("in another currency: at the payment's rate, clearing the receivable to zero", async () => {
+    const doc = await draft({ currency: "USD" });
+    await issue(doc.id, "1.40");
+    await scoped((tx) =>
+      recordDocumentPayment(tx, {
+        ...ctx(),
+        documentId: doc.id,
+        amount: "203.89",
+        paidOn: "2026-11-25",
+        method: "bank_transfer",
+        accountId: usdBank,
+        fxRate: "1.38",
+      }),
+    );
+    const settled = await scoped((tx) =>
+      settleRestAsBankFees(tx, { ...ctx(), documentId: doc.id, accountId: code["6050"] ?? "" }),
+    );
+    expect(settled.status).toBe("paid");
+    const lines = await entryLines(settled.journalEntryId);
+    // 6.11 USD at the payment's 1.38 = 8.43 CAD of bank charges.
+    expect(lines).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          account: "6050",
+          currency: "USD",
+          amount: "6.1100",
+          base: "8.4300",
+        }),
+      ]),
+    );
+    // The receivable for this invoice is cleared exactly; any difference is exchange gain or loss.
+    const row = await scoped((tx) => getDocumentRow(tx, doc.id));
+    const entries = await scoped((tx) =>
+      tx
+        .select({ id: schema.documentPayments.journalEntryId })
+        .from(schema.documentPayments)
+        .where(eq(schema.documentPayments.documentId, doc.id)),
+    );
+    const ids = [row?.journalEntryId, ...entries.map((e) => e.id)].filter((id): id is string =>
+      Boolean(id),
+    );
+    let receivable = 0;
+    for (const id of ids) {
+      for (const l of await entryLines(id)) if (l.account === "1100") receivable += Number(l.base);
+    }
+    expect(receivable.toFixed(2)).toBe("0.00");
+    const total = lines.reduce((sum, l) => sum + Number(l.base), 0);
+    expect(total.toFixed(4)).toBe("0.0000");
   });
 });
 
