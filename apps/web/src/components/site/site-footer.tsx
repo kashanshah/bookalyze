@@ -1,4 +1,10 @@
-import { SITE_FOOTER_COLUMNS, SITE_TAGLINE, SITE_TRADEMARKS, siteHref } from "@bookalyze/core";
+import {
+  SITE_COMPANY,
+  SITE_FOOTER_COLUMNS,
+  SITE_TAGLINE,
+  SITE_TRADEMARKS,
+  siteHref,
+} from "@bookalyze/core";
 import Link from "next/link";
 import { Brand } from "@/components/brand";
 import { LINK_URLS } from "@/lib/site";
@@ -40,7 +46,14 @@ export function SiteFooter() {
       </div>
       <div className="border-t">
         <p className="mx-auto max-w-6xl px-4 py-6 text-muted-foreground text-xs leading-5 sm:px-6">
-          © {new Date().getFullYear()} Bookalyze, by Teknoffice Technologies Inc. {SITE_TRADEMARKS}
+          © {new Date().getFullYear()} Bookalyze, by{" "}
+          <a
+            href={SITE_COMPANY.url}
+            className="underline-offset-4 hover:text-foreground hover:underline"
+          >
+            {SITE_COMPANY.name}
+          </a>{" "}
+          {SITE_TRADEMARKS}
         </p>
       </div>
     </footer>

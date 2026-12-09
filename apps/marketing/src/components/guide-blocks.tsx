@@ -2,21 +2,31 @@ import { Info, MapPin, TriangleAlert } from "lucide-react";
 import type { Block } from "@/content/guides";
 import { cn } from "@/lib/site";
 
-/** Text with **bold** marks. */
+/** Text with **bold** marks and [links](https://…) to other sites. */
 export function Rich({ text }: { text: string }) {
-  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  const parts = text.split(/(\*\*[^*]+\*\*|\[[^\]]+\]\(https:\/\/[^)\s]+\))/g);
   return (
     <>
-      {parts.map((part, i) =>
-        part.startsWith("**") && part.endsWith("**") ? (
-          // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one fixed string
-          <strong key={i} className="font-semibold text-foreground">
-            {part.slice(2, -2)}
-          </strong>
-        ) : (
-          part
-        ),
-      )}
+      {parts.map((part, i) => {
+        if (part.startsWith("**") && part.endsWith("**")) {
+          return (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one fixed string
+            <strong key={i} className="font-semibold text-foreground">
+              {part.slice(2, -2)}
+            </strong>
+          );
+        }
+        const link = part.match(/^\[([^\]]+)\]\((https:\/\/[^)\s]+)\)$/);
+        if (link) {
+          return (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one fixed string
+            <a key={i} href={link[2]} className="text-primary underline-offset-4 hover:underline">
+              {link[1]}
+            </a>
+          );
+        }
+        return part;
+      })}
     </>
   );
 }

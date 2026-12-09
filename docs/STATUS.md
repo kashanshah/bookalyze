@@ -2166,7 +2166,8 @@ segments lowercase-with-hyphens, or switching will treat them as IDs.
   `next.config.ts`, so Google drops them instead of indexing copies of the home page.
 - **Search and AI assistants (2026-11-30):** JSON-LD from `lib/structured-data.ts` through
   `components/json-ld.tsx`, built from the same content as the pages: Organization (Teknoffice
-  Technologies Inc., address, `sameAs` = `LISTINGS`, add each new directory listing there) and
+  Technologies Inc., address, `sameAs` = `LISTINGS`, add each new directory listing there;
+  `parentOrganization` Teknoffice and `founder` Kashan Shah, each with their own `sameAs`) and
   WebSite on every page; SoftwareApplication with every price on Home and Pricing; FAQPage
   wherever `<Faq>` shows plain-text answers; BreadcrumbList on every nested page; TechArticle on
   guides, BlogPosting on posts. Guides and posts name the social card. `robots.ts` names the
@@ -2192,6 +2193,12 @@ segments lowercase-with-hyphens, or switching will treat them as IDs.
   collected on our own site, so G2's stars never go in the markup. Tests: core
   `product-reviews.test.ts`, db `product-reviews.test.ts` (RLS), marketing
   `structured-data.test.ts`.
+- **Customer story and company link (2026-12-10):** `/blog/kazomo-customer-story` (topic
+  "Customer story"): Kazomo, the founder's own kitchenware brand, two companies (CAD and AED) on
+  Amazon, eBay and Noon; facts only, no figures. Blog and guide text can now hold
+  `[links](https://…)` to other sites (`Rich` in `guide-blocks.tsx`). The footer's copyright line
+  links "Teknoffice Technologies Inc." to teknoffice.com on the site and the app's public pages
+  (`SITE_COMPANY` in core `site/`).
 - **Comparison pages (2026-12-09):** `/compare` and `/compare/<slug>` from
   `content/comparisons.ts` (first: A2X): who should pick which, a feature table (stacked cards
   under `md`), sections, questions, guides. Each also at `/compare/<slug>.md` and in llms.txt,
