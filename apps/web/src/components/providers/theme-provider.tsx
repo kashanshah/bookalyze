@@ -1,6 +1,6 @@
 "use client";
 
-import { ThemeProvider as NextThemesProvider } from "next-themes";
+import { ThemeProvider as NextThemesProvider, useTheme } from "next-themes";
 import { useEffect } from "react";
 import { Toaster } from "sonner";
 
@@ -35,6 +35,23 @@ function PrintInLight() {
   return null;
 }
 
+/** Toasts follow the app's theme (sonner defaults to light, which glares on dark pages). */
+function ThemedToaster() {
+  const { resolvedTheme } = useTheme();
+  return (
+    <Toaster
+      theme={resolvedTheme === "dark" ? "dark" : resolvedTheme === "light" ? "light" : "system"}
+      position="bottom-right"
+      // Above the floating Help button on company pages.
+      offset={{ bottom: 80 }}
+      mobileOffset={{ bottom: 72 }}
+      richColors
+      closeButton
+      toastOptions={{ className: "font-sans" }}
+    />
+  );
+}
+
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <NextThemesProvider
@@ -45,15 +62,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     >
       {children}
       <PrintInLight />
-      <Toaster
-        position="bottom-right"
-        // Above the floating Help button on company pages.
-        offset={{ bottom: 80 }}
-        mobileOffset={{ bottom: 72 }}
-        richColors
-        closeButton
-        toastOptions={{ className: "font-sans" }}
-      />
+      <ThemedToaster />
     </NextThemesProvider>
   );
 }
