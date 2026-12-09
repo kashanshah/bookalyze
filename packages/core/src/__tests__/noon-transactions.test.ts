@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  coversNoonRefresh,
   monthRange,
   nextNoonWindow,
   parseNoonTransactions,
@@ -147,5 +148,38 @@ describe("nextNoonWindow", () => {
         now,
       ),
     ).toBeNull();
+  });
+});
+
+describe("coversNoonRefresh", () => {
+  it("counts only a read of the whole last three weeks through yesterday", () => {
+    expect(coversNoonRefresh({ from: "2026-09-18", to: "2026-10-08" }, "2026-10-09")).toBe(true);
+    expect(coversNoonRefresh({ from: "2026-10-01", to: "2026-10-31" }, "2026-11-01")).toBe(true);
+    expect(coversNoonRefresh({ from: "2026-11-01", to: "2026-11-09" }, "2026-11-10")).toBe(false);
+    expect(coversNoonRefresh({ from: "2026-10-01", to: "2026-10-08" }, "2026-10-09")).toBe(false);
+    expect(coversNoonRefresh({ from: "2026-10-08", to: "2026-10-08" }, "2026-10-09")).toBe(false);
+    expect(coversNoonRefresh({ from: "2026-09-01", to: "2026-09-30" }, "2026-10-09")).toBe(false);
+  });
+
+  it("lets the nightly run read the last three weeks again after catching up on a day", () => {
+    // The nightly job: catch up on yesterday, then (the same run or the next) the refresh.
+    let state = { through: "2026-12-07", refreshedAt: "2026-12-08T00:01:00Z" as string | null };
+    const today = "2026-12-09";
+    const now = Date.parse("2026-12-09T00:01:00Z");
+    const catchUp = nextNoonWindow(state, today, now);
+    expect(catchUp).toEqual({ from: "2026-12-08", to: "2026-12-08", refresh: false });
+    if (!catchUp) throw new Error("no window");
+    state = {
+      through: catchUp.to,
+      refreshedAt: coversNoonRefresh(catchUp, today)
+        ? new Date(now).toISOString()
+        : state.refreshedAt,
+    };
+    expect(state.refreshedAt).toBe("2026-12-08T00:01:00Z");
+    expect(nextNoonWindow(state, today, now)).toEqual({
+      from: "2026-11-18",
+      to: "2026-12-08",
+      refresh: true,
+    });
   });
 });

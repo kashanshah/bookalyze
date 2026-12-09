@@ -1,6 +1,6 @@
 import "server-only";
 import {
-  addDaysIso,
+  coversNoonRefresh,
   NOON_TRANSACTIONS_EXPORT,
   nextNoonWindow,
   noonPayoutsParams,
@@ -147,9 +147,10 @@ export async function syncNoonTransactions(
           connectionId: connection.id,
         });
         const through = state.through && state.through > window.to ? state.through : window.to;
-        // Reading through yesterday also counts as reading the last weeks again.
-        const refreshedAt =
-          window.to >= addDaysIso(today, -1) ? new Date().toISOString() : state.refreshedAt;
+        // Only a read of the whole last three weeks counts as reading them again.
+        const refreshedAt = coversNoonRefresh(window, today)
+          ? new Date().toISOString()
+          : state.refreshedAt;
         state = { through, pending: null, refreshedAt };
         await saveNoonSyncState(tx, connection.id, state);
         if (saved.added || saved.updated || saved.channelsAdded.length) {
