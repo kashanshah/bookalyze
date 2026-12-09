@@ -2214,6 +2214,12 @@ segments lowercase-with-hyphens, or switching will treat them as IDs.
   so notes someone typed are never replaced; edits and deposit matches carry notes over. Migration
   0115 backfilled the same notes for lines already posted. Tests: core `bank-notes.test.ts`, db
   `banking.test.ts` ("keeps what the bank said").
+- **Spam URLs from the domain's previous owner (2026-12-10):** `next.config.ts`
+  `spamQueryRewrites` sends `/?<letter>=<5+ digits>` and `/?category=….html` to `/api/gone`
+  (410); `.php` addresses get Vercel's 403. Search Console on 2026-12-10: 23.8K indexed (mostly
+  spam, falling since 34.3K on 2026-11-29), 103K not indexed; of our 106 sitemap pages 69 indexed,
+  35 "Discovered – not indexed" (never crawled: /pricing, /features, most guides) because the
+  spam soaks up Google's crawling. Recheck the sitemap filter in Pages before more SEO work.
 - **Vercel Analytics events** (custom events need Vercel Pro; otherwise they're ignored):
   `Start free` on the site (any link to `/sign-up`, with the page and header/footer/page),
   `Sign up` (email form), `Plan chosen` (plan, interval) and `Card given` (back from Checkout).
