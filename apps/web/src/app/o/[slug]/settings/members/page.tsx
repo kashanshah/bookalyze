@@ -1,3 +1,4 @@
+import { INVOICING_PRO_FEATURES, memberLimit } from "@bookalyze/core";
 import { getDb, schema } from "@bookalyze/db";
 import { and, asc, eq, gt } from "drizzle-orm";
 import { MailPlus } from "lucide-react";
@@ -6,6 +7,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { getOrgContext, isOrgAdmin } from "@/server/org";
+import { ProUpgrade } from "../../invoicing/_components/pro-upgrade";
 import { cancelInvitationAction, removeMemberAction } from "./actions";
 import { ConfirmButton } from "./confirm-button";
 import { InviteForm } from "./invite-form";
@@ -44,6 +46,9 @@ export default async function MembersPage({ params }: { params: Promise<{ slug: 
       .orderBy(asc(schema.invitation.email)),
   ]);
   const admin = isOrgAdmin(ctx);
+  // Free invoicing is for one person: no more invitations once it's used (paid plans: no limit).
+  const limit = memberLimit(ctx.billing.entitlement);
+  const full = limit !== null && members.length + invitations.length >= limit;
 
   return (
     <div className="grid gap-8">
@@ -51,7 +56,16 @@ export default async function MembersPage({ params }: { params: Promise<{ slug: 
         title="Team members"
         description={`People who can open ${ctx.org.name}. They only see this company, never your others.`}
       />
-      {admin ? <InviteForm slug={slug} /> : null}
+      {admin && full ? (
+        <ProUpgrade
+          slug={slug}
+          feature={INVOICING_PRO_FEATURES.team}
+          title="Invite your team"
+          body="Free invoicing is for one person. Invoicing Pro, or any paid plan, lets you invite your team and your accountant, each with their own login."
+        />
+      ) : admin ? (
+        <InviteForm slug={slug} />
+      ) : null}
       <section className="overflow-hidden rounded-2xl border bg-card shadow-xs">
         <div className="flex items-center justify-between border-b px-5 py-3.5">
           <h2 className="font-medium text-sm">

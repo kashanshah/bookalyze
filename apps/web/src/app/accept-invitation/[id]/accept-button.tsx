@@ -20,7 +20,11 @@ export function AcceptInvitationButton({ invitationId }: { invitationId: string 
           const { error } = await authClient.organization.acceptInvitation({ invitationId });
           setPending(false);
           if (error) {
-            setError(error.message ?? "Could not accept the invitation.");
+            setError(
+              error.code === "ORGANIZATION_MEMBERSHIP_LIMIT_REACHED"
+                ? "This company is on free invoicing, which is for one person. Ask whoever invited you to upgrade its plan, then accept again."
+                : (error.message ?? "Could not accept the invitation."),
+            );
             return;
           }
           router.push("/");

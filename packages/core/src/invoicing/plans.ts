@@ -17,6 +17,7 @@ export const INVOICING_PRO_FEATURES = {
   bulk: "invoicing.bulk",
   portal: "invoicing.portal",
   schedules: "invoicing.payment_schedules",
+  team: "invoicing.team",
 } as const;
 
 export type InvoicingProFeature =
@@ -43,6 +44,11 @@ export const INVOICING_PRO_POINTS: readonly {
     feature: INVOICING_PRO_FEATURES.customFields,
     title: "Custom fields and labels",
     body: "Add the fields your customers ask for, and rename or translate every label.",
+  },
+  {
+    feature: INVOICING_PRO_FEATURES.team,
+    title: "Your team",
+    body: "Free invoicing is for one person. Pro lets you invite your team and your accountant.",
   },
   {
     feature: INVOICING_PRO_FEATURES.noBadge,

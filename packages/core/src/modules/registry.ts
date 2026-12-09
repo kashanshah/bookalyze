@@ -202,7 +202,7 @@ export const modules: Record<ModuleKey, ModuleManifest> = {
     key: "invoicing_pro",
     label: "Invoicing Pro",
     description:
-      "Your own invoice designs (designed block by block or uploaded as HTML), custom fields and labels, no Bookalyze badge, no platform fee on card payments, your own emails, late fees and early-payment discounts, unlimited presets, bulk invoicing, a customer portal and payment schedules.",
+      "Your own invoice designs (designed block by block or uploaded as HTML), custom fields and labels, no Bookalyze badge, no platform fee on card payments, your own emails, late fees and early-payment discounts, unlimited presets, bulk invoicing, a customer portal, payment schedules and your team (free invoicing is for one person).",
     // Pro has no screens of its own: it unlocks more inside Invoicing.
     basePath: "/invoicing",
     phase: "8",
@@ -219,6 +219,7 @@ export const modules: Record<ModuleKey, ModuleManifest> = {
       "invoicing.bulk",
       "invoicing.portal",
       "invoicing.payment_schedules",
+      "invoicing.team",
     ],
     nav: [],
     status: "available",
