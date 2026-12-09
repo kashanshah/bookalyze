@@ -12,6 +12,7 @@ export * from "./invoicing";
 export * from "./log-format";
 export * from "./modules/entitlements";
 export * from "./modules/registry";
+export * from "./modules/switch";
 export * from "./money";
 export * from "./pagination";
 export * from "./password";

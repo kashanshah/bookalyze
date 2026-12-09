@@ -17,7 +17,8 @@ Cursor, Copilot…).
     security@amazon.com within 24 hours): [`docs/SECURITY.md`](SECURITY.md).
   - The public site, pricing, billing and support tickets (in progress): [`docs/GROWTH-PLAN.md`](GROWTH-PLAN.md).
 
-_Last updated: 2026-11-30, AI invoicing (branch `claude/ai-invoicing`, not merged): one-sentence
+_Last updated: 2026-12-09, switching companies keeps you on the same kind of page (branch
+`claude/switch-keep-page`). Before that, 2026-11-30, AI invoicing (branch `claude/ai-invoicing`, not merged): one-sentence
 invoicing over MCP (email-first customer matching, tax by name, `add_tax_rate`, `list_tax_rates`,
 `list_payment_accounts`, `send` on `create_invoice`, links in answers) and the public site's
 `/ai-invoicing` page, guides and blog posts. Before that, 2026-11-29, Invoicing follow-up (branch `claude/invoicing-gaps`, not merged):
@@ -1596,6 +1597,19 @@ Branch `claude/pay-now-toggle`. No migration: an invoice that turns it off keeps
 - Copies and conversions keep the choice. API/MCP `payNow` is optional and defaults to on, like
   `earlyDiscount` (an update that leaves it out turns it back on).
 - **Dev preview:** `/dev/invoice-editor?stripe=0` shows the not-connected hint.
+
+### Switching companies keeps your place (2026-12-09)
+
+Branch `claude/switch-keep-page`. The switcher links to `/o/<new>/switch?to=<path>` (route
+handler), which opens the same kind of page in the new company using core
+`companySwitchTarget`: a record's page goes up to its list (any segment that isn't lowercase
+words is an ID), `new`/`edit` screens go to their list, only general query parameters carry over
+(`from`, `to`, `status`, `tab`, `kind`, `currency`, `per`, `show`, `archived`), and a section the
+new company doesn't use (module off, or a nav item's `requiresModule` off) goes to its home page
+or the module's start with `?switched=<module>`. `SwitchNotice` (org layout) turns that into a
+toast ("Birch doesn't use Accounting, so you're on its home page.") and takes it off the address.
+Every page under `o/[slug]` was checked to map to an existing page. Keep new static route
+segments lowercase-with-hyphens, or switching will treat them as IDs.
 
 ### Phase 3, slice 3: Amazon review requests
 
