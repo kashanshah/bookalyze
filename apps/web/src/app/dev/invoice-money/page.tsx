@@ -11,7 +11,7 @@ import { EarlyDiscountPreviewClient } from "./early-discount-preview";
 
 export const metadata = { title: "Invoice money", robots: { index: false } };
 
-const VIEWS = ["document", "deposit", "refund", "credit", "banking", "settings"] as const;
+const VIEWS = ["document", "deposit", "fees", "refund", "credit", "banking", "settings"] as const;
 type View = (typeof VIEWS)[number];
 
 const deposits: DocumentDepositCandidate[] = [
@@ -55,6 +55,16 @@ const accounts = [
     currency: "CAD",
   },
   { id: "00000000-0000-4000-8000-0000000000a2", name: "Petty cash", code: "1050", currency: null },
+];
+
+const expenseAccounts = [
+  { id: "00000000-0000-4000-8000-0000000000e1", name: "Advertising", code: "6010", currency: null },
+  {
+    id: "00000000-0000-4000-8000-0000000000e2",
+    name: "Bank service charges",
+    code: "6050",
+    currency: null,
+  },
 ];
 
 /** Development-only preview of the money screens beside an invoice (no database). */
@@ -169,6 +179,14 @@ export default async function InvoiceMoneyPreview({
                 canMatchDeposit={view !== "credit"}
                 canRefund
                 isCreditNote={view === "credit"}
+                bankFees={{
+                  // What's owed before the deposit: 1,500.00 arrived of it, short by 6.11.
+                  balance: view === "deposit" ? "1506.11" : "6.11",
+                  canSettle: view !== "credit",
+                  expenseAccounts,
+                  defaultAccountId: expenseAccounts[1]?.id ?? "",
+                  lastPaidOn: "2026-11-27",
+                }}
                 preview={{
                   deposits,
                   refund:
@@ -188,6 +206,7 @@ export default async function InvoiceMoneyPreview({
                           ],
                         },
                   ...(view === "deposit" ? { open: "deposit" as const } : {}),
+                  ...(view === "fees" ? { open: "fees" as const } : {}),
                   ...(view === "refund" || view === "credit" ? { open: "refund" as const } : {}),
                 }}
               />

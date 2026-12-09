@@ -12,6 +12,7 @@ import {
   removeAttachment,
   saveEarlyDiscountSettings,
   setAttachmentOnHostedPage,
+  settleBankFees,
 } from "@/server/invoicing-money";
 
 /** A refund or a matched deposit changes the document, Banking and the reports. */
@@ -76,9 +77,20 @@ export async function invoicesForDepositAction(slug: string, entryId: string) {
  * entry: the deposit's category moves to Accounts receivable. Within an early-payment window, a
  * deposit that settles the rest books the discount too. Removing the payment undoes it.
  */
-export async function matchDepositAction(slug: string, documentId: string, entryId: string) {
+export async function matchDepositAction(
+  slug: string,
+  documentId: string,
+  entryId: string,
+  bankFeeAccountId?: string | null,
+) {
   const ctx = await getInvoicingContext(slug);
-  return refresh(slug, await matchDeposit(ctx, documentId, entryId));
+  return refresh(slug, await matchDeposit(ctx, documentId, entryId, bankFeeAccountId));
+}
+
+/** Settles what's left on a part-paid invoice as bank fees: `{ accountId, paidOn? }`. */
+export async function settleBankFeesAction(slug: string, documentId: string, input: unknown) {
+  const ctx = await getInvoicingContext(slug);
+  return refresh(slug, await settleBankFees(ctx, documentId, input));
 }
 
 /** Files attached to a document (name, type, size, whether the customer's page shows it). */

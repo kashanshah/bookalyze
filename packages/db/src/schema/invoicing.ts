@@ -57,6 +57,11 @@ export const PAYMENT_METHODS = [
   "other",
   /** An early-payment discount taken off what's owed (Dr Sales discounts, Cr receivable). */
   "discount",
+  /**
+   * What banks took out of a payment on its way, settled so the invoice is paid (Dr a bank
+   * charges expense, Cr receivable). Core `invoicing/bank-fees`.
+   */
+  "bank_fee",
 ] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 

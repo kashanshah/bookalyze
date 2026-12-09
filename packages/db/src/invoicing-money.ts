@@ -208,6 +208,7 @@ export async function refundOptions(tx: Transaction, documentId: string): Promis
         parseDecimal(String(p.amount)) > 0n &&
         !p.creditDocumentId &&
         p.method !== "discount" &&
+        p.method !== "bank_fee" &&
         !p.stripePaymentIntentId,
     )
     .map((p) => ({

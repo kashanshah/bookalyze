@@ -838,6 +838,156 @@ export async function recordDocumentPayment(tx: Transaction, input: PaymentInput
   };
 }
 
+/** Money actually received on a document: payments, not credit notes, discounts or bank fees. */
+function isReceived(p: {
+  amount: string;
+  method: string;
+  creditDocumentId: string | null;
+  voidedAt: Date | null;
+}): boolean {
+  return (
+    !p.voidedAt &&
+    !p.creditDocumentId &&
+    p.method !== "discount" &&
+    p.method !== "bank_fee" &&
+    parseDecimal(String(p.amount)) > 0n
+  );
+}
+
+/**
+ * Settles what's left on a part-paid invoice as bank fees: the customer paid in full, but banks
+ * took some of it on the way (common on international wires). Posts Dr the chosen expense account
+ * (e.g. Bank service charges), Cr Accounts receivable for the rest, dated the last payment's day
+ * unless told otherwise, at that payment's rate, with any exchange difference like a payment's.
+ * Saves a `bank_fee` payment row, so the invoice is paid; removing it puts the balance back.
+ */
+export async function settleRestAsBankFees(
+  tx: Transaction,
+  input: Ctx & { documentId: string; accountId: string; paidOn?: string | null },
+) {
+  const doc = await lockDocument(tx, input.documentId);
+  refuseMarketplace(doc, "settled with bank fees");
+  if (!documentKindInfo(doc.kind as InvoiceDocumentKind).payable) {
+    throw new InvoicingError("Only invoices the customer pays can be settled with bank fees.");
+  }
+  if (!isOpen(doc.status as DocumentStatus)) {
+    throw new InvoicingError(
+      doc.status === "paid"
+        ? "This is already paid in full."
+        : "Only open documents take payments.",
+    );
+  }
+  const owed = parseDecimal(doc.total) - parseDecimal(doc.amountPaid);
+  if (owed <= 0n) throw new InvoicingError("Nothing is left to settle.");
+  const received = (
+    await tx
+      .select({
+        amount: documentPayments.amount,
+        method: documentPayments.method,
+        creditDocumentId: documentPayments.creditDocumentId,
+        voidedAt: documentPayments.voidedAt,
+        paidOn: documentPayments.paidOn,
+        fxRate: documentPayments.fxRate,
+      })
+      .from(documentPayments)
+      .where(eq(documentPayments.documentId, doc.id))
+      .orderBy(asc(documentPayments.paidOn), asc(documentPayments.createdAt))
+  ).filter((p) => isReceived({ ...p, amount: String(p.amount) }));
+  const last = received.at(-1);
+  if (!last) {
+    throw new InvoicingError(
+      "Record the payment that arrived first. Bank fees are what's missing from a payment.",
+    );
+  }
+  const paidOn = input.paidOn || last.paidOn;
+  if (paidOn < doc.issueDate) {
+    throw new InvoicingError("The date can't be before the document's date.", "paidOn");
+  }
+  const [expense] = await tx
+    .select({
+      id: accounts.id,
+      name: accounts.name,
+      type: accounts.type,
+      isArchived: accounts.isArchived,
+    })
+    .from(accounts)
+    .where(eq(accounts.id, input.accountId));
+  if (!expense) throw new InvoicingError("That account wasn't found.", "accountId");
+  if (expense.isArchived) throw new InvoicingError(`${expense.name} is archived.`, "accountId");
+  if (expense.type !== "expense") {
+    throw new InvoicingError(
+      "Choose an expense account, such as Bank service charges.",
+      "accountId",
+    );
+  }
+
+  const receivable = await ensureSystemAccount(tx, input.orgId, "accounts_receivable");
+  const sameCurrency = doc.currency === input.baseCurrency;
+  // At the rate the money arrived at: the fee came out of that payment.
+  const fxRate = sameCurrency ? "1" : (last.fxRate ? String(last.fxRate) : doc.fxRate) || "";
+  if (!sameCurrency && !fxRate) throw new InvoicingError("This document has no exchange rate.");
+  const [gain, loss] = sameCurrency
+    ? [receivable, receivable]
+    : await Promise.all([
+        ensureSystemAccount(tx, input.orgId, "fx_gain"),
+        ensureSystemAccount(tx, input.orgId, "fx_loss"),
+      ]);
+  const amount = formatDecimal(owed);
+  const memo = `Bank charges on the payment for ${doc.numberText ?? "a document"}`;
+  const posting = paymentPosting({
+    documentCurrency: doc.currency,
+    baseCurrency: input.baseCurrency,
+    amount,
+    receivableBase: formatDecimal(await receivableLeft(tx, doc, receivable, input.baseCurrency)),
+    fxRate,
+    money: { accountId: expense.id, currency: doc.currency },
+    receivableAccountId: receivable,
+    fxGainAccountId: gain,
+    fxLossAccountId: loss,
+    description: memo,
+  });
+  if (!posting.ok) throw new InvoicingError(posting.message, posting.field);
+  const entry = await postJournalEntry(tx, {
+    orgId: input.orgId,
+    userId: input.userId,
+    date: paidOn,
+    reference: doc.numberText,
+    memo,
+    source: "invoice_payment",
+    sourceId: doc.id,
+    contactId: doc.contactId,
+    entry: posting.entry,
+  });
+  const payment = await insertDocumentPayment(tx, {
+    orgId: input.orgId,
+    userId: input.userId,
+    documentId: doc.id,
+    amount,
+    paidOn,
+    method: "bank_fee",
+    accountId: expense.id,
+    fxRate,
+    reference: null,
+    notes: `Taken by the banks on the way: booked to ${expense.name}.`,
+    journalEntryId: entry.id,
+  });
+  const { status, paid } = await refreshDocumentPaid(tx, input, doc.id);
+  await addDocumentEvent(tx, {
+    orgId: input.orgId,
+    documentId: doc.id,
+    type: status === "paid" ? "paid" : "payment",
+    userId: input.userId,
+    data: {
+      amount,
+      method: "bank_fee",
+      paidOn,
+      account: expense.name,
+      exchangeDifference: posting.difference,
+    },
+  });
+  return { payment, status, paid, journalEntryId: entry.id, amount };
+}
+
 /** Removes a payment: reverses its entry and puts the amount back on the document. */
 export async function removeDocumentPayment(tx: Transaction, input: Ctx & { paymentId: string }) {
   const [payment] = await tx
@@ -1210,9 +1360,11 @@ export type InvoicingAccountOption = {
  * Accounts the Invoicing screens choose from: where money is received (bank, cash, money in
  * transit) and the income accounts lines can be credited to.
  */
-export async function invoicingAccountOptions(
-  tx: Transaction,
-): Promise<{ money: InvoicingAccountOption[]; income: InvoicingAccountOption[] }> {
+export async function invoicingAccountOptions(tx: Transaction): Promise<{
+  money: InvoicingAccountOption[];
+  income: InvoicingAccountOption[];
+  expense: InvoicingAccountOption[];
+}> {
   const rows = await tx
     .select({
       id: accounts.id,
@@ -1236,6 +1388,7 @@ export async function invoicingAccountOptions(
       .filter((a) => a.subtype === "cash_bank" || a.subtype === "money_in_transit")
       .map(pick),
     income: rows.filter((a) => a.type === "income").map(pick),
+    expense: rows.filter((a) => a.type === "expense").map(pick),
   };
 }
 

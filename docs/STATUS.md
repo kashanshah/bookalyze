@@ -2198,6 +2198,15 @@ segments lowercase-with-hyphens, or switching will treat them as IDs.
   llms-full.txt and the sitemap; "Bookalyze vs A2X" is in the footer. Every claim about the other
   tool comes from its own site on the date in `checked`; recheck prices when either side changes
   them, and keep our side true to this file.
+- **Bank fees on a payment (2026-12-09):** when the customer paid in full but less arrived (banks
+  took a fee on the way), the invoice's Money panel offers "Settle the rest as bank fees", and
+  "Match a bank deposit" offers "The rest was taken by the banks" when the deposit is short. Both
+  call db `settleRestAsBankFees`: Dr the chosen expense account (suggested by core
+  `guessBankFeeAccount`, e.g. 6050 Bank service charges), Cr receivable for exactly what's left
+  (`receivableLeft`, at the last payment's rate, with exchange gain/loss), and a payment row with
+  method `bank_fee` (migration 0114). Needs a received payment first; not refundable; removing it
+  reverses the entry and the invoice owes the rest again. Tests: core `bank-fees.test.ts`, db
+  `invoicing-money.test.ts` ("bank fees taken out of a payment").
 - **Vercel Analytics events** (custom events need Vercel Pro; otherwise they're ignored):
   `Start free` on the site (any link to `/sign-up`, with the page and header/footer/page),
   `Sign up` (email form), `Plan chosen` (plan, interval) and `Card given` (back from Checkout).

@@ -1,9 +1,11 @@
 import {
   allowedActions,
+  canSettleBankFees,
   type DocumentStatus,
   daysOverdue,
   documentKindInfo,
   formatDecimal,
+  guessBankFeeAccount,
   type InvoiceDocumentKind,
   isMarketplaceSource,
   isOpen,
@@ -98,8 +100,39 @@ export default async function DocumentPage({
     (kind === "credit_note" ||
       payments.some(
         (p) =>
-          parseDecimal(String(p.amount)) > 0n && p.method !== "discount" && !p.creditDocumentId,
+          parseDecimal(String(p.amount)) > 0n &&
+          p.method !== "discount" &&
+          p.method !== "bank_fee" &&
+          !p.creditDocumentId,
       ));
+  // Paid in full but less arrived (banks took a fee on the way): settle the rest as bank fees.
+  const received = payments.filter(
+    (p) =>
+      parseDecimal(String(p.amount)) > 0n &&
+      p.method !== "discount" &&
+      p.method !== "bank_fee" &&
+      !p.creditDocumentId,
+  );
+  const feeAccount = guessBankFeeAccount(accounts.expense);
+  const bankFees = {
+    balance,
+    canSettle:
+      !order &&
+      status !== "draft" &&
+      canSettleBankFees({
+        open: isOpen(status),
+        payable: info.payable,
+        received: received.reduce((sum, p) => sum + parseDecimal(String(p.amount)), 0n),
+        balance: parseDecimal(balance),
+      }),
+    expenseAccounts: accounts.expense,
+    defaultAccountId: feeAccount?.id ?? "",
+    lastPaidOn:
+      received
+        .map((p) => p.paidOn)
+        .sort()
+        .at(-1) ?? null,
+  };
 
   return (
     <div className="grid gap-6">
@@ -282,6 +315,7 @@ export default async function DocumentPage({
             canMatchDeposit={canMatchDeposit}
             canRefund={canRefund}
             isCreditNote={kind === "credit_note"}
+            bankFees={bankFees}
           />
 
           {!order ? (

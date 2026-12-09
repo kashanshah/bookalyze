@@ -23,7 +23,9 @@ import {
   removeDocumentAttachment,
   saveInvoicingSettings,
   setDocumentAttachmentHosted,
+  settleRestAsBankFees,
 } from "@bookalyze/db";
+import { z } from "zod";
 import { earlyDiscountSettingsSchema, refundInputSchema } from "@/lib/validation/invoicing";
 import { inOrg } from "./accounting";
 import { audit } from "./audit";
@@ -197,9 +199,16 @@ export async function matchDeposit(
   ctx: InvoicingContext,
   documentId: string,
   entryId: string,
-): Promise<InvoicingResult<{ status: string; earlyDiscount: string | null }>> {
+  /** The rest was taken by the banks: settle it as bank fees in this expense account too. */
+  bankFeeAccountId?: string | null,
+): Promise<
+  InvoicingResult<{ status: string; earlyDiscount: string | null; bankFees: string | null }>
+> {
   if (!validId(documentId)) return gone;
   if (!validId(entryId)) return fail("That deposit wasn't found.", "entryId");
+  if (bankFeeAccountId && !validId(bankFeeAccountId)) {
+    return fail("Choose the account for bank fees.", "accountId");
+  }
   try {
     const result = await inOrg(ctx, async (tx) => {
       const matched = await matchDepositToDocument(tx, { ...actor(ctx), documentId, entryId });
@@ -209,12 +218,72 @@ export async function matchDeposit(
         amount: matched.payment.amount,
         earlyDiscount: matched.earlyDiscount,
       });
-      return matched;
+      if (!bankFeeAccountId || matched.status === "paid") return { ...matched, bankFees: null };
+      const fees = await settleRestAsBankFees(tx, {
+        ...actor(ctx),
+        documentId,
+        accountId: bankFeeAccountId,
+      });
+      await logged(tx, ctx, "invoicing.bank_fees_settled", documentId, {
+        amount: fees.amount,
+        accountId: bankFeeAccountId,
+        journalEntryId: fees.journalEntryId,
+      });
+      return { ...matched, status: fees.status, bankFees: fees.amount };
     });
-    return { ok: true, status: result.status, earlyDiscount: result.earlyDiscount };
+    return {
+      ok: true,
+      status: result.status,
+      earlyDiscount: result.earlyDiscount,
+      bankFees: result.bankFees,
+    };
   } catch (error) {
     if (error instanceof LedgerError && error.code === "period_locked") {
       return fail("The books are closed for that deposit's date.", "entryId");
+    }
+    return friendly(error);
+  }
+}
+
+const bankFeesSchema = z.object({
+  accountId: z.uuid({ error: "Choose the account for bank fees." }),
+  paidOn: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date like 2026-11-30.")
+    .nullish(),
+});
+
+/**
+ * Settles what's left on a part-paid invoice as bank fees (taken out of the payment on its way):
+ * books it to the chosen expense account and marks the invoice paid.
+ */
+export async function settleBankFees(
+  ctx: InvoicingContext,
+  documentId: string,
+  input: unknown,
+): Promise<InvoicingResult<{ status: string; amount: string }>> {
+  if (!validId(documentId)) return gone;
+  const parsed = bankFeesSchema.safeParse(input);
+  if (!parsed.success) return invalid(parsed.error);
+  try {
+    const result = await inOrg(ctx, async (tx) => {
+      const settled = await settleRestAsBankFees(tx, {
+        ...actor(ctx),
+        documentId,
+        accountId: parsed.data.accountId,
+        paidOn: parsed.data.paidOn ?? null,
+      });
+      await logged(tx, ctx, "invoicing.bank_fees_settled", documentId, {
+        amount: settled.amount,
+        accountId: parsed.data.accountId,
+        journalEntryId: settled.journalEntryId,
+      });
+      return settled;
+    });
+    return { ok: true, status: result.status, amount: result.amount };
+  } catch (error) {
+    if (error instanceof LedgerError && error.code === "period_locked") {
+      return fail("The books are closed for that date. Choose a later date.", "paidOn");
     }
     return friendly(error);
   }

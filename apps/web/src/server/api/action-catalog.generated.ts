@@ -1957,9 +1957,17 @@ export const ACTION_CATALOG: CatalogAction[] = [
     name: "matchDepositAction",
     area: "invoicing",
     module: "invoicing",
-    params: ["documentId: string","entryId: string"],
+    params: ["documentId: string","entryId: string","bankFeeAccountId?: string | null"],
     doc: "Records a bank deposit (its journal entry) as the payment on an open invoice, without a second entry: the deposit's category moves to Accounts receivable. Within an early-payment window, a deposit that settles the rest books the discount too. Removing the payment undoes it.",
     fn: m29.matchDepositAction as unknown as ActionFn,
+  },
+  {
+    name: "settleBankFeesAction",
+    area: "invoicing",
+    module: "invoicing",
+    params: ["documentId: string","input: unknown"],
+    doc: "Settles what's left on a part-paid invoice as bank fees: `{ accountId, paidOn? }`.",
+    fn: m29.settleBankFeesAction as unknown as ActionFn,
   },
   {
     name: "listAttachmentsAction",
