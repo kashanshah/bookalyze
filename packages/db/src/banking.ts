@@ -1,6 +1,7 @@
 import {
   type BankTransaction,
   bankMemo,
+  bankNotes,
   bankTransactionInput,
   firstMatchingRule,
   type JournalErrors,
@@ -17,7 +18,7 @@ import { findDuplicateOf, suggestDuplicate } from "./duplicates";
 import { fxRateOn } from "./fx";
 import { LedgerError, postJournalEntry } from "./ledger";
 import { activeRules, recordRuleApplication } from "./rules";
-import { accounts, journalEntries } from "./schema/accounting";
+import { accounts, journalEntries, transactionNotes } from "./schema/accounting";
 import { bankFeeds, bankLines, type ConnectionProvider, connections } from "./schema/banking";
 
 /**
@@ -488,6 +489,14 @@ async function postBankLines(
       );
       postedId = entry.id;
       await mark(rows, { status: "posted", journalEntryId: entry.id, reason: null });
+      // What the bank said about it (sender, reference, fee…) goes in its Notes.
+      const notes = bankNotes(toLine(rows.at(-1) as BankLineRow));
+      if (notes) {
+        await tx
+          .insert(transactionNotes)
+          .values({ organizationId: input.orgId, journalEntryId: entry.id, notes })
+          .onConflictDoNothing();
+      }
       result.posted++;
       if (rule) {
         await recordRuleApplication(tx, { orgId: input.orgId, entryId: entry.id, ruleId: rule.id });

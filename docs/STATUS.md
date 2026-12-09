@@ -2207,6 +2207,13 @@ segments lowercase-with-hyphens, or switching will treat them as IDs.
   method `bank_fee` (migration 0114). Needs a received payment first; not refundable; removing it
   reverses the entry and the invoice owes the rest again. Tests: core `bank-fees.test.ts`, db
   `invoicing-money.test.ts` ("bank fees taken out of a payment").
+- **Bank details in Notes (2026-12-10):** every bank line posted by a sync gets Notes from core
+  `bankNotes`: the bank's description ("Wise: …"), From/To the counterparty, the payment
+  reference, the fee taken out and Wise's transaction number, skipping what only repeats the
+  memo (nothing for a plain statement line). Written in `postBankLines` with on-conflict-do-nothing,
+  so notes someone typed are never replaced; edits and deposit matches carry notes over. Migration
+  0115 backfilled the same notes for lines already posted. Tests: core `bank-notes.test.ts`, db
+  `banking.test.ts` ("keeps what the bank said").
 - **Vercel Analytics events** (custom events need Vercel Pro; otherwise they're ignored):
   `Start free` on the site (any link to `/sign-up`, with the page and header/footer/page),
   `Sign up` (email form), `Plan chosen` (plan, interval) and `Card given` (back from Checkout).
