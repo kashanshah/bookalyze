@@ -567,8 +567,9 @@ describe("bank fees taken out of a payment", () => {
       for (const l of await entryLines(id)) if (l.account === "1100") receivable += Number(l.base);
     }
     expect(receivable.toFixed(2)).toBe("0.00");
+    // The entry balances (summed as numbers, so allow for the sign of a float zero).
     const total = lines.reduce((sum, l) => sum + Number(l.base), 0);
-    expect(total.toFixed(4)).toBe("0.0000");
+    expect(Math.abs(total)).toBeLessThan(0.00005);
   });
 });
 
