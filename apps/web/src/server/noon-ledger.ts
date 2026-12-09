@@ -1,6 +1,6 @@
 import "server-only";
 import {
-  addDaysIso,
+  coversNoonRefresh,
   NOON_LEDGER_EXPORT,
   NOON_SUMMARY_EXPORT,
   nextNoonWindow,
@@ -248,8 +248,9 @@ async function runExport(
       const imported = await withOrg(getDb(), ctx, async (tx) => {
         const saved = await write(tx, window);
         const through = state.through && state.through > window.to ? state.through : window.to;
-        const refreshedAt =
-          window.to >= addDaysIso(today, -1) ? new Date().toISOString() : state.refreshedAt;
+        const refreshedAt = coversNoonRefresh(window, today)
+          ? new Date().toISOString()
+          : state.refreshedAt;
         state = { through, pending: null, refreshedAt };
         await saveNoonSyncState(tx, connection.id, state, report.key);
         if (saved.added) {

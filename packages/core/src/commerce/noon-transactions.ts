@@ -276,6 +276,24 @@ export function nextNoonWindow(
   }
   const refreshed = state.refreshedAt ? Date.parse(state.refreshedAt) : 0;
   if (now - refreshed < NOON_REFRESH_EVERY_MS) return null;
+  return { from: refreshFrom(today), to: yesterday, refresh: true };
+}
+
+/** The first day of the "last three weeks" read again once caught up (never before a year back). */
+function refreshFrom(today: string): string {
+  const yesterday = isoAddDays(today, -1);
+  const [y, m] = today.split("-").map(Number) as [number, number];
+  const start = new Date(Date.UTC(y, m - 1 - NOON_HISTORY_MONTHS, 1)).toISOString().slice(0, 10);
   const from = isoAddDays(yesterday, 1 - NOON_REFRESH_DAYS);
-  return { from: from < start ? start : from, to: yesterday, refresh: true };
+  return from < start ? start : from;
+}
+
+/**
+ * Whether reading these days counts as reading the last three weeks again: only a window that
+ * covers all of them through yesterday does. Catching up on the last day or two doesn't: Noon
+ * puts rows in a few days late (a week's statement at a time), so a short read of the newest
+ * days often comes back empty, and counting it as the refresh would keep the late rows out.
+ */
+export function coversNoonRefresh(window: { from: string; to: string }, today: string): boolean {
+  return window.from <= refreshFrom(today) && window.to >= isoAddDays(today, -1);
 }
