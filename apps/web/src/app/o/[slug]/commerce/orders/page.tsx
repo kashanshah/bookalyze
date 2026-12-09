@@ -16,6 +16,7 @@ import {
   hasOrders,
   listOrderConnections,
   listOrders,
+  orderFilterChannels,
   orderSyncChannels,
 } from "@bookalyze/db";
 import { ChevronRight, PackageSearch, Search, Star, Store, X } from "lucide-react";
@@ -85,6 +86,7 @@ export default async function OrdersPage({
   const data = await inOrg(ctx, async (tx) => {
     const { connections, channels } = await listOrderConnections(tx);
     const syncing = await orderSyncChannels(tx);
+    const withOrders = await orderFilterChannels(tx);
     const channel = sp.channel && UUID.test(sp.channel) ? sp.channel : "";
     const list = await listOrders(tx, {
       channelId: channel || null,
@@ -97,9 +99,15 @@ export default async function OrdersPage({
       limit: perPage,
       offset,
     });
+    // Switched-on channels, plus any channel that has orders (Noon's come in by upload).
+    const filterChannels = [
+      ...channels.map((c) => ({ id: c.id, name: c.name })),
+      ...withOrders.filter((w) => !channels.some((c) => c.id === w.id)),
+    ].sort((a, b) => a.name.localeCompare(b.name));
     return {
       connections,
       channels,
+      filterChannels,
       syncing,
       channel,
       list,
@@ -107,7 +115,7 @@ export default async function OrdersPage({
       waiting: syncing.length ? await countOrdersNeedingItems(tx) : 0,
     };
   });
-  const { connections, channels, syncing, channel, list, any, waiting } = data;
+  const { connections, channels, filterChannels, syncing, channel, list, any, waiting } = data;
   const notStarted = channels.filter((ch) => !syncing.some((s) => s.id === ch.id));
   const canManage = isOrgAdmin(ctx);
 
@@ -256,11 +264,8 @@ export default async function OrdersPage({
           scroll={false}
         >
           {status ? <input type="hidden" name="status" value={status} /> : null}
-          {channels.length > 1 ? (
-            <MarketplaceFilter
-              channels={channels.map((c) => ({ id: c.id, name: c.name }))}
-              value={channel}
-            />
+          {filterChannels.length > 1 ? (
+            <MarketplaceFilter channels={filterChannels} value={channel} />
           ) : null}
           <Input
             type="date"
@@ -305,7 +310,7 @@ export default async function OrdersPage({
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {list.totals.map((t) => {
             const active = channel === t.channelId;
-            const clickable = channels.length > 1;
+            const clickable = filterChannels.length > 1;
             const body = (
               <>
                 <p className="flex items-center justify-between gap-2 text-muted-foreground text-xs">
@@ -422,7 +427,7 @@ export default async function OrdersPage({
                       <span className="block truncate font-medium text-sm">{what}</span>
                       <span className="block truncate text-muted-foreground text-xs">
                         <span className="tabular">{o.externalId}</span>
-                        {channels.length > 1 ? ` · ${o.channelName}` : ""}
+                        {filterChannels.length > 1 ? ` · ${o.channelName}` : ""}
                       </span>
                       <OrderDate
                         at={o.purchasedAt}

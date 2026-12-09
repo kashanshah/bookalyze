@@ -855,6 +855,9 @@ steps and its column names; adding software is a data change in `IMPORT_SOURCES`
   The filter form is keyed by the filters in the URL, so its fields (the marketplace `Combobox`,
   which applies on choice, dates, search) always show what's applied. "Clear filters" keeps the
   status tab.
+- **Marketplace filter (2026-12-10):** lists the switched-on channels plus every channel with
+  orders on show (`orderFilterChannels` in db `commerce.ts`), so Noon, whose orders come in by
+  upload or its own connection, is there beside Amazon. It shows once there are two or more.
 
 ### Customer invoices (on the order)
 

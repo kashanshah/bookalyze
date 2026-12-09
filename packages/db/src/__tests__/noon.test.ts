@@ -10,6 +10,7 @@ import {
   getNoonConnection,
   listNoonChannels,
   listOrders,
+  orderFilterChannels,
   saveAmazonChannels,
   setChannelActive,
   setChannelFulfilment,
@@ -151,6 +152,10 @@ describe("Noon channels", () => {
       listOrders(tx, { timezone: "Asia/Dubai", limit: 10, offset: 0 }),
     );
     expect(list.rows.map((o) => o.externalId)).toEqual(["NAE00000000001"]);
+    // The Orders list can be narrowed to it; a channel with no orders isn't offered.
+    expect((await scoped((tx) => orderFilterChannels(tx))).map((c) => c.name)).toEqual([
+      "Noon UAE",
+    ]);
   });
 
   it("keeps Amazon.ae's uploaded settlements on Amazon.ae, beside Noon UAE", async () => {
