@@ -280,15 +280,17 @@ export function TransactionList({
         />
         <MultiCombobox
           aria-label="Status"
-          allLabel="Reviewed or not"
+          allLabel="Any status"
           values={statuses}
           onChange={(v) => set({ status: v.join(",") })}
           options={[
-            { value: "unreviewed", label: "Needs review" },
-            { value: "reviewed", label: "Reviewed" },
-            { value: "duplicates", label: "Possible duplicates" },
-            { value: "no_account", label: "Account not chosen" },
-            { value: "transfers", label: "Possible transfers" },
+            { value: "unreviewed", label: "Not reviewed", group: "Review" },
+            { value: "reviewed", label: "Reviewed", group: "Review" },
+            { value: "has_receipt", label: "Has a receipt", group: "Receipts" },
+            { value: "no_receipt", label: "No receipt", group: "Receipts" },
+            { value: "duplicates", label: "Possible duplicates", group: "To sort out" },
+            { value: "no_account", label: "Account not chosen", group: "To sort out" },
+            { value: "transfers", label: "Possible transfers", group: "To sort out" },
           ]}
         />
         <div className="relative sm:col-span-2 lg:col-span-1">

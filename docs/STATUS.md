@@ -17,7 +17,13 @@ Cursor, Copilot…).
     security@amazon.com within 24 hours): [`docs/SECURITY.md`](SECURITY.md).
   - The public site, pricing, billing and support tickets (in progress): [`docs/GROWTH-PLAN.md`](GROWTH-PLAN.md).
 
-_Last updated: 2026-12-13, opening Bookalyze starts in the company last open in that browser
+_Last updated: 2026-12-13, Transactions' Status filter gained "Has a receipt" / "No receipt"
+(branch `claude/transaction-receipt-filters`; a receipt is any ready file attached to the entry),
+and its choices are now grouped (`TRANSACTION_STATUS_GROUPS` in `packages/db/src/transactions.ts`:
+Review, Receipts, To sort out): any choice within a group, and every group with a choice, so
+"Not reviewed" with "No receipt" is the transactions that are both. "Needs review" is now
+"Not reviewed"; the API's `list_transactions` takes `has_receipt` / `no_receipt` too.
+Before that, 2026-12-13, opening Bookalyze starts in the company last open in that browser
 (branch `claude/open-last-company`: `RememberCompany` sets the `bk_last_company` cookie on every
 company page, `defaultUserOrg` in `server/org.ts` reads it for `/` and `/help`; before, the
 session's active organization was only set when a company was created, so you got the first by
