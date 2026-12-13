@@ -138,9 +138,10 @@ const schema = z.object({
   SUPPORT_INTAKE_SECRET: z.string().min(32).optional(),
   /**
    * Cloudflare Turnstile, the bot check on sign-up by email (Cloudflare → Turnstile → the widget's
-   * site key and secret key). With either one missing the check is off.
+   * site key and secret key). With either one missing the check is off. The same two names as the
+   * public site (apps/marketing).
    */
-  TURNSTILE_SITE_KEY: z.string().optional(),
+  NEXT_PUBLIC_TURNSTILE_SITE_KEY: z.string().optional(),
   TURNSTILE_SECRET_KEY: z.string().optional(),
   /**
    * Checking new passwords against Have I Been Pwned's breach list (k-anonymity: only a hash
@@ -170,8 +171,8 @@ export function env(): Env {
 /** The bot check's keys (Cloudflare Turnstile), or null when it's off (either key missing). */
 export function turnstileKeys(): { siteKey: string; secretKey: string } | null {
   const e = env();
-  return e.TURNSTILE_SITE_KEY && e.TURNSTILE_SECRET_KEY
-    ? { siteKey: e.TURNSTILE_SITE_KEY, secretKey: e.TURNSTILE_SECRET_KEY }
+  return e.NEXT_PUBLIC_TURNSTILE_SITE_KEY && e.TURNSTILE_SECRET_KEY
+    ? { siteKey: e.NEXT_PUBLIC_TURNSTILE_SITE_KEY, secretKey: e.TURNSTILE_SECRET_KEY }
     : null;
 }
 

@@ -189,10 +189,9 @@ click. One widget serves both:
 
 1. Cloudflare dashboard → Turnstile → Add widget: hostnames `bookalyze.com`, `www.bookalyze.com`
    and `app.bookalyze.com`; mode Managed. Copy the site key and the secret key.
-2. Vercel → `bookalyze-site` (Production): `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and
-   `TURNSTILE_SECRET_KEY`.
-3. Vercel → the app's project (Production): `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`.
-4. Redeploy both. Don't set the keys for Preview: a widget works only on its own hostnames.
+2. Vercel → `bookalyze-site` and the app's project (Production on both): the same two names,
+   `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`.
+3. Redeploy both. Don't set the keys for Preview: a widget works only on its own hostnames.
 
 On either project the check is off until both of its keys are set. In the app only
 `/sign-up` by email is checked (Better Auth's captcha plugin); sign-in, password resets and
