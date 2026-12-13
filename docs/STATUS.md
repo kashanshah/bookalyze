@@ -110,7 +110,7 @@ Real company details are entered in the app and never committed.
   - Google sign-in with account linking; Google-only users can set a password.
   - Organizations, roles (owner, admin, member) and invitations.
   - Sign-up is invite-only, except for `PLATFORM_ADMIN_EMAILS`.
-  - Sign-up by email has a bot check, Cloudflare Turnstile, when `TURNSTILE_SITE_KEY` and
+  - Sign-up by email has a bot check, Cloudflare Turnstile, when `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and
     `TURNSTILE_SECRET_KEY` are both set (`docs/SETUP.md` → Bot check): Better Auth's `captcha`
     plugin on `/sign-up/email` only, the widget in `components/auth/turnstile.tsx` (out of sight
     unless Cloudflare wants a click), the token sent as `x-captcha-response`. The form waits up
