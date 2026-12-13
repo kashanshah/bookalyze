@@ -36,6 +36,7 @@ import { Button } from "@/components/ui/button";
 import { Pagination } from "@/components/ui/pagination";
 import { nowIn, openDate } from "@/lib/dates";
 import { accountOptions, getAccountingContext, inOrg, listAccounts } from "@/server/accounting";
+import { toTxRow } from "./row-shape";
 import { TransactionList } from "./transaction-list";
 import type { TxFormContext, TxRow } from "./types";
 
@@ -240,34 +241,10 @@ export default async function TransactionsPage({
   const rows: TxRow[] = result.rows.map((r) => {
     const flag = flagOf.get(r.id);
     return {
-      id: r.id,
-      number: formatEntryNumber(r.entryNumber),
-      date: r.date,
-      memo: r.memo,
-      notes: r.notes,
-      currency: r.currency,
-      fxRate: r.fxRate,
-      reviewed: r.reviewed,
-      reconciledThrough: r.reconciledThrough,
-      contactId: r.contactId,
-      attachments: r.attachments,
-      kind: r.view.kind,
-      amount: r.view.amount,
-      moneyAccountIds: r.view.moneyAccountIds,
-      fromAccountId: r.view.fromAccountId,
-      toAccountId: r.view.toAccountId,
-      receivedAmount: r.view.receivedAmount,
-      receivedCurrency: r.view.receivedCurrency,
-      ...(r.view.needsAccount ? { needsAccount: true } : {}),
+      ...toTxRow(r),
       ...(matched.has(r.id) ? { matchedTransfer: true } : {}),
       ...transferSuggestion(r.id),
       ...invoiceLinks(r.id),
-      splits: r.view.splits.map((s) => ({
-        accountId: s.accountId,
-        amount: s.amount,
-        ...(s.description ? { description: s.description } : {}),
-        ...(s.taxRateId ? { taxRateId: s.taxRateId } : {}),
-      })),
       ...(rules.get(r.id) ? { rule: rules.get(r.id) } : {}),
       ...(flag
         ? {

@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useOptimistic, useState, useTransition } from "react";
+import { useEffect, useEffectEvent, useMemo, useOptimistic, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { useCategoryList } from "@/components/accounting/category-picker";
 import { Button } from "@/components/ui/button";
@@ -32,7 +32,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { formatDate } from "@/lib/dates";
 import { cn } from "@/lib/utils";
-import { deleteTransactionAction, setReviewedAction } from "./actions";
+import { deleteTransactionAction, loadTransactionAction, setReviewedAction } from "./actions";
 import { DuplicateReviewDialog, SelectionBar } from "./duplicate-dialogs";
 import { InvoicePaymentDialog } from "./invoice-payment-dialog";
 import { type DialogState, TransactionDialog } from "./transaction-dialog";
@@ -52,6 +52,23 @@ type Filters = {
   q: string;
   per: string;
 };
+
+/** The open transaction lives in the address as `#tx-<id>`, so a refresh or a shared link reopens it. */
+const HASH_PREFIX = "#tx-";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function hashTransactionId(): string | null {
+  const hash = window.location.hash;
+  const id = hash.startsWith(HASH_PREFIX) ? hash.slice(HASH_PREFIX.length) : "";
+  return UUID.test(id) ? id.toLowerCase() : null;
+}
+
+/** Puts the open transaction in the address, or takes it out, without moving through history. */
+function writeHash(id: string | null) {
+  if (hashTransactionId() === id) return;
+  const { pathname, search } = window.location;
+  window.history.replaceState(null, "", `${pathname}${search}${id ? HASH_PREFIX + id : ""}`);
+}
 
 function useFilterNavigation() {
   const router = useRouter();
@@ -132,7 +149,38 @@ export function TransactionList({
   const setDialog = (next: DialogState) => {
     if (next) setDialogKey((k) => k + 1);
     setDialogState(next);
+    writeHash(next?.mode === "edit" ? next.row.id : null);
   };
+  // The address names a transaction (a refresh, a shared link, Back): open it, even when it
+  // isn't among the ones listed. No transaction named closes the one that was opened this way.
+  const syncFromHash = useEffectEvent(async () => {
+    const id = hashTransactionId();
+    const openId = dialog?.mode === "edit" ? dialog.row.id : null;
+    if (id === openId) return;
+    if (!id) {
+      if (openId) setDialog(null);
+      return;
+    }
+    const row = rows.find((r) => r.id === id) ?? (await loadTransactionAction(pageCtx.slug, id));
+    // Moved on while it loaded.
+    if (hashTransactionId() !== id) return;
+    if (row) setDialog({ mode: "edit", row });
+    else {
+      writeHash(null);
+      toast.error("That transaction isn't in your books any more.");
+    }
+  });
+  const openFromAddress = useEffectEvent(() => {
+    // Opened by `?entry=`: its dialog is already showing, so the address only needs its name.
+    if (dialog?.mode === "edit" && !hashTransactionId()) writeHash(dialog.row.id);
+    else void syncFromHash();
+  });
+  useEffect(() => {
+    openFromAddress();
+    const onHashChange = () => void syncFromHash();
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
   const { set, pending } = useFilterNavigation();
   const [search, setSearch] = useState(filters.q);
   const [, startTransition] = useTransition();
