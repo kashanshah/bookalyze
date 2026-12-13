@@ -322,6 +322,14 @@ export const ACTION_CATALOG: CatalogAction[] = [
     fn: m5.deleteTaxRegistrationAction as unknown as ActionFn,
   },
   {
+    name: "loadTransactionAction",
+    area: "accounting/transactions",
+    module: "accounting",
+    params: ["id: string"],
+    doc: "One transaction by its id, for a link that opens it (`#tx-<id>`) when it isn't on the page being shown. Null when it's no longer in the books.",
+    fn: m6.loadTransactionAction as unknown as ActionFn,
+  },
+  {
     name: "saveTransactionAction",
     area: "accounting/transactions",
     module: "accounting",

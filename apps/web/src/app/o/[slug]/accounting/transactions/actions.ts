@@ -22,6 +22,8 @@ import {
   LedgerError,
   linkAttachments,
   listTaxRates,
+  listTransactions,
+  matchedTransferIds,
   matchSelected,
   matchTransfer,
   mergeSelected,
@@ -49,6 +51,8 @@ import {
   toLedgerMap,
 } from "@/server/accounting";
 import { audit } from "@/server/audit";
+import { toTxRow } from "./row-shape";
+import type { TxRow } from "./types";
 
 export type TransactionErrors = Record<string, string>;
 export type SaveTransactionResult =
@@ -97,6 +101,21 @@ async function loadEditable(
       };
     }
     return { entry };
+  });
+}
+
+/**
+ * One transaction by its id, for a link that opens it (`#tx-<id>`) when it isn't on the page
+ * being shown. Null when it's no longer in the books.
+ */
+export async function loadTransactionAction(slug: string, id: string): Promise<TxRow | null> {
+  const ctx = await getAccountingContext(slug);
+  if (!z.uuid().safeParse(id).success) return null;
+  return inOrg(ctx, async (tx) => {
+    const [row] = (await listTransactions(tx, { entryIds: [id], limit: 1, offset: 0 })).rows;
+    if (!row) return null;
+    const matched = await matchedTransferIds(tx, [id]);
+    return { ...toTxRow(row), ...(matched.has(id) ? { matchedTransfer: true } : {}) };
   });
 }
 
