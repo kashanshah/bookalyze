@@ -180,6 +180,8 @@ Optional: `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_SITE_URL`. The contact form (`/con
 | `CONTACT_FROM` | `Bookalyze website <website@bookalyze.com>` | The sender; its domain must be verified in Resend |
 | `SUPPORT_INTAKE_URL` | none | `https://app.bookalyze.com/api/support/intake`: messages become support tickets in the app |
 | `SUPPORT_INTAKE_SECRET` | none | The same value as the app's `SUPPORT_INTAKE_SECRET` (`openssl rand -hex 32`). Without both, or when the app can't be reached, the form emails `CONTACT_TO` |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | none | The contact form's bot check: Cloudflare dashboard → Turnstile → Add widget (hostnames `bookalyze.com`, `www.bookalyze.com`; mode Managed) → site key. Without both keys the check is off |
+| `TURNSTILE_SECRET_KEY` | none | The same widget's secret key |
 
 1. Vercel → Add New → Project → import the same repository. **Root Directory** `apps/marketing`
    (framework: Next.js). Name it e.g. `bookalyze-site`.

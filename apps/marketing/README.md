@@ -51,7 +51,10 @@ every page is static except the contact form's server action, which needs one se
 `/contact` makes a support ticket in the app (`POST SUPPORT_INTAKE_URL` with
 `SUPPORT_INTAKE_SECRET`); when that isn't set up or fails, it emails `CONTACT_TO` through
 Resend's API (no SDK) with the visitor as reply-to. Spam guards: a hidden
-field, a 3-second minimum, and 5 messages per address per 10 minutes (per server instance).
+field, a 3-second minimum, Cloudflare Turnstile (when its two keys are set; `src/lib/turnstile.ts`,
+`src/components/turnstile.tsx`; it shows nothing unless Cloudflare wants a click, and lets
+visitors through if Cloudflare is down), and 5 messages per address per 10 minutes (per server
+instance).
 
 | Variable | Default | |
 |---|---|---|
@@ -60,6 +63,8 @@ field, a 3-second minimum, and 5 messages per address per 10 minutes (per server
 | `CONTACT_FROM` | `Bookalyze website <website@bookalyze.com>` | A sender on a domain verified in Resend |
 | `SUPPORT_INTAKE_URL` | none | The app's intake, `https://app.bookalyze.com/api/support/intake` |
 | `SUPPORT_INTAKE_SECRET` | none | The same secret as the app's `SUPPORT_INTAKE_SECRET` |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | none | The Turnstile widget's site key (Cloudflare → Turnstile). Without both keys the check is off |
+| `TURNSTILE_SECRET_KEY` | none | The same widget's secret key |
 
 ```bash
 pnpm --filter @bookalyze/marketing dev     # http://localhost:3001

@@ -1908,7 +1908,10 @@ segments lowercase-with-hyphens, or switching will treat them as IDs.
     action makes a support ticket in the app (`SUPPORT_INTAKE_URL` + `SUPPORT_INTAKE_SECRET`, the
     app's `/api/support/intake`), or, when that isn't set up or fails, sends it with Resend's REST
     API (reply-to the visitor) to `CONTACT_TO`. Honeypot,
-    3-second minimum, 5 per address per 10 minutes. Development without `RESEND_API_KEY` logs and
+    3-second minimum, Cloudflare Turnstile (`lib/turnstile.ts`, `components/turnstile.tsx`; on
+    when `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` are both set, out of sight
+    unless Cloudflare wants a click, lets visitors through if Cloudflare is down), 5 per address
+    per 10 minutes. Development without `RESEND_API_KEY` logs and
     succeeds; production without it says email isn't set up.
   - **Guides** `/guides` (categories, search with `?q=`) and `/guides/<slug>` (breadcrumb, "On
     this page", blocks, related, "Was this helpful? Contact us"): 60 guides in 11 categories in
