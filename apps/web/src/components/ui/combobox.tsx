@@ -337,6 +337,13 @@ function ComboboxBase({
             e.preventDefault();
             (withSearch ? inputRef.current : listRef.current)?.focus({ preventScroll: true });
           }}
+          onCloseAutoFocus={(e) => {
+            // Closing hands focus back to the trigger, but only once the list has faded out. If
+            // the person has already moved on (clicked the next dropdown, say), leave focus
+            // there: pulling it back would close what they just opened.
+            const focused = document.activeElement;
+            if (focused && focused !== document.body) e.preventDefault();
+          }}
           className={cn(
             "data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2 z-50 flex max-h-[min(22rem,var(--radix-popover-content-available-height))] w-[max(var(--radix-popover-trigger-width),16rem)] max-w-[calc(100vw-1.5rem)] origin-(--radix-popover-content-transform-origin) flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-black/5 shadow-xl data-[state=closed]:animate-out data-[state=open]:animate-in",
             contentClassName,
