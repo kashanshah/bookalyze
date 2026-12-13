@@ -63,7 +63,7 @@ instance).
 | `CONTACT_FROM` | `Bookalyze website <website@bookalyze.com>` | A sender on a domain verified in Resend |
 | `SUPPORT_INTAKE_URL` | none | The app's intake, `https://app.bookalyze.com/api/support/intake` |
 | `SUPPORT_INTAKE_SECRET` | none | The same secret as the app's `SUPPORT_INTAKE_SECRET` |
-| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | none | The Turnstile widget's site key (Cloudflare → Turnstile). Without both keys the check is off |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | none | The Turnstile widget's site key (Cloudflare → Turnstile). Production only: the widget works only on its own hostnames. Without both keys the check is off |
 | `TURNSTILE_SECRET_KEY` | none | The same widget's secret key |
 
 ```bash

@@ -180,8 +180,23 @@ Optional: `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_SITE_URL`. The contact form (`/con
 | `CONTACT_FROM` | `Bookalyze website <website@bookalyze.com>` | The sender; its domain must be verified in Resend |
 | `SUPPORT_INTAKE_URL` | none | `https://app.bookalyze.com/api/support/intake`: messages become support tickets in the app |
 | `SUPPORT_INTAKE_SECRET` | none | The same value as the app's `SUPPORT_INTAKE_SECRET` (`openssl rand -hex 32`). Without both, or when the app can't be reached, the form emails `CONTACT_TO` |
-| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | none | The contact form's bot check: Cloudflare dashboard → Turnstile → Add widget (hostnames `bookalyze.com`, `www.bookalyze.com`; mode Managed) → site key. Without both keys the check is off |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | none | The contact form's bot check (see **Bot check** below). Production only. Without both keys the check is off |
 | `TURNSTILE_SECRET_KEY` | none | The same widget's secret key |
+
+**Bot check (Cloudflare Turnstile).** The site's contact form and the app's sign-up by email
+both ask Cloudflare whether the visitor is a person; it shows nothing unless Cloudflare wants a
+click. One widget serves both:
+
+1. Cloudflare dashboard → Turnstile → Add widget: hostnames `bookalyze.com`, `www.bookalyze.com`
+   and `app.bookalyze.com`; mode Managed. Copy the site key and the secret key.
+2. Vercel → `bookalyze-site` (Production): `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and
+   `TURNSTILE_SECRET_KEY`.
+3. Vercel → the app's project (Production): `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`.
+4. Redeploy both. Don't set the keys for Preview: a widget works only on its own hostnames.
+
+On either project the check is off until both of its keys are set. In the app only
+`/sign-up` by email is checked (Better Auth's captcha plugin); sign-in, password resets and
+Google aren't.
 
 1. Vercel → Add New → Project → import the same repository. **Root Directory** `apps/marketing`
    (framework: Next.js). Name it e.g. `bookalyze-site`.
