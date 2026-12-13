@@ -11,8 +11,10 @@ import {
 } from "@bookalyze/core";
 import { getDb, schema, withOrg } from "@bookalyze/db";
 import { and, asc, count, eq, gt } from "drizzle-orm";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { cache } from "react";
+import { LAST_COMPANY_COOKIE } from "@/lib/last-company";
 import { loadOrgBilling, type OrgBilling } from "./billing";
 import { requireSession } from "./session";
 
@@ -44,6 +46,24 @@ export async function listUserOrgs(userId: string) {
     .innerJoin(schema.organization, eq(schema.organization.id, schema.member.organizationId))
     .where(eq(schema.member.userId, userId))
     .orderBy(asc(schema.organization.name));
+}
+
+/**
+ * The company to open when the address doesn't name one: the one last open in this browser,
+ * else the session's active one (the company just created), else the first by name. Only ever
+ * one the user belongs to, so a cookie left by someone else on the same browser counts for nothing.
+ */
+export async function defaultUserOrg(session: {
+  user: { id: string };
+  session: { activeOrganizationId?: string | null };
+}) {
+  const orgs = await listUserOrgs(session.user.id);
+  const lastSlug = (await cookies()).get(LAST_COMPANY_COOKIE)?.value;
+  return (
+    orgs.find((o) => o.slug === lastSlug) ??
+    orgs.find((o) => o.id === session.session.activeOrganizationId) ??
+    orgs[0]
+  );
 }
 
 /**

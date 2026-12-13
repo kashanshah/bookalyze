@@ -17,7 +17,11 @@ Cursor, Copilot…).
     security@amazon.com within 24 hours): [`docs/SECURITY.md`](SECURITY.md).
   - The public site, pricing, billing and support tickets (in progress): [`docs/GROWTH-PLAN.md`](GROWTH-PLAN.md).
 
-_Last updated: 2026-12-09, switching companies keeps you on the same kind of page (branch
+_Last updated: 2026-12-13, opening Bookalyze starts in the company last open in that browser
+(branch `claude/open-last-company`: `RememberCompany` sets the `bk_last_company` cookie on every
+company page, `defaultUserOrg` in `server/org.ts` reads it for `/` and `/help`; before, the
+session's active organization was only set when a company was created, so you got the first by
+name). Before that, 2026-12-09, switching companies keeps you on the same kind of page (branch
 `claude/switch-keep-page`). Before that, 2026-11-30, AI invoicing (branch `claude/ai-invoicing`, not merged): one-sentence
 invoicing over MCP (email-first customer matching, tax by name, `add_tax_rate`, `list_tax_rates`,
 `list_payment_accounts`, `send` on `create_invoice`, links in answers) and the public site's
