@@ -634,7 +634,7 @@ test("transactions: money in, split expense, review, edit and remove", async ({ 
   // Review, and filter by status.
   await payment.getByRole("button", { name: /as reviewed/ }).click();
   await expect(payment.getByRole("button", { name: /as not reviewed/ })).toBeVisible();
-  await filterTo(page.getByLabel("Status"), ["Needs review"]);
+  await filterTo(page.getByLabel("Status"), ["Not reviewed"]);
   await expect(page.getByText("Supplies and shipping")).toBeVisible();
   await expect(page.getByText("Client payment")).toHaveCount(0);
   await filterTo(page.getByLabel("Status"), ["Reviewed"]);

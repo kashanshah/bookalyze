@@ -17,7 +17,13 @@ Cursor, Copilot…).
     security@amazon.com within 24 hours): [`docs/SECURITY.md`](SECURITY.md).
   - The public site, pricing, billing and support tickets (in progress): [`docs/GROWTH-PLAN.md`](GROWTH-PLAN.md).
 
-_Last updated: 2026-12-09, switching companies keeps you on the same kind of page (branch
+_Last updated: 2026-12-13, Transactions' Status filter gained "Has a receipt" / "No receipt"
+(branch `claude/transaction-receipt-filters`; a receipt is any ready file attached to the entry),
+and its choices are now grouped (`TRANSACTION_STATUS_GROUPS` in `packages/db/src/transactions.ts`:
+Review, Receipts, To sort out): any choice within a group, and every group with a choice, so
+"Not reviewed" with "No receipt" is the transactions that are both. "Needs review" is now
+"Not reviewed"; the API's `list_transactions` takes `has_receipt` / `no_receipt` too.
+Before that, 2026-12-09, switching companies keeps you on the same kind of page (branch
 `claude/switch-keep-page`). Before that, 2026-11-30, AI invoicing (branch `claude/ai-invoicing`, not merged): one-sentence
 invoicing over MCP (email-first customer matching, tax by name, `add_tax_rate`, `list_tax_rates`,
 `list_payment_accounts`, `send` on `create_invoice`, links in answers) and the public site's

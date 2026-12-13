@@ -23,6 +23,7 @@ import {
   transactionNotes,
   transactionReviews,
 } from "./schema/accounting";
+import { attachmentLinks, attachments } from "./schema/files";
 import { reconciliationLines, reconciliations } from "./schema/reconciliation";
 import { followTransferEdit } from "./transfers";
 
@@ -80,7 +81,8 @@ export type TransactionFilters = {
   kinds?: readonly TransactionKind[];
   reviewed?: boolean | null;
   /**
-   * Only transactions in any of these states. `transfers` are the entries in `transferEntryIds`
+   * Only transactions in these states: any of the ones chosen in a group, and every group with
+   * a choice (see `TRANSACTION_STATUS_GROUPS`). `transfers` are the entries in `transferEntryIds`
    * (the suggested transfers, worked out by the caller).
    */
   statuses?: readonly TransactionStatus[];
@@ -100,13 +102,20 @@ export type TransactionFilters = {
   offset: number;
 };
 
-/** The Status filter's choices on Transactions. */
+/**
+ * The Status filter's choices on Transactions, in the groups it shows them in. Within a group
+ * the choices are alternatives (any of them); the groups narrow each other, so "not reviewed"
+ * with "no receipt" is the transactions that are both.
+ */
+export const TRANSACTION_STATUS_GROUPS = {
+  review: ["unreviewed", "reviewed"],
+  receipt: ["has_receipt", "no_receipt"],
+  issue: ["duplicates", "no_account", "transfers"],
+} as const;
 export const TRANSACTION_STATUSES = [
-  "unreviewed",
-  "reviewed",
-  "duplicates",
-  "no_account",
-  "transfers",
+  ...TRANSACTION_STATUS_GROUPS.review,
+  ...TRANSACTION_STATUS_GROUPS.receipt,
+  ...TRANSACTION_STATUS_GROUPS.issue,
 ] as const;
 export type TransactionStatus = (typeof TRANSACTION_STATUSES)[number];
 
@@ -139,6 +148,12 @@ export type TransactionRow = {
 };
 
 const reviewedSql = sql`exists (select 1 from ${transactionReviews} r where r.journal_entry_id = ${journalEntries.id})`;
+
+/** A receipt or other file attached (uploaded and ready, as the paperclip on the row counts). */
+const hasReceiptSql = sql`exists (select 1 from ${attachmentLinks} al
+  join ${attachments} a on a.id = al.attachment_id
+  where al.entity_type = 'journal_entry' and al.entity_id = ${journalEntries.id}
+    and a.status = 'ready')`;
 
 const duplicateSql = sql`exists (select 1 from duplicate_suggestions d
   join ${journalEntries} k on k.id = d.duplicate_of_entry_id
@@ -196,14 +211,19 @@ export async function listTransactions(
   const statusOf: Record<TransactionStatus, SQL> = {
     reviewed: reviewedSql,
     unreviewed: sql`not ${reviewedSql}`,
+    has_receipt: hasReceiptSql,
+    no_receipt: sql`not ${hasReceiptSql}`,
     duplicates: duplicateSql,
     no_account: needsAccountSql,
     transfers: filters.transferEntryIds?.length
       ? inArray(journalEntries.id, [...filters.transferEntryIds])
       : sql`false`,
   };
-  const statuses = [...new Set(filters.statuses ?? [])];
-  if (statuses.length) conditions.push(anyOf(statuses.map((st) => statusOf[st])));
+  const chosen = new Set(filters.statuses ?? []);
+  for (const group of Object.values(TRANSACTION_STATUS_GROUPS)) {
+    const statuses = group.filter((st) => chosen.has(st));
+    if (statuses.length) conditions.push(anyOf(statuses.map((st) => statusOf[st])));
+  }
   if (filters.reviewed === true) conditions.push(reviewedSql);
   if (filters.reviewed === false) conditions.push(sql`not ${reviewedSql}`);
   if (filters.possibleDuplicates) conditions.push(duplicateSql);

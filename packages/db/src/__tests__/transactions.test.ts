@@ -1,6 +1,7 @@
 import { prepareJournalEntry, type TransactionInput, transactionLines } from "@bookalyze/core";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createAttachment, markAttachmentReady } from "../attachments";
 import { createDb, type Transaction, withOrg } from "../client";
 import { createDefaultChart, postJournalEntry } from "../ledger";
 import * as schema from "../schema";
@@ -11,6 +12,7 @@ import {
   replaceJournalEntry,
   setTransactionNotes,
   setTransactionReviewed,
+  type TransactionStatus,
   voidJournalEntry,
 } from "../transactions";
 
@@ -163,6 +165,47 @@ describe("transactions", () => {
     ).toEqual(["Software"]);
     expect(await memos({ statuses: ["unreviewed", "reviewed"] })).toHaveLength(3);
     expect(await memos({ statuses: ["transfers"], transferEntryIds: [] })).toEqual([]);
+  });
+
+  it("filters by receipts, and narrows by review and receipts together", async () => {
+    const { rows } = await scoped((tx) =>
+      listTransactions(tx, { limit: 50, offset: 0, search: "Sale to customer" }),
+    );
+    const sale = rows[0];
+    if (!sale) throw new Error("missing");
+    const memos = async (statuses: TransactionStatus[]) =>
+      (await scoped((tx) => listTransactions(tx, { limit: 50, offset: 0, statuses }))).rows
+        .map((r) => r.memo)
+        .sort();
+    expect(await memos(["has_receipt"])).toEqual([]);
+    expect(await memos(["no_receipt"])).toHaveLength(3);
+
+    const attachmentId = crypto.randomUUID();
+    await scoped(async (tx) => {
+      await createAttachment(tx, {
+        id: attachmentId,
+        orgId,
+        storageKey: `test/${attachmentId}`,
+        fileName: "receipt.pdf",
+        contentType: "application/pdf",
+        sizeBytes: 10,
+      });
+      // Still uploading: not a receipt yet.
+      await tx.insert(schema.attachmentLinks).values({
+        organizationId: orgId,
+        attachmentId,
+        entityType: "journal_entry",
+        entityId: sale.id,
+      });
+    });
+    expect(await memos(["has_receipt"])).toEqual([]);
+    await scoped((tx) => markAttachmentReady(tx, attachmentId));
+    expect(await memos(["has_receipt"])).toEqual(["Sale to customer"]);
+    expect(await memos(["no_receipt"])).toEqual(["Card payment", "Software"]);
+    // Both of a group: no narrowing. Two groups: both must hold.
+    expect(await memos(["has_receipt", "no_receipt"])).toHaveLength(3);
+    expect(await memos(["unreviewed", "has_receipt"])).toEqual(["Sale to customer"]);
+    expect(await memos(["reviewed", "has_receipt"])).toEqual([]);
   });
 
   it("tracks review status and keeps it through an edit", async () => {

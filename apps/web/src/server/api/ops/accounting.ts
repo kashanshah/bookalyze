@@ -213,7 +213,9 @@ export const accountingOperations = [
       status: z
         .enum(TRANSACTION_STATUSES)
         .optional()
-        .describe("unreviewed, reviewed, duplicates (possible copies) or no_account."),
+        .describe(
+          "unreviewed, reviewed, has_receipt, no_receipt (a file attached or not), duplicates (possible copies) or no_account.",
+        ),
       from: isoDate("On or after this day.").optional(),
       to: isoDate("On or before this day.").optional(),
       search: z.string().max(100).optional().describe("Text in the description or reference."),
