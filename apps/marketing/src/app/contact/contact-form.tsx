@@ -4,6 +4,7 @@ import { CircleCheck, Send } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useActionState, useState } from "react";
 import { buttonClass } from "@/components/button";
+import { Turnstile } from "@/components/turnstile";
 import { type ContactState, TOPICS } from "@/lib/contact";
 import { cn, PRIVACY_URL } from "@/lib/site";
 import { sendContactMessage } from "./actions";
@@ -123,22 +124,26 @@ export function ContactForm() {
         </p>
       ) : null}
 
-      <div className="grid gap-3 sm:flex sm:items-center sm:justify-between">
-        <button type="submit" disabled={pending} className={buttonClass({ size: "lg" })}>
-          {pending ? (
-            <span className="size-4 animate-spin rounded-full border-2 border-current border-e-transparent" />
-          ) : (
-            <Send />
-          )}
-          {pending ? "Sending…" : "Send message"}
-        </button>
-        <p className="text-muted-foreground text-xs leading-5">
-          We use what you send only to reply. See our{" "}
-          <a href={PRIVACY_URL} className="underline underline-offset-4 hover:text-foreground">
-            privacy policy
-          </a>
-          .
-        </p>
+      <div>
+        {/* Cloudflare's "are you a person?" check: out of sight unless it needs a click. */}
+        <Turnstile action="contact" resetOn={state} className="mb-5" />
+        <div className="grid gap-3 sm:flex sm:items-center sm:justify-between">
+          <button type="submit" disabled={pending} className={buttonClass({ size: "lg" })}>
+            {pending ? (
+              <span className="size-4 animate-spin rounded-full border-2 border-current border-e-transparent" />
+            ) : (
+              <Send />
+            )}
+            {pending ? "Sending…" : "Send message"}
+          </button>
+          <p className="text-muted-foreground text-xs leading-5">
+            We use what you send only to reply. See our{" "}
+            <a href={PRIVACY_URL} className="underline underline-offset-4 hover:text-foreground">
+              privacy policy
+            </a>
+            .
+          </p>
+        </div>
       </div>
     </form>
   );

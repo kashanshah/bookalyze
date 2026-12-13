@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AnalyticsIdentity } from "@/components/growth/product-analytics";
 import { MobileNav } from "@/components/shell/mobile-nav";
+import { RememberCompany } from "@/components/shell/remember-company";
 import { Sidebar, SidebarContent } from "@/components/shell/sidebar";
 import { SwitchNotice } from "@/components/shell/switch-notice";
 import { HelpButton } from "@/components/support/help-button";
@@ -33,6 +34,7 @@ export default async function OrgLayout({
   return (
     <div className="flex min-h-dvh">
       <HelpButton slug={slug} />
+      <RememberCompany slug={ctx.org.slug} />
       <Suspense>
         <SwitchNotice slug={ctx.org.slug} orgName={ctx.org.name} />
       </Suspense>

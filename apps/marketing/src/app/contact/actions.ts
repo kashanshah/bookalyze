@@ -9,13 +9,16 @@ import {
   RATE_LIMIT,
   topicLabel,
 } from "@/lib/contact";
+import { TURNSTILE_FIELD, verifyTurnstile } from "@/lib/turnstile";
 
 /**
  * The contact form: checks the message, then makes a support ticket in the app
  * (`SUPPORT_INTAKE_URL`, with `SUPPORT_INTAKE_SECRET` as a bearer token). When that isn't set up
  * or fails, it emails the message to us through Resend's REST API with the visitor's address as
  * reply-to. Never sends anything to the visitor (that would let anyone send our mail to anyone).
- * Env: RESEND_API_KEY (a sending-only key for bookalyze.com), CONTACT_TO, CONTACT_FROM.
+ * Bots: a hidden field, a minimum time, Cloudflare Turnstile (`lib/turnstile.ts`) and a rate limit.
+ * Env: RESEND_API_KEY (a sending-only key for bookalyze.com), CONTACT_TO, CONTACT_FROM,
+ * NEXT_PUBLIC_TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY.
  */
 
 const sent = new Map<string, number[]>();
@@ -72,6 +75,19 @@ export async function sendContactMessage(
 
   const h = await headers();
   const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "unknown";
+  const human = await verifyTurnstile(
+    text(form, TURNSTILE_FIELD),
+    ip === "unknown" ? undefined : ip,
+  );
+  if (!human.ok) {
+    console.warn(`[contact] Turnstile refused a message (${human.codes.join(", ") || "no code"}).`);
+    return {
+      status: "error",
+      message:
+        "We couldn't confirm you're a person, not a bot. Wait a moment and send it again; if it keeps happening, email info@bookalyze.com.",
+      values,
+    };
+  }
   if (limited(ip, now)) {
     return {
       status: "error",

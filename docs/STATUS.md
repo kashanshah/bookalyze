@@ -23,7 +23,11 @@ and its choices are now grouped (`TRANSACTION_STATUS_GROUPS` in `packages/db/src
 Review, Receipts, To sort out): any choice within a group, and every group with a choice, so
 "Not reviewed" with "No receipt" is the transactions that are both. "Needs review" is now
 "Not reviewed"; the API's `list_transactions` takes `has_receipt` / `no_receipt` too.
-Before that, 2026-12-09, switching companies keeps you on the same kind of page (branch
+Before that, 2026-12-13, opening Bookalyze starts in the company last open in that browser
+(branch `claude/open-last-company`: `RememberCompany` sets the `bk_last_company` cookie on every
+company page, `defaultUserOrg` in `server/org.ts` reads it for `/` and `/help`; before, the
+session's active organization was only set when a company was created, so you got the first by
+name). Before that, 2026-12-09, switching companies keeps you on the same kind of page (branch
 `claude/switch-keep-page`). Before that, 2026-11-30, AI invoicing (branch `claude/ai-invoicing`, not merged): one-sentence
 invoicing over MCP (email-first customer matching, tax by name, `add_tax_rate`, `list_tax_rates`,
 `list_payment_accounts`, `send` on `create_invoice`, links in answers) and the public site's
@@ -106,6 +110,11 @@ Real company details are entered in the app and never committed.
   - Google sign-in with account linking; Google-only users can set a password.
   - Organizations, roles (owner, admin, member) and invitations.
   - Sign-up is invite-only, except for `PLATFORM_ADMIN_EMAILS`.
+  - Sign-up by email has a bot check, Cloudflare Turnstile, when `TURNSTILE_SITE_KEY` and
+    `TURNSTILE_SECRET_KEY` are both set (`docs/SETUP.md` → Bot check): Better Auth's `captcha`
+    plugin on `/sign-up/email` only, the widget in `components/auth/turnstile.tsx` (out of sight
+    unless Cloudflare wants a click), the token sent as `x-captcha-response`. The form waits up
+    to 10 seconds for a token and asks for a new one after each failed attempt.
 - **Org setup:**
   - Onboarding wizard covering name, business type, country and region, main currency, timezone
     and locale.
@@ -1914,7 +1923,10 @@ segments lowercase-with-hyphens, or switching will treat them as IDs.
     action makes a support ticket in the app (`SUPPORT_INTAKE_URL` + `SUPPORT_INTAKE_SECRET`, the
     app's `/api/support/intake`), or, when that isn't set up or fails, sends it with Resend's REST
     API (reply-to the visitor) to `CONTACT_TO`. Honeypot,
-    3-second minimum, 5 per address per 10 minutes. Development without `RESEND_API_KEY` logs and
+    3-second minimum, Cloudflare Turnstile (`lib/turnstile.ts`, `components/turnstile.tsx`; on
+    when `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` are both set, out of sight
+    unless Cloudflare wants a click, lets visitors through if Cloudflare is down), 5 per address
+    per 10 minutes. Development without `RESEND_API_KEY` logs and
     succeeds; production without it says email isn't set up.
   - **Guides** `/guides` (categories, search with `?q=`) and `/guides/<slug>` (breadcrumb, "On
     this page", blocks, related, "Was this helpful? Contact us"): 60 guides in 11 categories in

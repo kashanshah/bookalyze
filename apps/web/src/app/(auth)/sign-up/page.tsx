@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { env, isGoogleEnabled } from "@/server/env";
+import { env, isGoogleEnabled, turnstileKeys } from "@/server/env";
 import { getSession, safeRedirect } from "@/server/session";
 import { SignUpForm } from "./sign-up-form";
 
@@ -21,6 +21,7 @@ export default async function SignUpPage({
       inviteOnly={env().SIGNUP_MODE === "invite_only"}
       initialEmail={params.email}
       plan={params.plan === "invoicing" ? "invoicing" : null}
+      turnstileSiteKey={turnstileKeys()?.siteKey}
     />
   );
 }

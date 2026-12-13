@@ -3,10 +3,11 @@
 import { track } from "@vercel/analytics";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { AuthHeading } from "@/components/auth/auth-heading";
 import { GoogleButton, OrDivider } from "@/components/auth/google-button";
 import { PasswordRules, passwordReady } from "@/components/auth/password-rules";
+import { Turnstile } from "@/components/auth/turnstile";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -15,12 +16,16 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { Spinner } from "@/components/ui/spinner";
 import { authClient } from "@/lib/auth-client";
 
+const NOT_CONFIRMED =
+  "We couldn't confirm you're a person, not a bot. Wait a moment and try again; if it keeps happening, email info@bookalyze.com.";
+
 export function SignUpForm({
   redirectTo,
   googleEnabled,
   inviteOnly,
   initialEmail,
   plan = null,
+  turnstileSiteKey,
 }: {
   redirectTo: string;
   googleEnabled: boolean;
@@ -28,6 +33,8 @@ export function SignUpForm({
   initialEmail?: string | undefined;
   /** "invoicing": the free invoicing sign-up (`?plan=invoicing`), with no card. */
   plan?: "invoicing" | null;
+  /** Set when the bot check (Cloudflare Turnstile) is on. */
+  turnstileSiteKey?: string | undefined;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string>();
@@ -35,6 +42,9 @@ export function SignUpForm({
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState(initialEmail ?? "");
+  // The bot check's one-time token, and a counter that asks the widget for a new one.
+  const botToken = useRef<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const afterSignUp =
     redirectTo === "/" ? (plan ? `/onboarding?plan=${plan}` : "/onboarding") : redirectTo;
 
@@ -48,18 +58,36 @@ export function SignUpForm({
     }
     setPending(true);
     setError(undefined);
+    let token: string | null = null;
+    if (turnstileSiteKey) {
+      // The check usually finishes before anyone has typed a password; give it a moment if not.
+      for (let waited = 0; !botToken.current && waited < 10_000; waited += 200) {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      }
+      token = botToken.current;
+      if (!token) {
+        setPending(false);
+        setError(NOT_CONFIRMED);
+        return;
+      }
+    }
     const { error } = await authClient.signUp.email({
       name: String(form.get("name")),
       email,
       password: String(form.get("password")),
       callbackURL: afterSignUp,
+      ...(token ? { fetchOptions: { headers: { "x-captcha-response": token } } } : {}),
     });
     if (error) {
       setPending(false);
+      // A token works once, so every failed attempt needs a new one.
+      setAttempt((n) => n + 1);
       setError(
         error.status === 429
           ? "Too many attempts. Please wait a few seconds and try again."
-          : (error.message ?? "We couldn't create your account. Please try again."),
+          : error.code === "VERIFICATION_FAILED" || error.code === "MISSING_RESPONSE"
+            ? NOT_CONFIRMED
+            : (error.message ?? "We couldn't create your account. Please try again."),
       );
       return;
     }
@@ -130,6 +158,16 @@ export function SignUpForm({
               onChange={(e) => setPassword(e.target.value)}
             />
           </Field>
+          {turnstileSiteKey ? (
+            <Turnstile
+              siteKey={turnstileSiteKey}
+              action="sign-up"
+              resetOn={attempt}
+              onToken={(token) => {
+                botToken.current = token;
+              }}
+            />
+          ) : null}
           <Button type="submit" size="lg" disabled={pending} className="mt-1 w-full">
             {pending ? <Spinner /> : null}
             {pending ? "Creating your account…" : "Create account"}

@@ -10,6 +10,7 @@ import { getDb, recordSignupSource, schema } from "@bookalyze/db";
 import { APIError, betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
+import { captcha } from "better-auth/plugins";
 import { oAuthProxy } from "better-auth/plugins/oauth-proxy";
 import { organization } from "better-auth/plugins/organization";
 import { twoFactor } from "better-auth/plugins/two-factor";
@@ -18,7 +19,7 @@ import { Invitation } from "@/emails/invitation";
 import { ResetPassword } from "@/emails/reset-password";
 import { VerifyEmail } from "@/emails/verify-email";
 import { sendEmail } from "./email";
-import { env } from "./env";
+import { env, turnstileKeys } from "./env";
 import { logError } from "./log";
 import { passwordPolicyHook } from "./password-policy";
 
@@ -50,6 +51,7 @@ async function assertSignupAllowed(email: string) {
 
 function createAuth() {
   const e = env();
+  const turnstile = turnstileKeys();
   const google =
     e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET
       ? {
@@ -161,6 +163,18 @@ function createAuth() {
       twoFactor({ issuer: "Bookalyze" }),
       ...(e.OAUTH_PROXY_PRODUCTION_URL
         ? [oAuthProxy({ productionURL: e.OAUTH_PROXY_PRODUCTION_URL })]
+        : []),
+      // Bots: creating an account by email needs a Turnstile token (sent by the sign-up form as
+      // the x-captcha-response header). Only sign-up: sign-in and password resets have rate
+      // limits, and Google does its own checks.
+      ...(turnstile
+        ? [
+            captcha({
+              provider: "cloudflare-turnstile",
+              secretKey: turnstile.secretKey,
+              endpoints: ["/sign-up/email"],
+            }),
+          ]
         : []),
       nextCookies(),
     ],
