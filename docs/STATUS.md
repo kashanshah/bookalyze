@@ -4892,8 +4892,16 @@ cash on delivery through a courier, bank transfer). So orders and money are two 
   balance transactions, reusing the Stripe connection Invoicing's Pay now already has; PayPal
   and couriers by statement upload first.
 - **Slice 6:** websites in Channel profit and Profit by product (ads from Meta and Google
-  through "Your own costs" first), Home's sales glance, and the public site (a Websites page,
-  guides for each platform).
+  through "Your own costs" first) and Home's sales glance. **The public site is done**
+  (2026-12-15): `/online-stores` and a page each for Shopify, WooCommerce and custom-built sites
+  (`apps/marketing/src/content/websites.ts`, each with a `notYet` list to shorten as slices
+  land), the Online stores feature page and Features/Home sections, five guides
+  (`content/guides/websites.ts`: add-your-website, connect-shopify, connect-woocommerce,
+  website-orders, website-connection-problems), a blog post, the header and footer links (core
+  `site/`), the sitemap, llms.txt and the A2X comparison's Shopify rows. The site says orders
+  are read "a few times a day" (the orders job runs every 4 hours). When the money slice
+  lands, update `websites.ts`, the feature's "Not yet" section, the guides' "Not yet" blocks,
+  the blog post and `comparisons.ts`.
 - **Later, only if asked:** stock levels pushed back to the site, more platforms (BigCommerce,
   Wix, Squarespace, Magento) as new values of `website_platform` behind the same order shape,
   and one site selling in several currencies (orders already carry their own currency).

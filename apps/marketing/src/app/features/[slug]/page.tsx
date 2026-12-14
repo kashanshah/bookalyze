@@ -24,6 +24,7 @@ import {
   ReorderChart,
   ReviewsPreview,
   SettlementPreview,
+  StoreOrdersPreview,
   TransactionsPreview,
 } from "@/components/previews";
 import { Checklist, Section, SectionHeading } from "@/components/section";
@@ -39,6 +40,7 @@ const PICTURES: Record<FeaturePicture, () => React.ReactNode> = {
   templates: TemplatesPreview,
   "pay-now": PayNowPreview,
   settlement: SettlementPreview,
+  "store-orders": StoreOrdersPreview,
   bank: BankMatchPreview,
   lots: LotsPreview,
   reorder: ReorderChart,

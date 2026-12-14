@@ -3,6 +3,7 @@ import { CountryCards } from "@/components/countries";
 import { ClosingCta } from "@/components/cta";
 import { MarketplaceCards } from "@/components/marketplaces";
 import { Section, SectionHeading } from "@/components/section";
+import { WebsiteCards } from "@/components/websites";
 
 export const metadata: Metadata = {
   title: "Marketplaces",
@@ -32,6 +33,14 @@ export default function MarketplacesPage() {
           lead="Where Amazon meets Walmart, and where Amazon meets Noon."
         />
         <CountryCards />
+      </Section>
+      <Section className="grid gap-12">
+        <SectionHeading
+          eyebrow="Online stores"
+          title="Selling on your own website too?"
+          lead="Shopify and WooCommerce orders and refunds come in beside your marketplaces, on the same products and stock."
+        />
+        <WebsiteCards />
       </Section>
       <div className="pt-20 sm:pt-28">
         <ClosingCta />

@@ -991,3 +991,101 @@ export function DropshipPreview() {
     </Frame>
   );
 }
+
+const STORE_ORDERS = [
+  {
+    channel: "Shopify",
+    order: "1048",
+    item: "Bamboo cutting board",
+    amount: "$64.00",
+    shipped: true,
+  },
+  {
+    channel: "Amazon.com",
+    order: "113-5521",
+    item: "Bamboo cutting board",
+    amount: "$58.90",
+    shipped: true,
+  },
+  {
+    channel: "WooCommerce",
+    order: "2291",
+    item: "Knife block, walnut",
+    amount: "$112.50",
+    shipped: false,
+  },
+  {
+    channel: "Walmart US",
+    order: "2000117",
+    item: "Spice rack, 3 tier",
+    amount: "$39.99",
+    shipped: true,
+  },
+] as const;
+
+/**
+ * Your own store's orders in the same list as the marketplaces', and the stock they share. The
+ * shop, the orders and the amounts are made up.
+ */
+export function StoreOrdersPreview() {
+  return (
+    <Frame>
+      <div className="grid gap-4 p-4 sm:p-6">
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <p className="text-muted-foreground text-xs">Commerce · Orders</p>
+            <p className="font-semibold">Every order, one list</p>
+          </div>
+          <Swap
+            className="justify-items-end"
+            delay={0.4}
+            before={<Pill tone="muted">Reading your store…</Pill>}
+            after={<Pill tone="success">Up to date</Pill>}
+          />
+        </div>
+        <ul className="divide-y rounded-xl border">
+          {STORE_ORDERS.map((o, i) => (
+            <li key={o.order} className="flex items-center justify-between gap-3 px-4 py-3">
+              <div className="min-w-0">
+                <p className="flex items-center gap-2 text-sm">
+                  <span className="font-medium">{o.channel}</span>
+                  <span className="font-mono text-muted-foreground text-xs">#{o.order}</span>
+                </p>
+                <p className="truncate text-muted-foreground text-xs">{o.item}</p>
+              </div>
+              <div className="flex shrink-0 items-center gap-3">
+                <span className="text-sm tabular-nums">{o.amount}</span>
+                {o.shipped ? (
+                  <Pill tone="success">Shipped</Pill>
+                ) : (
+                  <Swap
+                    className="justify-items-end"
+                    delay={1.2 + i * 0.5}
+                    before={<Pill tone="warning">To ship</Pill>}
+                    after={<Pill tone="success">Shipped</Pill>}
+                  />
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div className="grid gap-2 rounded-xl border bg-sidebar p-4">
+          <div className="flex items-center justify-between gap-3 text-sm">
+            <span className="text-muted-foreground">Bamboo cutting board, in stock</span>
+            <span className="tabular-nums">412 units</span>
+          </div>
+          <div className="flex items-center justify-between gap-3 text-sm">
+            <span className="text-muted-foreground">
+              Sold this month, your store and marketplaces
+            </span>
+            <span className="tabular-nums">187 units</span>
+          </div>
+          <div className="flex items-center justify-between gap-3 border-t pt-2 font-semibold text-sm">
+            <span>Cost of goods sold, this month</span>
+            <span className="tabular-nums">$1,402.50</span>
+          </div>
+        </div>
+      </div>
+    </Frame>
+  );
+}

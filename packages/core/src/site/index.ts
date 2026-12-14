@@ -61,6 +61,12 @@ export const SITE_FEATURES: readonly SiteMenuLink[] = [
     hint: "Every payout posted and matched to your bank",
   },
   {
+    label: "Online stores",
+    on: "site",
+    path: "/features/online-stores",
+    hint: "Shopify and WooCommerce orders, in one list",
+  },
+  {
     label: "Banking and reconciliation",
     on: "site",
     path: "/features/bank-reconciliation",
@@ -110,11 +116,60 @@ export const SITE_FEATURES: readonly SiteMenuLink[] = [
   },
 ];
 
+/**
+ * Where you sell: a page per marketplace (`/marketplaces/<slug>`) and per kind of online store
+ * (`/online-stores/<slug>`), in the header's Sales channels menu.
+ */
+export const SITE_CHANNELS: readonly SiteMenuLink[] = [
+  {
+    label: "Amazon",
+    on: "site",
+    path: "/marketplaces/amazon",
+    hint: "Settlements posted, payouts matched, FBA stock",
+  },
+  {
+    label: "Walmart",
+    on: "site",
+    path: "/marketplaces/walmart",
+    hint: "Orders, settlements and WFS stock",
+  },
+  {
+    label: "Noon",
+    on: "site",
+    path: "/marketplaces/noon",
+    hint: "Every transaction, each month posted",
+  },
+  {
+    label: "eBay",
+    on: "site",
+    path: "/marketplaces/ebay",
+    hint: "Orders, fees and payouts from every site",
+  },
+  {
+    label: "Shopify",
+    on: "site",
+    path: "/online-stores/shopify",
+    hint: "Your store's orders and refunds, read-only",
+  },
+  {
+    label: "WooCommerce",
+    on: "site",
+    path: "/online-stores/woocommerce",
+    hint: "WordPress store orders, with no plugin",
+  },
+  {
+    label: "Online stores",
+    on: "site",
+    path: "/online-stores",
+    hint: "Your own website as a channel, custom sites too",
+  },
+];
+
 /** The site's top navigation. */
 export const SITE_NAV: readonly SiteNavItem[] = [
   { label: "AI assistants", on: "site", path: "/features/ai-assistants" },
   { label: "Invoicing", on: "site", path: "/invoicing" },
-  { label: "Marketplaces", on: "site", path: "/marketplaces" },
+  { label: "Sales channels", on: "site", path: "/marketplaces", menu: SITE_CHANNELS },
   { label: "Features", on: "site", path: "/features", menu: SITE_FEATURES },
   { label: "Pricing", on: "site", path: "/pricing" },
   { label: "Guides", on: "site", path: "/guides" },
@@ -143,6 +198,9 @@ export const SITE_FOOTER_COLUMNS: readonly { title: string; links: readonly Site
     links: [
       { label: "AI assistants", on: "site", path: "/features/ai-assistants" },
       { label: "Marketplaces", on: "site", path: "/marketplaces" },
+      { label: "Online stores", on: "site", path: "/online-stores" },
+      { label: "Shopify", on: "site", path: "/online-stores/shopify" },
+      { label: "WooCommerce", on: "site", path: "/online-stores/woocommerce" },
       { label: "Features", on: "site", path: "/features" },
       { label: "Invoicing", on: "site", path: "/invoicing" },
       { label: "AI invoicing (MCP)", on: "site", path: "/ai-invoicing" },
@@ -160,6 +218,8 @@ export const SITE_FOOTER_COLUMNS: readonly { title: string; links: readonly Site
       { label: "Guides", on: "site", path: "/guides" },
       { label: "Blog", on: "site", path: "/blog" },
       { label: "Bookalyze vs A2X", on: "site", path: "/compare/a2x" },
+      { label: "Connect Shopify", on: "site", path: "/guides/connect-shopify" },
+      { label: "Connect WooCommerce", on: "site", path: "/guides/connect-woocommerce" },
       {
         label: "Connect ChatGPT, Claude or Gemini",
         on: "site",
@@ -193,7 +253,7 @@ export const SITE_TAGLINE =
   "Accounting built for Amazon, Walmart and Noon sellers, and eBay too, for every company you run. Works inside ChatGPT, Claude and Gemini.";
 
 export const SITE_TRADEMARKS =
-  "Amazon, Walmart, Noon, eBay and Wise are trademarks of their owners; Bookalyze isn't made or endorsed by them.";
+  "Amazon, Walmart, Noon, eBay, Shopify, WooCommerce, WordPress and Wise are trademarks of their owners; Bookalyze isn't made or endorsed by them.";
 
 /** A link's address from `here`: relative on its own side, absolute from the other. */
 export function siteHref(

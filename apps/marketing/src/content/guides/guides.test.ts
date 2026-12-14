@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { MARKETPLACES } from "../marketplaces";
 import { PAINS } from "../pains";
+import { WEBSITES } from "../websites";
 import { CATEGORIES, GUIDES, guide, POPULAR_GUIDES } from ".";
 
 /** Every .ts and .tsx file under src, for links written into pages. */
@@ -53,6 +54,7 @@ describe("guides", () => {
       ...POPULAR_GUIDES,
       ...PAINS.map((p) => p.guide),
       ...MARKETPLACES.flatMap((m) => [...m.guides, `connect-${m.slug}`]),
+      ...WEBSITES.flatMap((w) => w.guides),
     ];
     for (const slug of linked) expect(guide(slug), slug).toBeDefined();
   });

@@ -22,6 +22,7 @@ import {
   REVIEWS_ONLY,
   SELLER_EXTRAS,
 } from "../content/pricing";
+import { CONNECTED_WEBSITES } from "../content/websites";
 import { CONTACT_EMAIL, SIGN_UP_URL, SITE_URL } from "./site";
 
 /**
@@ -236,6 +237,7 @@ export function keyFacts(base = SITE_URL): string[] {
     "",
     `- Made by Teknoffice Technologies Inc., Mississauga, Ontario, Canada. Contact: ${CONTACT_EMAIL}`,
     `- Marketplaces: ${MARKETPLACES.map((m) => m.name).join(", ")}`,
+    `- Online stores: ${CONNECTED_WEBSITES.map((w) => w.name).join(" and ")} orders and refunds, read-only, for the Orders list, stock and cost of goods sold. Their sales and payouts don't post to the books yet`,
     `- Seller countries with their own pages: ${COUNTRIES.map((c) => c.name).join(", ")}`,
     "- Runs in the browser; several companies per account, each with its own books, currency and team",
     "- Works from ChatGPT, Claude and Gemini through its MCP server",
@@ -292,6 +294,9 @@ export function llmsTxt(base = SITE_URL): string {
     "## Optional",
     "",
     `- [Invoicing](${base}/invoicing): free invoicing, every document kind, templates, Pay now, and Invoicing Pro`,
+    `- [Online stores](${base}/online-stores): Shopify, WooCommerce and custom-built sites as channels`,
+    `- [Shopify](${base}/online-stores/shopify): what comes in from a Shopify store, how to connect, what isn't built yet`,
+    `- [WooCommerce](${base}/online-stores/woocommerce): what comes in from a WooCommerce (WordPress) store, how to connect, what isn't built yet`,
     `- [Developers](${base}/developers): the REST API and MCP server`,
     `- [Free invoice generator](${base}/tools/invoice-generator): make a PDF invoice online, no sign-up`,
     `- [Pricing](${base}/pricing): plans and what each includes`,

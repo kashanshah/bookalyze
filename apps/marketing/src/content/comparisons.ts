@@ -61,7 +61,7 @@ export const COMPARISONS: readonly Comparison[] = [
       {
         who: "A2X suits you if",
         when: [
-          "You sell on Shopify, Etsy, TikTok Shop or PayPal: Bookalyze doesn't connect those",
+          "You need Shopify payouts posted to your books (Bookalyze reads Shopify orders and refunds, not payouts yet), or you sell on Etsy or TikTok Shop",
           "Your accountant runs your books in QuickBooks Online or Xero and wants to keep them there",
           "You need NetSuite",
           "You want a tool with years of reviews and a large accountant network",
@@ -116,7 +116,11 @@ export const COMPARISONS: readonly Comparison[] = [
           { feature: "Walmart", us: "US, Canada and Mexico", them: true },
           { feature: "eBay", us: true, them: true },
           { feature: "Noon (UAE, Saudi Arabia, Egypt)", us: true, them: false },
-          { feature: "Shopify", us: false, them: true },
+          {
+            feature: "Shopify",
+            us: "Orders and refunds, for stock and cost of goods. Payouts not yet",
+            them: true,
+          },
           { feature: "Etsy, TikTok Shop, PayPal", us: false, them: true },
           {
             feature: "Amazon regions",
@@ -190,7 +194,7 @@ export const COMPARISONS: readonly Comparison[] = [
         title: "Where A2X is the better fit",
         body: "We'd rather you pick the right tool. A2X connects channels Bookalyze doesn't, and works inside the accounting software many accountants already use.",
         points: [
-          "Shopify, Etsy, TikTok Shop and PayPal",
+          "Shopify payouts in the books, and Etsy, TikTok Shop and PayPal",
           "Books that must stay in QuickBooks Online, Xero or NetSuite",
           "Thousands of reviews and a large network of accountants who know it",
           "Connecting Amazon is quicker: A2X signs in through Amazon, while Bookalyze has you create your own Selling Partner app, a few guided steps",
@@ -200,7 +204,7 @@ export const COMPARISONS: readonly Comparison[] = [
     faq: [
       {
         q: "Is Bookalyze an A2X alternative?",
-        a: "For Amazon, Walmart, Noon and eBay sellers, yes: it posts each payout and matches it to the bank like A2X does, and it also keeps the books, so you don't need QuickBooks or Xero beside it. If you sell on Shopify or Etsy, A2X connects those and Bookalyze doesn't.",
+        a: "For Amazon, Walmart, Noon and eBay sellers, yes: it posts each payout and matches it to the bank like A2X does, and it also keeps the books, so you don't need QuickBooks or Xero beside it. Bookalyze also reads Shopify and WooCommerce orders and refunds for stock and cost of goods sold, but doesn't post their payouts yet; A2X does that for Shopify, and connects Etsy.",
       },
       {
         q: "Can I use Bookalyze with QuickBooks or Xero, like A2X?",
@@ -212,7 +216,7 @@ export const COMPARISONS: readonly Comparison[] = [
       },
       {
         q: "Does Bookalyze connect Shopify?",
-        a: "Not yet. Bookalyze connects Amazon, Walmart, Noon and eBay. If Shopify is your main channel, A2X is the better fit today.",
+        a: "Partly. Bookalyze reads your Shopify orders and refunds (and WooCommerce's) into the same Orders list, stock and cost of goods sold as your marketplaces. It doesn't yet post Shopify sales or match Shopify Payments payouts to your bank. If Shopify is your main channel and you need its payouts in the books, A2X is the better fit today.",
       },
       {
         q: "Can I move from A2X and QuickBooks or Xero to Bookalyze?",
