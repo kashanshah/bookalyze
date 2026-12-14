@@ -18,6 +18,7 @@ import {
   getEbayConnection,
   getNoonConnection,
   getWalmartConnection,
+  getWebsiteConnection,
   listAmazonAdsConnections,
   listAmazonConnections,
   listWalmartAdsConnections,
@@ -50,10 +51,33 @@ import {
   WalmartWfsStock,
 } from "../walmart";
 import { WalmartAdsPanel } from "../walmart-ads";
-import { WebsiteSite } from "../website";
+import { type WebsiteConnectionView, WebsiteSite } from "../website";
 import { ChannelSwitch, RemoveChannel, StockSwitch } from "./channel-settings";
 
 export const metadata: Metadata = { title: "Channel" };
+
+/** A website's connection for its page: what's shown, never the key. */
+function websiteView(c: {
+  provider: string;
+  status: string;
+  settings: Record<string, unknown>;
+  lastSyncedAt: Date | null;
+  lastError: string | null;
+}): WebsiteConnectionView {
+  const text = (v: unknown) => (typeof v === "string" && v ? v : null);
+  return {
+    provider: c.provider === "shopify" ? "shopify" : "woocommerce",
+    status: c.status,
+    lastSyncedAt: c.lastSyncedAt?.toISOString() ?? null,
+    lastError: c.lastError,
+    baseUrl: text(c.settings.baseUrl),
+    keyEnding: text(c.settings.keyEnding),
+    shop: text(c.settings.shop),
+    shopName: text(c.settings.shopName),
+    currency: text(c.settings.currency),
+    allOrders: c.settings.allOrders === true,
+  };
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -108,6 +132,7 @@ export default async function ChannelPage({
               (c) => c.settings.channelId === channel.id && c.status !== "disconnected",
             ) ?? null)
           : null,
+      website: channel.kind === "website" ? await getWebsiteConnection(tx, channel.id) : null,
       noon: channel.kind === "noon" ? await getNoonConnection(tx) : null,
       ebay: channel.kind === "ebay" ? await getEbayConnection(tx) : null,
       walmart:
@@ -332,13 +357,16 @@ export default async function ChannelPage({
       {ch.kind === "website" && ch.marketplaceId && isWebsitePlatform(ch.websitePlatform) ? (
         <WebsiteSite
           slug={slug}
+          locale={locale}
           canManage={canManage}
           channel={{
             id: ch.id,
             name: ch.name,
             host: ch.marketplaceId,
             platform: ch.websitePlatform,
+            currency: ch.currency,
           }}
+          connection={data.website ? websiteView(data.website) : null}
         />
       ) : null}
 

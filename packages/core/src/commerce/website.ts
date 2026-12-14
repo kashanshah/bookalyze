@@ -25,13 +25,13 @@ export const WEBSITE_PLATFORM_INFO: Record<
     label: "Shopify",
     hint: "A store on Shopify, with or without your own domain.",
     orders:
-      "You'll approve Bookalyze in your Shopify admin once. Shopify then sends each order, refund and Shopify Payments payout as it happens.",
+      "You make an app for your own store in Shopify, allowed to read orders only, and paste its keys here. Orders and refunds are then read from Shopify a few times a day.",
   },
   woocommerce: {
     label: "WooCommerce (WordPress)",
     hint: "A WordPress site that sells with the WooCommerce plugin.",
     orders:
-      "You'll approve Bookalyze from your WordPress admin once, with read-only access. Orders and refunds are then read from WooCommerce every half hour. No plugin to install.",
+      "You make a read-only key in your WordPress admin and paste it here. Orders and refunds are then read from WooCommerce a few times a day. No plugin to install.",
   },
   custom: {
     label: "Custom-built or something else",

@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { Transaction } from "./client";
 import { journalEntries } from "./schema/accounting";
+import { connections } from "./schema/banking";
 import {
   ebayPeriods,
   noonPeriods,
@@ -104,6 +105,13 @@ export async function removeChannel(
   if (blockers.length) {
     throw new ChannelRemovalError(
       `${channel.name} still has ${describeBlockers(blockers)} in your books. Take ${blockers.length > 1 ? "them" : "it"} out first.`,
+    );
+  }
+  // A website's own connection goes with it, its key forgotten.
+  if (channel.kind === "website") {
+    await tx.execute(
+      sql`update ${connections} set secret = null, status = 'disconnected'
+        where provider in ('woocommerce', 'shopify') and settings->>'channelId' = ${channelId}`,
     );
   }
   // Noon and eBay months that were taken out of the books keep their reversed entries; the

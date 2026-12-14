@@ -17,10 +17,13 @@ import {
   noonMarketplace,
   noonReportParams,
   parseNoonKeyFile,
+  parseShopifyCredentials,
   parseWalmartCredentials,
+  parseWooCredentials,
   previewReport,
   type ReportPreview,
   readWalmartSettlement,
+  shopifyAccess,
   WALMART_FULFILMENT,
   WEBSITE_PLATFORM_INFO,
   WEBSITE_PLATFORMS,
@@ -28,6 +31,7 @@ import {
   walmartMarketplace,
   walmartSettlementDate,
   websiteHost,
+  wooStoreUrl,
 } from "@bookalyze/core";
 import { currencies } from "@bookalyze/core/reference-data";
 import {
@@ -38,17 +42,20 @@ import {
   amazonConnectionsForRegion,
   attachNoonChannels,
   attachWalmartChannel,
+  attachWebsiteChannel,
   ChannelRemovalError,
   createConnection,
   disconnectAmazon,
   disconnectEbay,
   disconnectNoon,
   disconnectWalmart,
+  disconnectWebsite,
   getChannel,
   getConnection,
   getEbayConnection,
   getNoonConnection,
   getWalmartConnection,
+  getWebsiteConnection,
   listAmazonConnections,
   listOrderConnections,
   listWalmartSettlements,
@@ -78,10 +85,14 @@ import {
   getCommerceContext,
   openAmazonCredentials,
   openNoonCredentials,
+  openShopifyCredentials,
   openWalmartCredentials,
+  openWooCredentials,
   sealAmazonCredentials,
   sealNoonCredentials,
+  sealShopifyCredentials,
   sealWalmartCredentials,
+  sealWooCredentials,
 } from "@/server/commerce";
 import {
   EBAY_STATE_COOKIE,
@@ -103,6 +114,7 @@ import {
   noonExportStatus,
 } from "@/server/noon";
 import { isOrgAdmin } from "@/server/org";
+import { checkShopify, ShopifyError } from "@/server/shopify";
 import {
   checkWalmartKey,
   downloadWalmartSettlement,
@@ -111,6 +123,7 @@ import {
 } from "@/server/walmart";
 import { bringInWfsStock } from "@/server/walmart-inventory";
 import { bringInWalmartSettlements } from "@/server/walmart-settlements";
+import { checkWooKey, WooError } from "@/server/woocommerce";
 
 export type CommerceResult<T = object> =
   | ({ ok: true } & T)
@@ -125,7 +138,9 @@ function failure(error: unknown): { ok: false; message: string } {
     error instanceof AmazonError ||
     error instanceof NoonError ||
     error instanceof EbayError ||
-    error instanceof WalmartError
+    error instanceof WalmartError ||
+    error instanceof WooError ||
+    error instanceof ShopifyError
   ) {
     return { ok: false, message: error.message };
   }
@@ -704,9 +719,272 @@ export async function setWebsitePlatformAction(
     }
     return updated;
   });
-  if (!row) return { ok: false, message: "This website is no longer among your channels." };
+  if (!row) {
+    return {
+      ok: false,
+      message: "Disconnect the site first: a connected site is read through what runs it.",
+    };
+  }
   revalidate(slug);
   return { ok: true, label: WEBSITE_PLATFORM_INFO[parsed.data.platform].label };
+}
+
+/** A website channel of the company running on `platform`, or null. */
+async function websiteChannel(
+  ctx: Awaited<ReturnType<typeof getCommerceContext>>,
+  channelId: string,
+  platform: "woocommerce" | "shopify",
+) {
+  if (!z.string().uuid().safeParse(channelId).success) return null;
+  const channel = await inOrg(ctx, (tx) => getChannel(tx, channelId));
+  return channel?.kind === "website" && channel.websitePlatform === platform ? channel : null;
+}
+
+/**
+ * Saves a website's checked credentials as its connection (a new one, or the one it had), puts
+ * the channel on it and records it.
+ */
+async function saveWebsiteConnection(
+  ctx: Awaited<ReturnType<typeof getCommerceContext>>,
+  userId: string,
+  input: {
+    channel: { id: string; name: string };
+    provider: "woocommerce" | "shopify";
+    settings: Record<string, unknown>;
+    seal: (connectionId: string) => string;
+  },
+): Promise<boolean> {
+  return inOrg(ctx, async (tx) => {
+    const existing = await getWebsiteConnection(tx, input.channel.id);
+    const reuse = existing && existing.provider === input.provider ? existing : null;
+    // A site that changed platform leaves its old connection behind, forgotten.
+    if (existing && !reuse && existing.status !== "disconnected") {
+      await disconnectWebsite(tx, existing.id);
+    }
+    const id =
+      reuse?.id ??
+      (
+        await createConnection(tx, {
+          orgId: ctx.org.id,
+          userId,
+          provider: input.provider,
+          name: input.channel.name,
+          settings: input.settings,
+        })
+      ).id;
+    if (reuse) {
+      await tx
+        .update(schema.connections)
+        .set({ settings: input.settings, status: "active", name: input.channel.name })
+        .where(eq(schema.connections.id, id));
+    }
+    await setConnectionSecret(tx, id, input.seal(id));
+    await attachWebsiteChannel(tx, id, input.channel.id);
+    await recordConnectionSync(tx, id, { at: new Date(), error: null });
+    await audit(tx, {
+      orgId: ctx.org.id,
+      actorUserId: userId,
+      action: reuse ? "connection.credentials_replaced" : "connection.created",
+      entityType: "connection",
+      entityId: id,
+      after: { provider: input.provider, ...input.settings },
+    });
+    return Boolean(reuse && reuse.status !== "disconnected");
+  });
+}
+
+/**
+ * Connects a WooCommerce site with a read-only key made in its WordPress admin. The key is
+ * checked against the store before it's kept.
+ */
+export async function connectWooAction(
+  slug: string,
+  input: unknown,
+): Promise<CommerceResult<{ replaced: boolean; baseUrl: string }>> {
+  const { ctx, denied } = await adminContext(slug, CONNECTION_AREA);
+  if (denied) return denied;
+  const parsed = z
+    .object({
+      channelId: z.string(),
+      address: z.string().max(300),
+      consumerKey: z.string().max(200),
+      consumerSecret: z.string().max(200),
+    })
+    .safeParse(input);
+  if (!parsed.success) return { ok: false, message: "Enter the consumer key and secret." };
+  const channel = await websiteChannel(ctx, parsed.data.channelId, "woocommerce");
+  if (!channel) return { ok: false, message: "Unknown channel." };
+  const base = wooStoreUrl(parsed.data.address);
+  if (!base) {
+    const message = "Enter the address of your WordPress site, like https://yourshop.com.";
+    return { ok: false, message, errors: { address: message } };
+  }
+  let creds: ReturnType<typeof parseWooCredentials>;
+  try {
+    creds = parseWooCredentials(parsed.data);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Check the key and secret.";
+    return {
+      ok: false,
+      message,
+      errors: message.includes("ck_") ? { consumerKey: message } : { consumerSecret: message },
+    };
+  }
+  try {
+    const baseUrl = await checkWooKey(base, creds);
+    const replaced = await saveWebsiteConnection(ctx, ctx.session.user.id, {
+      channel,
+      provider: "woocommerce",
+      settings: { channelId: channel.id, baseUrl, keyEnding: creds.consumerKey.slice(-7) },
+      seal: (id) => sealWooCredentials(ctx.org.id, id, creds),
+    });
+    revalidate(slug);
+    return { ok: true, replaced, baseUrl };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+/**
+ * Connects a Shopify store with the owner's own app: a Dev Dashboard app's Client ID and
+ * secret, or an older custom app's Admin API access token. Checked against the store first;
+ * the app must be allowed to read orders.
+ */
+export async function connectShopifyAction(
+  slug: string,
+  input: unknown,
+): Promise<
+  CommerceResult<{ replaced: boolean; shopName: string; allOrders: boolean; currency: string }>
+> {
+  const { ctx, denied } = await adminContext(slug, CONNECTION_AREA);
+  if (denied) return denied;
+  const parsed = z
+    .object({
+      channelId: z.string(),
+      shop: z.string().max(300),
+      clientId: z.string().max(200).optional(),
+      clientSecret: z.string().max(300).optional(),
+      accessToken: z.string().max(300).optional(),
+    })
+    .safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, message: "Enter the store's address and its app's keys." };
+  }
+  const channel = await websiteChannel(ctx, parsed.data.channelId, "shopify");
+  if (!channel) return { ok: false, message: "Unknown channel." };
+  let creds: ReturnType<typeof parseShopifyCredentials>;
+  try {
+    creds = parseShopifyCredentials(parsed.data);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Check what you entered.";
+    const field = message.includes("address")
+      ? "shop"
+      : message.includes("token")
+        ? "accessToken"
+        : message.includes("Client ID")
+          ? "clientId"
+          : "clientSecret";
+    return { ok: false, message, errors: { [field]: message } };
+  }
+  try {
+    const shop = await checkShopify(creds);
+    const access = shopifyAccess(shop.scopes);
+    if (!access.orders) {
+      return {
+        ok: false,
+        message:
+          "The app isn't allowed to read orders yet. In Shopify's Dev Dashboard, add the read_orders and read_all_orders scopes to the app, release the version and approve it on the store, then connect again.",
+      };
+    }
+    const replaced = await saveWebsiteConnection(ctx, ctx.session.user.id, {
+      channel,
+      provider: "shopify",
+      settings: {
+        channelId: channel.id,
+        shop: creds.shop,
+        shopName: shop.name,
+        currency: shop.currency,
+        auth: creds.kind,
+        allOrders: access.allOrders,
+      },
+      seal: (id) => sealShopifyCredentials(ctx.org.id, id, creds),
+    });
+    revalidate(slug);
+    return {
+      ok: true,
+      replaced,
+      shopName: shop.name,
+      allOrders: access.allOrders,
+      currency: shop.currency,
+    };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+/** Checks a website's saved credentials against the site again. */
+export async function testWebsiteAction(slug: string, channelId: string): Promise<CommerceResult> {
+  const ctx = await getCommerceContext(slug, CONNECTION_AREA);
+  if (!z.string().uuid().safeParse(channelId).success) {
+    return { ok: false, message: "Unknown channel." };
+  }
+  const connection = await inOrg(ctx, async (tx) => {
+    const live = await getWebsiteConnection(tx, channelId);
+    return live ? getConnection(tx, live.id) : null;
+  });
+  if (!connection?.secret || connection.status === "disconnected") {
+    return { ok: false, message: "This site isn't connected. Connect it first." };
+  }
+  let error: string | null = null;
+  try {
+    if (connection.provider === "shopify") {
+      const shop = await checkShopify(
+        openShopifyCredentials(ctx.org.id, connection.id, connection.secret),
+      );
+      if (!shopifyAccess(shop.scopes).orders) {
+        error = "The app is no longer allowed to read orders. Add the read_orders scope again.";
+      }
+    } else {
+      await checkWooKey(
+        String(connection.settings.baseUrl ?? ""),
+        openWooCredentials(ctx.org.id, connection.id, connection.secret),
+      );
+    }
+  } catch (e) {
+    error = failure(e).message;
+  }
+  await inOrg(ctx, (tx) => recordConnectionSync(tx, connection.id, { at: new Date(), error }));
+  revalidate(slug);
+  return error ? { ok: false, message: error } : { ok: true };
+}
+
+/** Forgets a website's key. The channel keeps everything brought in. */
+export async function disconnectWebsiteAction(
+  slug: string,
+  channelId: string,
+): Promise<CommerceResult> {
+  const { ctx, denied } = await adminContext(slug, CONNECTION_AREA);
+  if (denied) return denied;
+  if (!z.string().uuid().safeParse(channelId).success) {
+    return { ok: false, message: "Unknown channel." };
+  }
+  const done = await inOrg(ctx, async (tx) => {
+    const live = await getWebsiteConnection(tx, channelId);
+    if (!live || live.status === "disconnected") return false;
+    await disconnectWebsite(tx, live.id);
+    await audit(tx, {
+      orgId: ctx.org.id,
+      actorUserId: ctx.session.user.id,
+      action: "connection.disconnected",
+      entityType: "connection",
+      entityId: live.id,
+      after: { provider: live.provider, channelId },
+    });
+    return true;
+  });
+  if (!done) return { ok: false, message: "This site isn't connected." };
+  revalidate(slug);
+  return { ok: true };
 }
 
 /** Who ships a channel's orders (Noon: FBN, FBP or both; Walmart: WFS, the seller or both). */

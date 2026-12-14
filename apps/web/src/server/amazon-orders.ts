@@ -21,7 +21,9 @@ import { SKU_SYNC_EVERY_MS, syncChannelSkus } from "./amazon-skus";
 import { openAmazonCredentials } from "./commerce";
 import { syncEbayChannelOrders } from "./ebay-orders";
 import { logError, logWarn } from "./log";
+import { syncShopifyChannelOrders } from "./shopify-orders";
 import { syncWalmartChannelOrders } from "./walmart-orders";
+import { syncWooChannelOrders } from "./woocommerce-orders";
 
 /**
  * Bringing Amazon orders in, one sales channel (marketplace) at a time (eBay and Walmart channels
@@ -72,6 +74,8 @@ export async function syncChannelOrders(
   const { channel, connection } = found;
   if (connection.provider === "ebay") return syncEbayChannelOrders(ctx, found, deadline);
   if (connection.provider === "walmart") return syncWalmartChannelOrders(ctx, found, deadline);
+  if (connection.provider === "woocommerce") return syncWooChannelOrders(ctx, found, deadline);
+  if (connection.provider === "shopify") return syncShopifyChannelOrders(ctx, found, deadline);
   const region = String(connection.settings.region ?? "");
   if (
     connection.provider !== "amazon_sp" ||

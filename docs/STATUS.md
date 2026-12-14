@@ -62,7 +62,7 @@ Claude and Gemini in one click._
 | 4c. Noon | **In progress.** Built as a product: UAE, KSA and Egypt, FBN and FBP. Slices 1 (Noon channels, added by hand, with who ships the orders), 2 (connect Noon's API with the service-account key file) 3a (Noon's reports by API, with a check of the payouts report's columns) 3b (Noon transactions: the transaction view kept row by row, a year back by API or by upload, with monthly totals) 4 (Noon in the books: each country's month as one entry to a Noon balance, payouts matched to their bank deposits, a balance check) 5 (Noon in the daily job, with automatic posting, and in Channel profit) 6 (Noon orders, made from the transaction view; they feed cost of goods sold once their SKUs are linked) 7 (every report the key can download, each with a check of its columns) and 8 (FBN stock: Noon's FBN inventory ledger, returns back into stock and losses written off; what Noon holds beside your lots, and Noon's summary checking its ledger day by day) done. Kazomo's Noon months from March are posted and its payouts matched; the books agree with Noon. Next: Kazomo's FBN transaction types checked against what Stock movements lists as not counted, then FBP stock (the seller's own warehouses). Kazomo isn't VAT-registered, so VAT inside Noon's fees is a cost, as posted. See §3 "Phase 4c" |
 | 4d. eBay | **In progress.** Built as a product: any eBay site (US, Canada, UK, Australia, Germany, France, Italy, Spain), the seller ships. Slices 1 (eBay sites added by hand as channels, SKUs linkable), 2 (Connect eBay: consent through Bookalyze's one eBay app, tokens in the vault, account-deletion notices), 3 (eBay orders from the Fulfillment API, in cost of goods sold), 4 (eBay money: the Finances API's rows by month, in Channel profit) 5 (payouts and posting: each site's month as one entry to an eBay balance account, payouts matched to bank deposits, in the daily job) and 6 (Seller Hub's transaction report upload, with the API's rows winning on days it has) done. Next: eBay's digital signatures for EU and UK sellers. See §3 "Phase 4d" |
 | 4e. Walmart | **In progress.** Built as a product: the US, Canada and Mexico, shipped by the seller, by WFS or both. Slices 1 (Walmart channels, added by hand, with who ships the orders) 2 (connect Walmart: each country's seller account with its own API key) 3 (orders from the Orders API, the seller's and WFS's) 4a (settlement reports listed, one checked without keeping anything) 4b-1 (settlements brought in and kept row by row) 4b-2 (each settlement read into the books, its payout matched to the bank deposit, the daily job) 4c (in Channel profit), 4d (Seller Center's report uploaded), 5 (WFS stock) and 6 (WFS returns and losses) done, and Walmart Connect's ad spend per item (advertising slice 3). Next: confirm the reading on a live account's reports and WFS log. See §3 "Phase 4e" |
-| 4f. Websites | **In progress.** The company's own online store as a channel, whatever runs it: Shopify, WooCommerce (WordPress) or a custom-built site, each site its own channel in its currency, shipped by the company. Slice 1 (website channels, added by hand, with what runs the site) done. Next: slice 2, the Orders API and an orders file for custom-built sites (Kazomo's own first), then WooCommerce, Shopify, and the money (payment processors as balance accounts). See §3 "Phase 4f" |
+| 4f. Websites | **In progress.** The company's own online store as a channel, whatever runs it: Shopify, WooCommerce (WordPress) or a custom-built site, each site its own channel in its currency, shipped by the company. Slice 1 (website channels) and slice 2 (WooCommerce and Shopify connected with the owner's own key; orders and refunds come in) done. Next: the Orders API and an orders file for custom-built sites (Kazomo's own first), then the money (payment processors as balance accounts). See §3 "Phase 4f" |
 
 **Live:** https://app.bookalyze.com (Vercel, `main` branch) on Neon Postgres. Public pages: sign-in and sign-up,
 `/privacy-policy` (`apps/web/src/app/privacy-policy`; contact info@bookalyze.com; linked from the
@@ -3019,6 +3019,63 @@ line** (`/commerce/profit/products/pnl`; one SKU at `…/pnl/[sku]`).
   from the mock (`fbn_inventoryv2_ledgerdetailedview`, inputs described as a JSON schema; the
   summary disagrees on one day last month), then uploads a summary file.
 
+### Phase 4f, slice 2: WooCommerce and Shopify sites connected (2026-12-14)
+
+- **The owner's own key, pasted** (no public app, no callback, nothing to get approved): a
+  website channel's page has **Connect WooCommerce** or **Connect Shopify** with the steps.
+  One connection per site (`connections.provider` `woocommerce` / `shopify`,
+  `settings.channelId`; migration `0117_website_connections`), the key sealed in the vault.
+  Test connection, Replace key and Disconnect work as for Walmart; a connected site's "What
+  runs the site?" is locked until it's disconnected; removing the channel forgets its key.
+  The Channels list shows Connected / Needs attention.
+- **WooCommerce** (core `woocommerce.ts`, server `woocommerce.ts`, `woocommerce-orders.ts`): a
+  read-only REST key (WooCommerce → Settings → Advanced → REST API), sent as HTTP Basic over
+  https to `<store>/wp-json/wc/v3`. The store's address can include a folder; a site that only
+  answers with (or without) `www` is found once at connect and that address is kept
+  (`settings.baseUrl`). Orders by creation date the first time, by `modified_after` afterwards,
+  100 a page, oldest ID first; the page number is the cursor. **Every window starts 15 hours
+  early** (`WOO_WINDOW_MARGIN_MS`): WooCommerce before late 2026 shifts a GMT boundary by the
+  store's time zone and silently drops orders (woocommerce#69714); reading an order twice
+  changes nothing. Line amounts are before tax, as WooCommerce reports them; a line without a
+  SKU links by `#<variation or product id>`; fees are lines with no units; shipping goes on
+  the first line. Refunds are read per refunded order (`/orders/{id}/refunds`): one row a
+  refunded line, one for the rest (shipping, goodwill). Errors say what to do in WordPress
+  (key revoked, no Read permission, Plain permalinks, a security plugin answering with a web
+  page).
+- **Shopify** (core `shopify.ts`, server `shopify.ts`, `shopify-orders.ts`): the owner makes an
+  app for their own store in Shopify's Dev Dashboard (scopes `read_orders` and
+  `read_all_orders`), installs it and pastes its **Client ID and secret**; Bookalyze exchanges
+  them for a 24-hour token (client credentials grant; kept in memory, renewed five minutes
+  early, never stored). An older admin-made custom app's `shpat_` token works too (those can't
+  be made since 2026-01-01). The store is its `*.myshopify.com` address, never a custom
+  domain. Admin GraphQL `2026-10` (`SHOPIFY_API_VERSION`: move it forward once a year). Orders
+  by `created_at` the first time, `updated_at` afterwards, 12 a page (halved when Shopify says
+  a page costs too much); a long order's remaining lines and a refunded order's refunds are
+  read one order at a time. Test orders are left out. Tax-inclusive stores have the tax taken
+  out of line prices, so prices are before tax like every channel's; shipping tax is what's
+  left of the order's tax after its lines. The order ID kept is the number the owner knows
+  (`#1001` → `1001`). Without `read_all_orders` Shopify shows only the last 60 days: the card
+  says so. A store selling in another currency than the channel's gets a warning.
+- **Status words:** Woo pending / on-hold → Pending, processing → To ship, completed and
+  refunded → Shipped, cancelled / failed → Cancelled. Shopify: cancelled or voided →
+  Cancelled; fulfilled → Shipped (sent wins over paid, for cash on delivery); partly
+  fulfilled → Partly shipped; else To ship.
+- **Sync:** nothing new scheduled. Both go through `syncChannelOrders` (by
+  `connection.provider`), so the existing orders job and the Orders screen's "bring in orders
+  from" and Sync cover them (`ORDER_PROVIDERS`). Nothing posts to the books yet.
+- **Calls to an address a person typed** go through `server/outbound.ts` `publicFetch`: https
+  on port 443 only, the host must resolve to public addresses (no private, loopback or
+  link-local ranges), redirects are never followed (a www redirect is offered as the address
+  to connect with), 20-second timeout. Shopify calls only ever go to `*.myshopify.com`.
+- Actions: `connectWooAction`, `connectShopifyAction`, `testWebsiteAction`,
+  `disconnectWebsiteAction` (audit `connection.created` / `connection.credentials_replaced` /
+  `connection.disconnected`). db: `getWebsiteConnection`, `listWebsiteConnections`,
+  `attachWebsiteChannel`, `disconnectWebsite`.
+- Tests: core `woocommerce.test.ts`, `shopify.test.ts`; db `website.test.ts` (connect, locked
+  platform, disconnect, isolation). **Not run yet:** the db and e2e tests, the screens in a
+  browser, and **neither connection against a real store** (the Shopify query is built from
+  Shopify's reference pages, not run). Try each on a real store before relying on it.
+
 ### Phase 4f, slice 1: Website channels (2026-12-14)
 
 - **A website as a channel** (core `website.ts`): the company's own online store sits beside
@@ -4819,25 +4876,11 @@ cash on delivery through a courier, bank transfer). So orders and money are two 
   Shopify and WooCommerce order exports read as they are), which is also every platform's
   fallback. First user: Kazomo's own site. A short developer guide goes on
   bookalyze.com/developers.
-- **Slice 3: WooCommerce.** No plugin needed. WooCommerce has its own approval screen
-  (`/wc-auth/v1/authorize?app_name=Bookalyze&scope=read&user_id=…&return_url=…&callback_url=…`):
-  the owner clicks Approve in their WordPress admin and WooCommerce posts a consumer key and
-  secret to our callback, which go in the vault (provider `woocommerce`, one connection per
-  site). Read-only is enough: orders are read from `/wp-json/wc/v3/orders?modified_after=…`
-  and refunds from each order's `/refunds`, on the shared :00 / :30 job (no new cron, nothing
-  that keeps the database awake). Faster later: ask for read and write and register
-  WooCommerce webhooks (`order.created`, `order.updated`; signed with HMAC-SHA256 in
-  `X-WC-Webhook-Signature`). Sites that block the REST API or sit behind a firewall use the
-  file upload. A small "Bookalyze for WooCommerce" plugin is only worth it if owners ask.
-- **Slice 4: Shopify.** Bookalyze's one Shopify app (like the one eBay app): the owner installs
-  it from a link, approves, and we keep the store's token in the vault (provider `shopify`).
-  Scopes: orders, products (SKUs), Shopify Payments payouts. Orders by webhook
-  (`orders/create`, `orders/updated`, `refunds/create`, verified by `X-Shopify-Hmac-Sha256`),
-  history by the Admin GraphQL API (more than the last 60 days needs Shopify's
-  `read_all_orders` approval), and Shopify's three privacy webhooks, which every app must
-  answer. Before listing publicly it can be installed on our own stores by a direct link.
-  **Check Shopify's current rules when this slice starts**: how apps are created, token
-  lifetimes and the API version have all changed in the past year.
+- **WooCommerce and Shopify: done with the owner's own key** (see "Phase 4f, slice 2" above).
+  Later, if owners ask: WooCommerce's approval screen (`/wc-auth/v1/authorize`, posts a key to
+  a callback) instead of pasting; one public Bookalyze Shopify app installed from a link;
+  webhooks for both (WooCommerce `X-WC-Webhook-Signature`, Shopify `X-Shopify-Hmac-SHA256`
+  keyed with the client secret) so orders arrive as they happen; Shopify Payments payouts.
 - **Slice 5: the money.** Each payment method of a site is a **balance account** in the books
   (like Noon's and eBay's balance): "Shopify Payments balance", "Stripe balance", "PayPal
   balance", "Cash on delivery with <courier>". A site's month is one entry: sales, shipping

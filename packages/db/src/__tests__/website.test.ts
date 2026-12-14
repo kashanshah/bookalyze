@@ -1,9 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createConnection, setConnectionSecret } from "../banking";
 import { createDb, type Transaction, withOrg } from "../client";
 import {
   addWebsiteChannel,
+  attachWebsiteChannel,
+  disconnectWebsite,
+  getChannelForSync,
+  getWebsiteConnection,
   listEbayChannels,
+  listOrderConnections,
   listWebsiteChannels,
+  listWebsiteConnections,
   setChannelActive,
   setWebsitePlatform,
 } from "../commerce";
@@ -167,5 +174,56 @@ describe("Website channels", () => {
     expect((await scoped((tx) => listWebsiteChannels(tx), otherOrgId)).map((c) => c.name)).toEqual([
       "Their Maple Shop",
     ]);
+  });
+
+  it("connects a site to what runs it, keeps what runs it while connected, and disconnects", async () => {
+    const { channel } = await scoped((tx) =>
+      addWebsiteChannel(tx, {
+        orgId,
+        host: "connected.example",
+        name: "Connected Shop",
+        platform: "woocommerce",
+        currency: "CAD",
+        country: null,
+      }),
+    );
+    expect(await scoped((tx) => getWebsiteConnection(tx, channel.id))).toBeNull();
+    const connection = await scoped(async (tx) => {
+      const made = await createConnection(tx, {
+        orgId,
+        provider: "woocommerce",
+        name: "Connected Shop",
+        settings: { channelId: channel.id, baseUrl: "https://connected.example" },
+      });
+      await setConnectionSecret(tx, made.id, "sealed");
+      await attachWebsiteChannel(tx, made.id, channel.id);
+      return made;
+    });
+    const live = await scoped((tx) => getWebsiteConnection(tx, channel.id));
+    expect(live).toMatchObject({ id: connection.id, provider: "woocommerce", hasSecret: true });
+    expect(live).not.toHaveProperty("secret");
+    expect((await scoped((tx) => listWebsiteConnections(tx))).get(channel.id)?.id).toBe(
+      connection.id,
+    );
+    // Its orders come in with every other channel's.
+    const order = await scoped((tx) => listOrderConnections(tx));
+    expect(order.channels.map((c) => c.id)).toContain(channel.id);
+    expect((await scoped((tx) => getChannelForSync(tx, channel.id)))?.connection.provider).toBe(
+      "woocommerce",
+    );
+    // A connected site is read through what runs it: that can't change underneath it.
+    expect(await scoped((tx) => setWebsitePlatform(tx, channel.id, "shopify"))).toBeNull();
+
+    await scoped((tx) => disconnectWebsite(tx, connection.id));
+    const gone = await scoped((tx) => getWebsiteConnection(tx, channel.id));
+    expect(gone).toMatchObject({ status: "disconnected", hasSecret: false });
+    expect(
+      (await scoped((tx) => listOrderConnections(tx))).channels.map((c) => c.id),
+    ).not.toContain(channel.id);
+    expect(
+      (await scoped((tx) => setWebsitePlatform(tx, channel.id, "shopify")))?.websitePlatform,
+    ).toBe("shopify");
+    // Another company never sees it.
+    expect(await scoped((tx) => getWebsiteConnection(tx, channel.id), otherOrgId)).toBeNull();
   });
 });

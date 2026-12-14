@@ -1,5 +1,11 @@
 import "server-only";
-import type { CONNECTION_AREA, NoonCredentials, WalmartCredentials } from "@bookalyze/core";
+import type {
+  CONNECTION_AREA,
+  NoonCredentials,
+  ShopifyCredentials,
+  WalmartCredentials,
+  WooCredentials,
+} from "@bookalyze/core";
 import { can } from "@bookalyze/core";
 import { connectionSecretContext, openSecret, sealSecret } from "@bookalyze/db";
 import { notFound } from "next/navigation";
@@ -97,3 +103,28 @@ export function openWalmartCredentials(
     openSecret(sealed, connectionSecretContext(orgId, connectionId), env().APP_ENCRYPTION_KEY),
   ) as WalmartCredentials;
 }
+
+/** A WooCommerce key or a Shopify app's credentials, sealed like the others. */
+function sealJson(orgId: string, connectionId: string, creds: unknown) {
+  return sealSecret(
+    JSON.stringify(creds),
+    connectionSecretContext(orgId, connectionId),
+    env().APP_ENCRYPTION_KEY,
+  );
+}
+const openJson = (orgId: string, connectionId: string, sealed: string) =>
+  JSON.parse(
+    openSecret(sealed, connectionSecretContext(orgId, connectionId), env().APP_ENCRYPTION_KEY),
+  );
+
+export const sealWooCredentials = (orgId: string, connectionId: string, creds: WooCredentials) =>
+  sealJson(orgId, connectionId, creds);
+export const openWooCredentials = (orgId: string, connectionId: string, sealed: string) =>
+  openJson(orgId, connectionId, sealed) as WooCredentials;
+export const sealShopifyCredentials = (
+  orgId: string,
+  connectionId: string,
+  creds: ShopifyCredentials,
+) => sealJson(orgId, connectionId, creds);
+export const openShopifyCredentials = (orgId: string, connectionId: string, sealed: string) =>
+  openJson(orgId, connectionId, sealed) as ShopifyCredentials;

@@ -20,6 +20,7 @@ import {
   listNoonChannels,
   listWalmartChannels,
   listWebsiteChannels,
+  listWebsiteConnections,
 } from "@bookalyze/db";
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/shell/page-header";
@@ -49,9 +50,10 @@ export default async function ChannelsPage({ params }: { params: Promise<{ slug:
   // Connection screens: a connection action re-renders this page in its own request, so it
   // passes the same area (Review requests only may use it).
   const ctx = await getCommerceContext(slug, CONNECTION_AREA);
-  const { connections, ebay, noon, walmart, websites, noonConnection, ebayConnection } =
+  const { connections, ebay, noon, walmart, websites, sites, noonConnection, ebayConnection } =
     await inOrg(ctx, async (tx) => ({
       websites: await listWebsiteChannels(tx),
+      sites: await listWebsiteConnections(tx),
       // Each Walmart country is its own seller account, with its own connection.
       walmart: await Promise.all(
         (await listWalmartChannels(tx)).map(async (ch) => ({
@@ -130,7 +132,7 @@ export default async function ChannelsPage({ params }: { params: Promise<{ slug:
             : ("connected" as const)
           : ("none" as const),
     })),
-    // The company ships its own website's orders; connecting the site comes in a later slice.
+    // The company ships its own website's orders.
     ...websites.map((ch) => ({
       id: ch.id,
       platform: "website" as const,
@@ -146,7 +148,12 @@ export default async function ChannelsPage({ params }: { params: Promise<{ slug:
       ]
         .filter(Boolean)
         .join(" · "),
-      account: "none" as const,
+      account:
+        sites.get(ch.id) && sites.get(ch.id)?.status !== "disconnected"
+          ? sites.get(ch.id)?.status === "error"
+            ? ("attention" as const)
+            : ("connected" as const)
+          : ("none" as const),
     })),
   ];
   const existing = (list: typeof ebay) =>
