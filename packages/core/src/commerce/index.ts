@@ -38,3 +38,4 @@ export * from "./walmart-orders";
 export * from "./walmart-posting";
 export * from "./walmart-recon";
 export * from "./walmart-settlement-file";
+export * from "./website";

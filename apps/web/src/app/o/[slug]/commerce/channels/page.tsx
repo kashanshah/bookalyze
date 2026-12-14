@@ -7,7 +7,10 @@ import {
   defaultWalmartMarketplace,
   type FulfilmentMode,
   isFulfilmentMode,
+  isWebsitePlatform,
+  WEBSITE_PLATFORM_INFO,
 } from "@bookalyze/core";
+import { currencies } from "@bookalyze/core/reference-data";
 import {
   getEbayConnection,
   getNoonConnection,
@@ -16,6 +19,7 @@ import {
   listEbayChannels,
   listNoonChannels,
   listWalmartChannels,
+  listWebsiteChannels,
 } from "@bookalyze/db";
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/shell/page-header";
@@ -45,9 +49,9 @@ export default async function ChannelsPage({ params }: { params: Promise<{ slug:
   // Connection screens: a connection action re-renders this page in its own request, so it
   // passes the same area (Review requests only may use it).
   const ctx = await getCommerceContext(slug, CONNECTION_AREA);
-  const { connections, ebay, noon, walmart, noonConnection, ebayConnection } = await inOrg(
-    ctx,
-    async (tx) => ({
+  const { connections, ebay, noon, walmart, websites, noonConnection, ebayConnection } =
+    await inOrg(ctx, async (tx) => ({
+      websites: await listWebsiteChannels(tx),
       // Each Walmart country is its own seller account, with its own connection.
       walmart: await Promise.all(
         (await listWalmartChannels(tx)).map(async (ch) => ({
@@ -60,8 +64,7 @@ export default async function ChannelsPage({ params }: { params: Promise<{ slug:
       ebay: await listEbayChannels(tx),
       noon: await listNoonChannels(tx),
       noonConnection: await getNoonConnection(tx),
-    }),
-  );
+    }));
   const ebayLive =
     ebayConnection && ebayConnection.status !== "disconnected" ? ebayConnection : null;
   const noonLive =
@@ -127,6 +130,24 @@ export default async function ChannelsPage({ params }: { params: Promise<{ slug:
             : ("connected" as const)
           : ("none" as const),
     })),
+    // The company ships its own website's orders; connecting the site comes in a later slice.
+    ...websites.map((ch) => ({
+      id: ch.id,
+      platform: "website" as const,
+      name: ch.name,
+      country: ch.country,
+      currency: ch.currency,
+      isActive: ch.isActive,
+      shipping: [
+        ch.marketplaceId !== ch.name ? ch.marketplaceId : null,
+        isWebsitePlatform(ch.websitePlatform)
+          ? WEBSITE_PLATFORM_INFO[ch.websitePlatform].label
+          : null,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      account: "none" as const,
+    })),
   ];
   const existing = (list: typeof ebay) =>
     list.map((ch) => ({ marketplaceId: ch.marketplaceId ?? "", isActive: ch.isActive }));
@@ -135,7 +156,7 @@ export default async function ChannelsPage({ params }: { params: Promise<{ slug:
       <PageHeader
         eyebrow="Commerce"
         title="Channels"
-        description="Where the company sells: Amazon marketplaces, eBay sites, and Noon and Walmart countries. Each channel has its own page for its settings and its account."
+        description="Where the company sells: Amazon marketplaces, eBay sites, Noon and Walmart countries, and your own websites. Each channel has its own page for its settings and its account."
       />
       <ChannelList
         slug={slug}
@@ -155,7 +176,16 @@ export default async function ChannelsPage({ params }: { params: Promise<{ slug:
           noon: defaultNoonMarketplace(ctx.profile.countryCode).id,
           walmart: defaultWalmartMarketplace(ctx.profile.countryCode).id,
         }}
-        existing={{ ebay: existing(ebay), noon: existing(noon), walmart: existing(walmart) }}
+        existing={{
+          ebay: existing(ebay),
+          noon: existing(noon),
+          walmart: existing(walmart),
+          website: existing(websites),
+        }}
+        currencies={[
+          ...currencies.filter((c) => c.code === ctx.profile.baseCurrency),
+          ...currencies.filter((c) => c.code !== ctx.profile.baseCurrency),
+        ].map((c) => ({ code: c.code, name: c.name }))}
       />
     </div>
   );

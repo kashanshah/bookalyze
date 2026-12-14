@@ -7,6 +7,7 @@ import {
   CONNECTION_AREA,
   can,
   isFulfilmentMode,
+  isWebsitePlatform,
   noonReportInputs,
 } from "@bookalyze/core";
 import {
@@ -49,6 +50,7 @@ import {
   WalmartWfsStock,
 } from "../walmart";
 import { WalmartAdsPanel } from "../walmart-ads";
+import { WebsiteSite } from "../website";
 import { ChannelSwitch, RemoveChannel, StockSwitch } from "./channel-settings";
 
 export const metadata: Metadata = { title: "Channel" };
@@ -190,7 +192,9 @@ export default async function ChannelPage({
                 ? "Noon country settings."
                 : ch.kind === "walmart"
                   ? "Walmart country settings."
-                  : "Amazon marketplace settings."}
+                  : ch.kind === "website"
+                    ? "You ship your website's orders yourself."
+                    : "Amazon marketplace settings."}
           </p>
         </div>
         <ChannelSwitch
@@ -323,6 +327,19 @@ export default async function ChannelPage({
             </nav>
           ) : null}
         </>
+      ) : null}
+
+      {ch.kind === "website" && ch.marketplaceId && isWebsitePlatform(ch.websitePlatform) ? (
+        <WebsiteSite
+          slug={slug}
+          canManage={canManage}
+          channel={{
+            id: ch.id,
+            name: ch.name,
+            host: ch.marketplaceId,
+            platform: ch.websitePlatform,
+          }}
+        />
       ) : null}
 
       {ch.kind === "walmart" ? (

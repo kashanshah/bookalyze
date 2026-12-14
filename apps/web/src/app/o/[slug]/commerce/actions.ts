@@ -22,14 +22,19 @@ import {
   type ReportPreview,
   readWalmartSettlement,
   WALMART_FULFILMENT,
+  WEBSITE_PLATFORM_INFO,
+  WEBSITE_PLATFORMS,
   walmartLayout,
   walmartMarketplace,
   walmartSettlementDate,
+  websiteHost,
 } from "@bookalyze/core";
+import { currencies } from "@bookalyze/core/reference-data";
 import {
   addEbayChannel,
   addNoonChannel,
   addWalmartChannel,
+  addWebsiteChannel,
   amazonConnectionsForRegion,
   attachNoonChannels,
   attachWalmartChannel,
@@ -56,6 +61,7 @@ import {
   setChannelFulfilment,
   setChannelShipsFromStock,
   setConnectionSecret,
+  setWebsitePlatform,
   startOrderSync,
   VaultError,
 } from "@bookalyze/db";
@@ -615,6 +621,92 @@ export async function disconnectEbayAction(slug: string): Promise<CommerceResult
   ebayUsersChanged();
   revalidate(slug);
   return { ok: true };
+}
+
+const websiteChannelSchema = z.object({
+  address: z
+    .string()
+    .trim()
+    .max(300)
+    .refine((v) => websiteHost(v) !== null, "Enter the site's address, like yourshop.com."),
+  name: z.string().trim().max(80, "Keep the name under 80 characters.").optional(),
+  platform: z.enum(WEBSITE_PLATFORMS, { message: "Choose what runs the site." }),
+  currency: z
+    .string()
+    .refine((v) => currencies.some((c) => c.code === v), "Choose the currency it sells in."),
+});
+
+/**
+ * Adds the company's own website as a channel (or switches one added before back on). Its
+ * orders come in once the site is connected; until then its SKUs can be linked to products.
+ */
+export async function addWebsiteChannelAction(
+  slug: string,
+  input: unknown,
+): Promise<CommerceResult<{ name: string; created: boolean; channelId: string }>> {
+  const { ctx, denied } = await adminContext(slug, CONNECTION_AREA);
+  if (denied) return denied;
+  const parsed = websiteChannelSchema.safeParse(input);
+  if (!parsed.success) {
+    const errors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) errors[String(issue.path[0])] ??= issue.message;
+    return { ok: false, message: "Check the highlighted fields.", errors };
+  }
+  const host = websiteHost(parsed.data.address);
+  if (!host) return { ok: false, message: "Enter the site's address, like yourshop.com." };
+  const name = parsed.data.name || host;
+  const result = await inOrg(ctx, async (tx) => {
+    const added = await addWebsiteChannel(tx, {
+      orgId: ctx.org.id,
+      host,
+      name,
+      platform: parsed.data.platform,
+      currency: parsed.data.currency,
+      country: null,
+    });
+    await audit(tx, {
+      orgId: ctx.org.id,
+      actorUserId: ctx.session.user.id,
+      action: added.created ? "channel.added" : "channel.switched_on",
+      entityType: "sales_channel",
+      entityId: added.channel.id,
+      after: { name, host, platform: parsed.data.platform, currency: added.channel.currency },
+    });
+    return added;
+  });
+  revalidate(slug);
+  return { ok: true, name, created: result.created, channelId: result.channel.id };
+}
+
+/** What runs a website channel: Shopify, WooCommerce or custom-built. */
+export async function setWebsitePlatformAction(
+  slug: string,
+  channelId: string,
+  platform: string,
+): Promise<CommerceResult<{ label: string }>> {
+  const { ctx, denied } = await adminContext(slug, CONNECTION_AREA);
+  if (denied) return denied;
+  const parsed = z
+    .object({ channelId: z.string().uuid(), platform: z.enum(WEBSITE_PLATFORMS) })
+    .safeParse({ channelId, platform });
+  if (!parsed.success) return { ok: false, message: "Choose what runs the site." };
+  const row = await inOrg(ctx, async (tx) => {
+    const updated = await setWebsitePlatform(tx, parsed.data.channelId, parsed.data.platform);
+    if (updated) {
+      await audit(tx, {
+        orgId: ctx.org.id,
+        actorUserId: ctx.session.user.id,
+        action: "channel.website_platform_changed",
+        entityType: "sales_channel",
+        entityId: updated.id,
+        after: { platform: parsed.data.platform },
+      });
+    }
+    return updated;
+  });
+  if (!row) return { ok: false, message: "This website is no longer among your channels." };
+  revalidate(slug);
+  return { ok: true, label: WEBSITE_PLATFORM_INFO[parsed.data.platform].label };
 }
 
 /** Who ships a channel's orders (Noon: FBN, FBP or both; Walmart: WFS, the seller or both). */

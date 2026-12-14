@@ -25,6 +25,7 @@ import { AddEbayForm, type ExistingChannel } from "./ebay";
 import { AddNoonForm } from "./noon";
 import { PLATFORMS, type Platform } from "./platforms";
 import { AddWalmartForm } from "./walmart";
+import { AddWebsiteForm } from "./website";
 
 export type ChannelRowView = {
   id: string;
@@ -39,7 +40,14 @@ export type ChannelRowView = {
   account: "connected" | "attention" | "none";
 };
 
-const ORDER: Platform[] = ["amazon", "ebay", "noon", "walmart"];
+type Existing = {
+  ebay: ExistingChannel[];
+  noon: ExistingChannel[];
+  walmart: ExistingChannel[];
+  website: ExistingChannel[];
+};
+
+const ORDER: Platform[] = ["amazon", "ebay", "noon", "walmart", "website"];
 
 /**
  * Every channel the company sells on, whatever the platform, each opening its own page. New
@@ -51,12 +59,15 @@ export function ChannelList({
   rows,
   defaults,
   existing,
+  currencies,
 }: {
   slug: string;
   canManage: boolean;
   rows: ChannelRowView[];
   defaults: { amazonRegion: AmazonRegion; ebay: string; noon: string; walmart: string };
-  existing: { ebay: ExistingChannel[]; noon: ExistingChannel[]; walmart: ExistingChannel[] };
+  existing: Existing;
+  /** Every currency, the company's main one first (a website sells in any of them). */
+  currencies: { code: string; name: string }[];
 }) {
   const [adding, setAdding] = useState<Platform | "pick" | null>(null);
   const [key, setKey] = useState(0);
@@ -131,8 +142,8 @@ export function ChannelList({
             <div className="text-center">
               <h2 className="font-semibold text-lg tracking-tight">Add your first channel</h2>
               <p className="mt-2 text-muted-foreground text-sm leading-relaxed">
-                A channel is where you sell: an Amazon marketplace, an eBay site, or a Noon or
-                Walmart country. Choose where you sell to start.
+                A channel is where you sell: an Amazon marketplace, an eBay site, a Noon or Walmart
+                country, or your own website. Choose where you sell to start.
               </p>
             </div>
             <PlatformChoices onChoose={open} disabled={!canManage} />
@@ -162,6 +173,7 @@ export function ChannelList({
               platform={adding}
               defaults={defaults}
               existing={existing}
+              currencies={currencies}
               onBack={() => open("pick")}
               onClose={() => setAdding(null)}
             />
@@ -226,13 +238,15 @@ function AddForm({
   platform,
   defaults,
   existing,
+  currencies,
   onBack,
   onClose,
 }: {
   slug: string;
   platform: Platform;
   defaults: { amazonRegion: AmazonRegion; ebay: string; noon: string; walmart: string };
-  existing: { ebay: ExistingChannel[]; noon: ExistingChannel[]; walmart: ExistingChannel[] };
+  existing: Existing;
+  currencies: { code: string; name: string }[];
   onBack: () => void;
   onClose: () => void;
 }) {
@@ -265,6 +279,17 @@ function AddForm({
         slug={slug}
         channels={existing.ebay}
         initialMarketplace={first(existing.ebay, defaults.ebay, EBAY_IDS)}
+        onDone={opened}
+        onBack={onBack}
+      />
+    );
+  }
+  if (platform === "website") {
+    return (
+      <AddWebsiteForm
+        slug={slug}
+        channels={existing.website}
+        currencies={currencies}
         onDone={opened}
         onBack={onBack}
       />

@@ -10,6 +10,7 @@ import {
   type NoonMarketplace,
   parseDecimal,
   type WalmartMarketplace,
+  type WebsitePlatform,
 } from "@bookalyze/core";
 import {
   and,
@@ -290,6 +291,80 @@ export async function addWalmartChannel(
     .returning();
   if (!row) throw new Error("The Walmart channel couldn't be added.");
   return { channel: row, created: true };
+}
+
+// --- Websites ---------------------------------------------------------------------------------
+
+/** The company's own websites, by name. */
+export async function listWebsiteChannels(tx: Transaction) {
+  return tx
+    .select()
+    .from(salesChannels)
+    .where(eq(salesChannels.kind, "website"))
+    .orderBy(asc(salesChannels.name));
+}
+
+/**
+ * Adds the company's own website as a channel, switched on. `host` is core `websiteHost`'s
+ * answer (the site's address without `www.`), one channel per site per company. Adding a site
+ * the company already has switches it back on with the new name and what runs it, and keeps
+ * its history and its currency (its orders are in it). Returns the channel and whether it was
+ * new. The company ships a website's orders itself.
+ */
+export async function addWebsiteChannel(
+  tx: Transaction,
+  input: {
+    orgId: string;
+    host: string;
+    name: string;
+    platform: WebsitePlatform;
+    currency: string;
+    country: string | null;
+  },
+) {
+  const [existing] = await tx
+    .select({ id: salesChannels.id })
+    .from(salesChannels)
+    .where(and(eq(salesChannels.kind, "website"), eq(salesChannels.marketplaceId, input.host)));
+  if (existing) {
+    const [row] = await tx
+      .update(salesChannels)
+      .set({ isActive: true, name: input.name, websitePlatform: input.platform })
+      .where(eq(salesChannels.id, existing.id))
+      .returning();
+    if (!row) throw new Error("The website couldn't be updated.");
+    return { channel: row, created: false };
+  }
+  const [row] = await tx
+    .insert(salesChannels)
+    .values({
+      organizationId: input.orgId,
+      kind: "website",
+      name: input.name,
+      marketplaceId: input.host,
+      websitePlatform: input.platform,
+      country: input.country,
+      currency: input.currency,
+      fulfilment: "seller",
+      isActive: true,
+    })
+    .returning();
+  if (!row) throw new Error("The website couldn't be added.");
+  return { channel: row, created: true };
+}
+
+/** What runs a website channel (it moved from WooCommerce to Shopify, say). */
+export async function setWebsitePlatform(
+  tx: Transaction,
+  channelId: string,
+  platform: WebsitePlatform,
+) {
+  const [row] = await tx
+    .update(salesChannels)
+    .set({ websitePlatform: platform })
+    .where(and(eq(salesChannels.id, channelId), eq(salesChannels.kind, "website")))
+    .returning();
+  return row ?? null;
 }
 
 /**

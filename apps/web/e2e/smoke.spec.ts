@@ -3161,6 +3161,82 @@ test("walmart: add Walmart countries, say who ships, link a SKU, and remove one 
   await expect(dialog.getByText(/Walmart Canada · 1 unit per listing/)).toBeVisible();
 });
 
+test("website: add your own site, say what runs it, link a SKU, and remove one added by mistake", async ({
+  page,
+}) => {
+  await signIn(page, owner.email, owner.password);
+  await page.getByRole("link", { name: "Commerce", exact: true }).click();
+  await page.getByRole("link", { name: "Channels", exact: true }).click();
+  const addWebsite = async () => {
+    await page.getByRole("button", { name: "Add a channel" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /^Website/ })
+      .click();
+  };
+  await addWebsite();
+
+  // The address is needed, and so is what runs the site; the company's own currency is offered.
+  const add = page.getByRole("dialog");
+  await expect(add.getByRole("combobox", { name: "Currency" })).toContainText("CAD");
+  await add.getByLabel("Website address").fill("not a site");
+  await add.getByRole("button", { name: "Add website" }).click();
+  await expect(add.getByText("Enter the site's address, like yourshop.com.")).toBeVisible();
+  await expect(add.getByText("Choose what runs the site.")).toBeVisible();
+
+  // A pasted link is read down to the site; left without a name, the site is called by it.
+  await add.getByLabel("Website address").fill("https://www.MapleMugs.example/shop?ref=1");
+  await choose(
+    add.getByRole("combobox", { name: "What runs the site?" }),
+    "WooCommerce (WordPress)",
+  );
+  await add.getByRole("button", { name: "Add website" }).click();
+  await expect(page.getByText("maplemugs.example added")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "maplemugs.example" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "The website" })).toBeVisible();
+  await expect(page.getByText("No plugin to install.")).toBeVisible();
+
+  // What runs it is changed on the site's own page, with how its orders will come in.
+  await choose(page.getByLabel("What runs maplemugs.example"), "Shopify");
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await expect(page.getByText(/approve Bookalyze in your Shopify admin/)).toBeVisible();
+  await page.getByRole("link", { name: "Channels", exact: true }).click();
+  const row = page.getByRole("link", { name: /^maplemugs\.example/ });
+  await expect(row).toContainText("Website · CAD · Shopify");
+  await expect(row).toContainText("Not connected");
+
+  // The same site can't be added twice, with or without www; another can, and goes again
+  // when added by mistake.
+  await addWebsite();
+  await page.getByLabel("Website address").fill("www.maplemugs.example");
+  await choose(
+    page.getByRole("dialog").getByRole("combobox", { name: "What runs the site?" }),
+    "Custom-built or something else",
+  );
+  await page.getByRole("dialog").getByRole("button", { name: "Add website" }).click();
+  await expect(page.getByText("This website is already one of your channels.")).toBeVisible();
+  await page.getByLabel("Website address").fill("mugs-outlet.example");
+  await page.getByLabel("Name", { exact: true }).fill("Mugs Outlet");
+  await page.getByRole("dialog").getByRole("button", { name: "Add website" }).click();
+  await expect(page.getByText("Mugs Outlet added")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Mugs Outlet" })).toBeVisible();
+  await page.getByRole("button", { name: "Remove channel" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Remove channel" }).click();
+  await expect(page.getByText("Mugs Outlet removed")).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Mugs Outlet/ })).toHaveCount(0);
+
+  // Its SKUs link to products like every other channel's.
+  await page.getByRole("link", { name: "Inventory", exact: true }).click();
+  const mug = page.getByRole("listitem", { name: "Maple leaf ceramic mug", exact: true });
+  await mug.getByRole("button", { name: "Edit Maple leaf ceramic mug" }).click();
+  const dialog = page.getByRole("dialog");
+  await choose(dialog.getByLabel("Marketplace", { exact: true }), "maplemugs.example");
+  await dialog.getByLabel("Marketplace SKU", { exact: true }).fill("WEB-MAPLE-MUG");
+  await dialog.getByRole("button", { name: "Link SKU" }).click();
+  await expect(page.getByText("WEB-MAPLE-MUG linked")).toBeVisible();
+  await expect(dialog.getByText(/maplemugs\.example · 1 unit per listing/)).toBeVisible();
+});
+
 test("walmart: connect Walmart Canada with its API key, test it, replace it and disconnect", async ({
   page,
 }) => {

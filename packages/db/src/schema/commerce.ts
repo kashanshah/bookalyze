@@ -23,16 +23,20 @@ import { organization, user } from "./auth";
 import { connections } from "./banking";
 import { tenantIsolationPolicy } from "./tenancy";
 
-export const CHANNEL_KINDS = ["amazon", "noon", "ebay", "walmart"] as const;
+export const CHANNEL_KINDS = ["amazon", "noon", "ebay", "walmart", "website"] as const;
 export type ChannelKind = (typeof CHANNEL_KINDS)[number];
+
+/** What runs a website channel (core `WEBSITE_PLATFORMS`). */
+export const CHANNEL_WEBSITE_PLATFORMS = ["shopify", "woocommerce", "custom"] as const;
 
 /** Who ships a channel's orders: the marketplace (FBA, FBN), the seller (FBM, FBP), or both. */
 export const CHANNEL_FULFILMENT = ["marketplace", "seller", "both"] as const;
 
 /**
  * Where the company sells: one row per Amazon marketplace of a connected seller account, and
- * one per Noon country, eBay site or Walmart country the company adds (with no connection until that account's
- * API is connected). Orders, review requests and settlements hang off it.
+ * one per Noon country, eBay site, Walmart country or own website the company adds (with no
+ * connection until that account's API is connected). Orders, review requests and settlements
+ * hang off it.
  */
 export const salesChannels = pgTable(
   "sales_channels",
@@ -46,8 +50,11 @@ export const salesChannels = pgTable(
     /** e.g. "Amazon.ca". */
     name: text("name").notNull(),
     /** Amazon's marketplace ID (e.g. A2EUQ1WTGCTBG2), core's Noon key (e.g. noon-ae), eBay's
-     * marketplace id (e.g. EBAY_US), or core's Walmart key (e.g. walmart-us). */
+     * marketplace id (e.g. EBAY_US), core's Walmart key (e.g. walmart-us), or a website's host
+     * (e.g. kazomo.com). */
     marketplaceId: text("marketplace_id"),
+    /** What runs a website channel: Shopify, WooCommerce or custom-built. Null for the others. */
+    websitePlatform: text("website_platform", { enum: CHANNEL_WEBSITE_PLATFORMS }),
     country: char("country", { length: 2 }),
     currency: char("currency", { length: 3 }).notNull(),
     /** Who ships its orders (Noon and Walmart channels; null: not said). */
@@ -101,7 +108,23 @@ export const salesChannels = pgTable(
     uniqueIndex("sales_channels_walmart_marketplace_key")
       .on(t.organizationId, t.marketplaceId)
       .where(sql`${t.kind} = 'walmart'`),
-    check("sales_channels_kind_valid", sql`${t.kind} in ('amazon', 'noon', 'ebay', 'walmart')`),
+    // One channel per website (its host) per company.
+    uniqueIndex("sales_channels_website_marketplace_key")
+      .on(t.organizationId, t.marketplaceId)
+      .where(sql`${t.kind} = 'website'`),
+    check(
+      "sales_channels_kind_valid",
+      sql`${t.kind} in ('amazon', 'noon', 'ebay', 'walmart', 'website')`,
+    ),
+    // A website says what runs it and has its host; the other kinds don't say.
+    check(
+      "sales_channels_website_platform_valid",
+      sql`case when ${t.kind} = 'website'
+        then ${t.websitePlatform} is not null
+          and ${t.websitePlatform} in ('shopify', 'woocommerce', 'custom')
+          and ${t.marketplaceId} is not null
+        else ${t.websitePlatform} is null end`,
+    ),
     check(
       "sales_channels_fulfilment_valid",
       sql`${t.fulfilment} is null or ${t.fulfilment} in ('marketplace', 'seller', 'both')`,

@@ -626,6 +626,22 @@ export const ACTION_CATALOG: CatalogAction[] = [
     fn: m9.disconnectEbayAction as unknown as ActionFn,
   },
   {
+    name: "addWebsiteChannelAction",
+    area: "commerce",
+    module: "commerce",
+    params: ["input: unknown"],
+    doc: "Adds the company's own website as a channel (or switches one added before back on). Its orders come in once the site is connected; until then its SKUs can be linked to products.",
+    fn: m9.addWebsiteChannelAction as unknown as ActionFn,
+  },
+  {
+    name: "setWebsitePlatformAction",
+    area: "commerce",
+    module: "commerce",
+    params: ["channelId: string","platform: string"],
+    doc: "What runs a website channel: Shopify, WooCommerce or custom-built.",
+    fn: m9.setWebsitePlatformAction as unknown as ActionFn,
+  },
+  {
     name: "setChannelFulfilmentAction",
     area: "commerce",
     module: "commerce",
