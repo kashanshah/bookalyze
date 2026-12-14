@@ -17,6 +17,7 @@ const PLATFORMS: Record<string, string> = {
   noon: "Noon",
   ebay: "eBay",
   walmart: "Walmart",
+  website: "Website",
 };
 
 export default async function ChannelCostsPage({ params }: { params: Promise<{ slug: string }> }) {

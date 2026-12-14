@@ -26,6 +26,9 @@ import { tenantIsolationPolicy } from "./tenancy";
  * "amazon_ads": an Amazon Ads account for one Ads region, by consent through Bookalyze's Ads app.
  * "walmart_ads": a Walmart Connect advertiser that gave Bookalyze (an API partner) access, for one
  *   Walmart channel. No secret: Bookalyze signs with its own partner key.
+ * "woocommerce": one WordPress site's WooCommerce REST API, with a read-only key the owner made.
+ * "shopify": one Shopify store's Admin API, with the credentials of the owner's own app.
+ *   Both belong to one website channel (`settings.channelId`).
  */
 export const CONNECTION_PROVIDERS = [
   "wise",
@@ -36,6 +39,8 @@ export const CONNECTION_PROVIDERS = [
   "walmart",
   "amazon_ads",
   "walmart_ads",
+  "woocommerce",
+  "shopify",
 ] as const;
 export type ConnectionProvider = (typeof CONNECTION_PROVIDERS)[number];
 

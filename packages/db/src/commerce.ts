@@ -10,6 +10,7 @@ import {
   type NoonMarketplace,
   parseDecimal,
   type WalmartMarketplace,
+  type WebsitePlatform,
 } from "@bookalyze/core";
 import {
   and,
@@ -54,8 +55,11 @@ export async function listAmazonConnections(tx: Transaction) {
   return rows.map((c) => ({ ...c, channels: channels.filter((ch) => ch.connectionId === c.id) }));
 }
 
-/** Marketplaces whose orders come in by API (Amazon, eBay, Walmart); Noon's come from its rows. */
-const ORDER_PROVIDERS = ["amazon_sp", "ebay", "walmart"] as const;
+/**
+ * Channels whose orders come in by API (Amazon, eBay, Walmart, and websites on WooCommerce or
+ * Shopify); Noon's come from its rows.
+ */
+const ORDER_PROVIDERS = ["amazon_sp", "ebay", "walmart", "woocommerce", "shopify"] as const;
 
 /**
  * The companies' marketplace connections that can bring orders in (not disconnected), with their
@@ -290,6 +294,161 @@ export async function addWalmartChannel(
     .returning();
   if (!row) throw new Error("The Walmart channel couldn't be added.");
   return { channel: row, created: true };
+}
+
+// --- Websites ---------------------------------------------------------------------------------
+
+/** The company's own websites, by name. */
+export async function listWebsiteChannels(tx: Transaction) {
+  return tx
+    .select()
+    .from(salesChannels)
+    .where(eq(salesChannels.kind, "website"))
+    .orderBy(asc(salesChannels.name));
+}
+
+/**
+ * Adds the company's own website as a channel, switched on. `host` is core `websiteHost`'s
+ * answer (the site's address without `www.`), one channel per site per company. Adding a site
+ * the company already has switches it back on with the new name and what runs it, and keeps
+ * its history and its currency (its orders are in it). Returns the channel and whether it was
+ * new. The company ships a website's orders itself.
+ */
+export async function addWebsiteChannel(
+  tx: Transaction,
+  input: {
+    orgId: string;
+    host: string;
+    name: string;
+    platform: WebsitePlatform;
+    currency: string;
+    country: string | null;
+  },
+) {
+  const [existing] = await tx
+    .select({ id: salesChannels.id })
+    .from(salesChannels)
+    .where(and(eq(salesChannels.kind, "website"), eq(salesChannels.marketplaceId, input.host)));
+  if (existing) {
+    const [row] = await tx
+      .update(salesChannels)
+      .set({ isActive: true, name: input.name, websitePlatform: input.platform })
+      .where(eq(salesChannels.id, existing.id))
+      .returning();
+    if (!row) throw new Error("The website couldn't be updated.");
+    return { channel: row, created: false };
+  }
+  const [row] = await tx
+    .insert(salesChannels)
+    .values({
+      organizationId: input.orgId,
+      kind: "website",
+      name: input.name,
+      marketplaceId: input.host,
+      websitePlatform: input.platform,
+      country: input.country,
+      currency: input.currency,
+      fulfilment: "seller",
+      isActive: true,
+    })
+    .returning();
+  if (!row) throw new Error("The website couldn't be added.");
+  return { channel: row, created: true };
+}
+
+/** What runs a website channel (it moved from WooCommerce to Shopify, say). */
+export async function setWebsitePlatform(
+  tx: Transaction,
+  channelId: string,
+  platform: WebsitePlatform,
+) {
+  const [row] = await tx
+    .update(salesChannels)
+    .set({ websitePlatform: platform })
+    .where(
+      and(
+        eq(salesChannels.id, channelId),
+        eq(salesChannels.kind, "website"),
+        // A connected site is read through its platform's API: disconnect it first.
+        isNull(salesChannels.connectionId),
+      ),
+    )
+    .returning();
+  return row ?? null;
+}
+
+/** The connection providers a website channel can be read through, by what runs the site. */
+export const WEBSITE_PROVIDERS = ["woocommerce", "shopify"] as const;
+export type WebsiteProvider = (typeof WEBSITE_PROVIDERS)[number];
+
+/**
+ * A website channel's own connection (the live one first, else the latest), without its
+ * secret. Each site has its own: `settings.channelId` says which.
+ */
+export async function getWebsiteConnection(tx: Transaction, channelId: string) {
+  const [row] = await tx
+    .select({
+      id: connections.id,
+      provider: connections.provider,
+      name: connections.name,
+      status: connections.status,
+      settings: connections.settings,
+      hasSecret: sql<boolean>`${connections.secret} is not null`,
+      lastSyncedAt: connections.lastSyncedAt,
+      lastError: connections.lastError,
+    })
+    .from(connections)
+    .where(
+      and(
+        inArray(connections.provider, [...WEBSITE_PROVIDERS]),
+        sql`${connections.settings}->>'channelId' = ${channelId}`,
+      ),
+    )
+    .orderBy(sql`${connections.status} = 'disconnected'`, desc(connections.createdAt))
+    .limit(1);
+  return row ?? null;
+}
+
+/** Every website channel's connection, by channel (the live one first), for the Channels list. */
+export async function listWebsiteConnections(tx: Transaction) {
+  const rows = await tx
+    .select({
+      id: connections.id,
+      status: connections.status,
+      channelId: sql<string>`${connections.settings}->>'channelId'`,
+    })
+    .from(connections)
+    .where(inArray(connections.provider, [...WEBSITE_PROVIDERS]))
+    .orderBy(sql`${connections.status} = 'disconnected'`, desc(connections.createdAt));
+  const byChannel = new Map<string, { id: string; status: (typeof rows)[number]["status"] }>();
+  for (const r of rows)
+    if (r.channelId && !byChannel.has(r.channelId)) byChannel.set(r.channelId, r);
+  return byChannel;
+}
+
+/** Puts a website channel on its connection. */
+export async function attachWebsiteChannel(
+  tx: Transaction,
+  connectionId: string,
+  channelId: string,
+) {
+  await tx
+    .update(salesChannels)
+    .set({ connectionId })
+    .where(and(eq(salesChannels.kind, "website"), eq(salesChannels.id, channelId)));
+}
+
+/**
+ * Forgets a website's key. The channel comes off the connection and stays as it is (switched
+ * on, with everything brought in); where its orders had got to is kept, so connecting again
+ * carries on from there.
+ */
+export async function disconnectWebsite(tx: Transaction, connectionId: string) {
+  await disconnectConnection(tx, connectionId);
+  await tx
+    .update(salesChannels)
+    .set({ connectionId: null, ordersNextToken: null, ordersWindowEnd: null })
+    .where(and(eq(salesChannels.kind, "website"), eq(salesChannels.connectionId, connectionId)));
 }
 
 /**

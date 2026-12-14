@@ -62,6 +62,7 @@ Claude and Gemini in one click._
 | 4c. Noon | **In progress.** Built as a product: UAE, KSA and Egypt, FBN and FBP. Slices 1 (Noon channels, added by hand, with who ships the orders), 2 (connect Noon's API with the service-account key file) 3a (Noon's reports by API, with a check of the payouts report's columns) 3b (Noon transactions: the transaction view kept row by row, a year back by API or by upload, with monthly totals) 4 (Noon in the books: each country's month as one entry to a Noon balance, payouts matched to their bank deposits, a balance check) 5 (Noon in the daily job, with automatic posting, and in Channel profit) 6 (Noon orders, made from the transaction view; they feed cost of goods sold once their SKUs are linked) 7 (every report the key can download, each with a check of its columns) and 8 (FBN stock: Noon's FBN inventory ledger, returns back into stock and losses written off; what Noon holds beside your lots, and Noon's summary checking its ledger day by day) done. Kazomo's Noon months from March are posted and its payouts matched; the books agree with Noon. Next: Kazomo's FBN transaction types checked against what Stock movements lists as not counted, then FBP stock (the seller's own warehouses). Kazomo isn't VAT-registered, so VAT inside Noon's fees is a cost, as posted. See §3 "Phase 4c" |
 | 4d. eBay | **In progress.** Built as a product: any eBay site (US, Canada, UK, Australia, Germany, France, Italy, Spain), the seller ships. Slices 1 (eBay sites added by hand as channels, SKUs linkable), 2 (Connect eBay: consent through Bookalyze's one eBay app, tokens in the vault, account-deletion notices), 3 (eBay orders from the Fulfillment API, in cost of goods sold), 4 (eBay money: the Finances API's rows by month, in Channel profit) 5 (payouts and posting: each site's month as one entry to an eBay balance account, payouts matched to bank deposits, in the daily job) and 6 (Seller Hub's transaction report upload, with the API's rows winning on days it has) done. Next: eBay's digital signatures for EU and UK sellers. See §3 "Phase 4d" |
 | 4e. Walmart | **In progress.** Built as a product: the US, Canada and Mexico, shipped by the seller, by WFS or both. Slices 1 (Walmart channels, added by hand, with who ships the orders) 2 (connect Walmart: each country's seller account with its own API key) 3 (orders from the Orders API, the seller's and WFS's) 4a (settlement reports listed, one checked without keeping anything) 4b-1 (settlements brought in and kept row by row) 4b-2 (each settlement read into the books, its payout matched to the bank deposit, the daily job) 4c (in Channel profit), 4d (Seller Center's report uploaded), 5 (WFS stock) and 6 (WFS returns and losses) done, and Walmart Connect's ad spend per item (advertising slice 3). Next: confirm the reading on a live account's reports and WFS log. See §3 "Phase 4e" |
+| 4f. Websites | **In progress.** The company's own online store as a channel, whatever runs it: Shopify, WooCommerce (WordPress) or a custom-built site, each site its own channel in its currency, shipped by the company. Slice 1 (website channels) and slice 2 (WooCommerce and Shopify connected with the owner's own key; orders and refunds come in) done. Next: the Orders API and an orders file for custom-built sites (Kazomo's own first), then the money (payment processors as balance accounts). See §3 "Phase 4f" |
 
 **Live:** https://app.bookalyze.com (Vercel, `main` branch) on Neon Postgres. Public pages: sign-in and sign-up,
 `/privacy-policy` (`apps/web/src/app/privacy-policy`; contact info@bookalyze.com; linked from the
@@ -3018,6 +3019,95 @@ line** (`/commerce/profit/products/pnl`; one SKU at `…/pnl/[sku]`).
   from the mock (`fbn_inventoryv2_ledgerdetailedview`, inputs described as a JSON schema; the
   summary disagrees on one day last month), then uploads a summary file.
 
+### Phase 4f, slice 2: WooCommerce and Shopify sites connected (2026-12-14)
+
+- **The owner's own key, pasted** (no public app, no callback, nothing to get approved): a
+  website channel's page has **Connect WooCommerce** or **Connect Shopify** with the steps.
+  One connection per site (`connections.provider` `woocommerce` / `shopify`,
+  `settings.channelId`; migration `0117_website_connections`), the key sealed in the vault.
+  Test connection, Replace key and Disconnect work as for Walmart; a connected site's "What
+  runs the site?" is locked until it's disconnected; removing the channel forgets its key.
+  The Channels list shows Connected / Needs attention.
+- **WooCommerce** (core `woocommerce.ts`, server `woocommerce.ts`, `woocommerce-orders.ts`): a
+  read-only REST key (WooCommerce → Settings → Advanced → REST API), sent as HTTP Basic over
+  https to `<store>/wp-json/wc/v3`. The store's address can include a folder; a site that only
+  answers with (or without) `www` is found once at connect and that address is kept
+  (`settings.baseUrl`). Orders by creation date the first time, by `modified_after` afterwards,
+  100 a page, oldest ID first; the page number is the cursor. **Every window starts 15 hours
+  early** (`WOO_WINDOW_MARGIN_MS`): WooCommerce before late 2026 shifts a GMT boundary by the
+  store's time zone and silently drops orders (woocommerce#69714); reading an order twice
+  changes nothing. Line amounts are before tax, as WooCommerce reports them; a line without a
+  SKU links by `#<variation or product id>`; fees are lines with no units; shipping goes on
+  the first line. Refunds are read per refunded order (`/orders/{id}/refunds`): one row a
+  refunded line, one for the rest (shipping, goodwill). Errors say what to do in WordPress
+  (key revoked, no Read permission, Plain permalinks, a security plugin answering with a web
+  page).
+- **Shopify** (core `shopify.ts`, server `shopify.ts`, `shopify-orders.ts`): the owner makes an
+  app for their own store in Shopify's Dev Dashboard (scopes `read_orders` and
+  `read_all_orders`), installs it and pastes its **Client ID and secret**; Bookalyze exchanges
+  them for a 24-hour token (client credentials grant; kept in memory, renewed five minutes
+  early, never stored). An older admin-made custom app's `shpat_` token works too (those can't
+  be made since 2026-01-01). The store is its `*.myshopify.com` address, never a custom
+  domain. Admin GraphQL `2026-10` (`SHOPIFY_API_VERSION`: move it forward once a year). Orders
+  by `created_at` the first time, `updated_at` afterwards, 12 a page (halved when Shopify says
+  a page costs too much); a long order's remaining lines and a refunded order's refunds are
+  read one order at a time. Test orders are left out. Tax-inclusive stores have the tax taken
+  out of line prices, so prices are before tax like every channel's; shipping tax is what's
+  left of the order's tax after its lines. The order ID kept is the number the owner knows
+  (`#1001` → `1001`). Without `read_all_orders` Shopify shows only the last 60 days: the card
+  says so. A store selling in another currency than the channel's gets a warning.
+- **Status words:** Woo pending / on-hold → Pending, processing → To ship, completed and
+  refunded → Shipped, cancelled / failed → Cancelled. Shopify: cancelled or voided →
+  Cancelled; fulfilled → Shipped (sent wins over paid, for cash on delivery); partly
+  fulfilled → Partly shipped; else To ship.
+- **Sync:** nothing new scheduled. Both go through `syncChannelOrders` (by
+  `connection.provider`), so the existing orders job and the Orders screen's "bring in orders
+  from" and Sync cover them (`ORDER_PROVIDERS`). Nothing posts to the books yet.
+- **Calls to an address a person typed** go through `server/outbound.ts` `publicFetch`: https
+  on port 443 only, the host must resolve to public addresses (no private, loopback or
+  link-local ranges), redirects are never followed (a www redirect is offered as the address
+  to connect with), 20-second timeout. Shopify calls only ever go to `*.myshopify.com`.
+- Actions: `connectWooAction`, `connectShopifyAction`, `testWebsiteAction`,
+  `disconnectWebsiteAction` (audit `connection.created` / `connection.credentials_replaced` /
+  `connection.disconnected`). db: `getWebsiteConnection`, `listWebsiteConnections`,
+  `attachWebsiteChannel`, `disconnectWebsite`.
+- Tests: core `woocommerce.test.ts`, `shopify.test.ts`; db `website.test.ts` (connect, locked
+  platform, disconnect, isolation). **Not run yet:** the db and e2e tests, the screens in a
+  browser, and **neither connection against a real store** (the Shopify query is built from
+  Shopify's reference pages, not run). Try each on a real store before relying on it.
+
+### Phase 4f, slice 1: Website channels (2026-12-14)
+
+- **A website as a channel** (core `website.ts`): the company's own online store sits beside
+  its marketplaces. There's no fixed list, so a site is known by its address: `websiteHost`
+  reads whatever is typed or pasted ("https://www.Kazomo.com/shop?x=1") down to the host
+  (`kazomo.com`), kept as the channel's `marketplace_id`. `www.` is dropped so a site can't be
+  added twice; other subdomains stay (they can be different stores); IP addresses, localhost
+  and email addresses are turned away. `WEBSITE_PLATFORMS` says what runs it: `shopify`,
+  `woocommerce` or `custom`, each with its label, a hint and how its orders will come in
+  (`WEBSITE_PLATFORM_INFO`). A `myshopify.com` address chooses Shopify by itself.
+- **Channels → Add a channel → Website:** the address, a name (left empty, it's the address),
+  what runs the site and the currency its prices are in (the company's main currency first,
+  any currency allowed). A site already added says so; one switched off comes back on with its
+  history and keeps its currency. The list row says the site, what runs it and "Not connected".
+  The channel's page has **The website** card: the address (opens the site), what runs it
+  (changeable, for a site that moves: `setWebsitePlatformAction`, audit
+  `channel.website_platform_changed`) and how its orders will come in, saying that connecting
+  comes next. Switching off, dropship (ships from your stock or not) and removing one added by
+  mistake work as for every channel; SKUs link to products, and your own costs can be counted
+  against it.
+- **Database** (migration `0116_website_channels`): channel kind `website`,
+  `sales_channels.website_platform` (set for a website with its host, null for every other
+  kind: `sales_channels_website_platform_valid`), one channel per site per company
+  (`sales_channels_website_marketplace_key`). The company ships a website's orders
+  (`fulfilment = 'seller'`). db `listWebsiteChannels`, `addWebsiteChannel`,
+  `setWebsitePlatform` (action `addWebsiteChannelAction`, audit `channel.added` /
+  `channel.switched_on`).
+- Tests: core `website.test.ts`; db `website.test.ts` (add, add again switches on and keeps the
+  currency, what runs it, one per site, the checks, isolation); e2e "website: add your own
+  site…". **Not run yet:** the db and e2e tests, and the screens in a browser (the Mac's disk
+  was full on the day). Core tests, lint and typecheck pass.
+
 ### Phase 4e, slice 4d: Seller Center's settlement report, uploaded
 
 - **For what the API can't give:** a company whose Walmart key can't read reports, or a
@@ -4763,6 +4853,50 @@ Built like Noon and eBay: channels first, then the account, orders, money and th
   Amazon opens a route that doesn't need buyer data.
 
 ---
+
+### Phase 4f: Websites (as a product: Shopify, WooCommerce, custom-built)
+Built like the marketplaces: channels first (done), then orders, then the money and the books.
+One thing differs from a marketplace and shapes everything: **a marketplace is also the bank**
+(it collects, takes its fees and pays out), and a website isn't. A website's orders come from
+the store, and its money comes through payment processors (Shopify Payments, Stripe, PayPal,
+cash on delivery through a courier, bank transfer). So orders and money are two feeds.
+
+- **One order shape, three doors.** Whatever runs the site, an order becomes the same thing
+  (core `website-orders.ts`, to be written): the site's order id and number, placed and paid
+  times, status, currency, lines (SKU, name, quantity, unit price, discount, tax), shipping
+  charged, tax by rate, the payment method, and refunds (whole or by line, with whether the
+  goods came back). It lands in the existing `orders`, `order_items` and `order_refunds`, so
+  Orders, SKU links, cost of goods sold, stock and Channel profit work with no change. Upsert
+  by the site's order id: the same order sent twice is one order.
+- **Slice 2: custom-built sites, by API and by file.** `PUT /api/v1/companies/{company}/
+  channels/{channel}/orders/{externalId}` (an op in `apps/web/src/server/api/ops/`, so it's an
+  MCP tool too), with a `bka_` key of scope write. The site calls it when an order is paid,
+  changed, refunded or cancelled; sending the whole order each time keeps it simple and safe to
+  repeat. Plus "Upload an orders file" on the channel page (a CSV with our columns, and the
+  Shopify and WooCommerce order exports read as they are), which is also every platform's
+  fallback. First user: Kazomo's own site. A short developer guide goes on
+  bookalyze.com/developers.
+- **WooCommerce and Shopify: done with the owner's own key** (see "Phase 4f, slice 2" above).
+  Later, if owners ask: WooCommerce's approval screen (`/wc-auth/v1/authorize`, posts a key to
+  a callback) instead of pasting; one public Bookalyze Shopify app installed from a link;
+  webhooks for both (WooCommerce `X-WC-Webhook-Signature`, Shopify `X-Shopify-Hmac-SHA256`
+  keyed with the client secret) so orders arrive as they happen; Shopify Payments payouts.
+- **Slice 5: the money.** Each payment method of a site is a **balance account** in the books
+  (like Noon's and eBay's balance): "Shopify Payments balance", "Stripe balance", "PayPal
+  balance", "Cash on delivery with <courier>". A site's month is one entry: sales, shipping
+  charged, discounts, refunds and **sales tax collected** (the seller owes it; a website is not
+  a marketplace facilitator, so the tax goes to the sales tax liability by rate, through Phase
+  1's tax rates) against those balances. Then each processor's payout empties its balance into
+  the bank, with its fees to Payment processing fees, and is matched to the bank deposit like
+  a marketplace payout. Sources for payouts and fees: Shopify Payments payouts (API); Stripe
+  balance transactions, reusing the Stripe connection Invoicing's Pay now already has; PayPal
+  and couriers by statement upload first.
+- **Slice 6:** websites in Channel profit and Profit by product (ads from Meta and Google
+  through "Your own costs" first), Home's sales glance, and the public site (a Websites page,
+  guides for each platform).
+- **Later, only if asked:** stock levels pushed back to the site, more platforms (BigCommerce,
+  Wix, Squarespace, Magento) as new values of `website_platform` behind the same order shape,
+  and one site selling in several currencies (orders already carry their own currency).
 
 ## 4. Ledger rules (read before touching accounting code)
 
