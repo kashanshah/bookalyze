@@ -39,6 +39,7 @@ import {
   WisePreview,
 } from "@/components/previews";
 import { Checklist, Section, SectionHeading } from "@/components/section";
+import { WebsiteCards } from "@/components/websites";
 import { publishedReviews } from "@/lib/reviews";
 import { cn, SIGN_UP_URL } from "@/lib/site";
 import { softwareApplication } from "@/lib/structured-data";
@@ -361,6 +362,16 @@ export default async function HomePage() {
           lead="Stop downloading reports and typing totals. Each connection keeps bringing in what your books need, and checks it adds up."
         />
         <MarketplaceCards />
+      </Section>
+
+      {/* Your own online store */}
+      <Section id="online-stores" className="grid gap-12">
+        <SectionHeading
+          eyebrow="New: online stores"
+          title="And your own Shopify or WooCommerce store"
+          lead="Connect your store with a read-only key and its orders and refunds join your marketplaces': one Orders list, one stock, one cost of goods sold."
+        />
+        <WebsiteCards />
       </Section>
 
       {/* Highlight: eBay and dropshipping */}

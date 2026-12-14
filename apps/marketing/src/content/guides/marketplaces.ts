@@ -7,17 +7,17 @@ export const MARKETPLACE_GUIDES: readonly Guide[] = [
     category: "marketplaces",
     title: "Channels: switch off, say who ships, remove, disconnect",
     summary:
-      "Every Amazon marketplace, Walmart country, Noon country and eBay site is a channel in its own currency. Switch one off, say who ships its orders, remove one added by mistake, or disconnect an account.",
+      "Every Amazon marketplace, Walmart country, Noon country, eBay site and website of your own is a channel in its own currency. Switch one off, say who ships its orders, remove one added by mistake, or disconnect an account.",
     sections: [
       {
         heading: "The list",
         blocks: [
           { where: "Commerce → Channels" },
           {
-            p: "Each row shows the platform, country, currency, who ships, and badges: **Switched off**, **Connected**, **Needs attention** or **Not connected**. **Add a channel** opens a picker for Amazon, Walmart, Noon and eBay, then that platform's own form.",
+            p: "Each row shows the platform, country, currency, who ships, and badges: **Switched off**, **Connected**, **Needs attention** or **Not connected**. **Add a channel** opens a picker for Amazon, Walmart, Noon, eBay and Website, then that platform's own form.",
           },
           {
-            p: "Amazon makes your marketplaces from your account: connect it once and every marketplace you're registered in appears. Walmart countries, Noon countries and eBay sites you add one by one.",
+            p: "Amazon makes your marketplaces from your account: connect it once and every marketplace you're registered in appears. Walmart countries, Noon countries and eBay sites you add one by one. Your own online store (Shopify, WooCommerce or custom-built) is added by its address: see **Add your own website as a channel**.",
           },
         ],
       },
@@ -39,7 +39,7 @@ export const MARKETPLACE_GUIDES: readonly Guide[] = [
         heading: "Remove one added by mistake",
         blocks: [
           {
-            p: "A Walmart country, Noon country or eBay site added on the wrong company can be removed from its page (owners and admins). Its orders, transactions, stock movements, SKU links and prices go with it; your books don't change.",
+            p: "A Walmart country, Noon country, eBay site or website added on the wrong company can be removed from its page (owners and admins). Its orders, transactions, stock movements, SKU links and prices go with it; your books don't change.",
           },
           {
             note: "Removing is only allowed while nothing of the channel is in the books: no posted settlements, months or cost of goods sold, and no matched payouts. The button says what to take out first.",
@@ -71,14 +71,21 @@ export const MARKETPLACE_GUIDES: readonly Guide[] = [
         ],
       },
     ],
-    related: ["connect-amazon", "connect-walmart", "connect-noon", "connect-ebay", "orders"],
+    related: [
+      "connect-amazon",
+      "connect-walmart",
+      "connect-noon",
+      "connect-ebay",
+      "add-your-website",
+      "orders",
+    ],
   },
   {
     slug: "orders",
     category: "marketplaces",
     title: "Orders: find, filter and read every order",
     summary:
-      "Every order from every marketplace in one list, with tabs, search and badges for refunds, claims and replacements. Orders are for running the business; they don't post to your books.",
+      "Every order from every marketplace and from your own Shopify or WooCommerce store in one list, with tabs, search and badges for refunds, claims and replacements. Orders are for running the business; they don't post to your books.",
     sections: [
       {
         heading: "Bring orders in",

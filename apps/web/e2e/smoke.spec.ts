@@ -3199,7 +3199,8 @@ test("website: add your own site, say what runs it, link a SKU, and remove one a
   // What runs it is changed on the site's own page, with how its orders will come in.
   await choose(page.getByLabel("What runs maplemugs.example"), "Shopify");
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
-  await expect(page.getByText(/approve Bookalyze in your Shopify admin/)).toBeVisible();
+  await expect(page.getByText(/You make an app for your own store in Shopify/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Connect Shopify" })).toBeVisible();
   await page.getByRole("link", { name: "Channels", exact: true }).click();
   const row = page.getByRole("link", { name: /^maplemugs\.example/ });
   await expect(row).toContainText("Website · CAD · Shopify");

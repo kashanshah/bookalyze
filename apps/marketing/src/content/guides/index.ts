@@ -15,6 +15,7 @@ import { REPORT_GUIDES } from "./reports";
 import { REVIEW_GUIDES } from "./reviews";
 import { START_GUIDES } from "./start";
 import type { CategoryId, Guide } from "./types";
+import { WEBSITE_GUIDES } from "./websites";
 
 export type { Block, CategoryId, Guide } from "./types";
 
@@ -28,8 +29,8 @@ export const CATEGORIES: readonly { id: CategoryId; title: string; lead: string 
   },
   {
     id: "marketplaces",
-    title: "Marketplaces",
-    lead: "Connect Amazon, Walmart, Noon and eBay, and work with their orders.",
+    title: "Marketplaces and online stores",
+    lead: "Connect Amazon, Walmart, Noon, eBay, Shopify and WooCommerce, and work with their orders.",
   },
   {
     id: "payouts",
@@ -89,6 +90,7 @@ export const GUIDES: readonly Guide[] = [
   ...START_GUIDES,
   ...AI_GUIDES,
   ...CONNECTION_GUIDES,
+  ...WEBSITE_GUIDES,
   ...MARKETPLACE_GUIDES,
   ...PAYOUT_GUIDES,
   ...BANKING_GUIDES,
@@ -114,6 +116,8 @@ export const POPULAR_GUIDES: readonly string[] = [
   "connect-ai-assistant",
   "invoicing-first-invoice",
   "connect-amazon",
+  "connect-shopify",
+  "connect-woocommerce",
   "how-payouts-post",
   "match-payouts",
   "connect-wise",

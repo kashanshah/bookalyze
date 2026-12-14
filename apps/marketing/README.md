@@ -1,6 +1,6 @@
 # Bookalyze public site (bookalyze.com)
 
-The marketing site: Home, Features, Pricing, a page per marketplace (`/marketplaces/<slug>`) and
+The marketing site: Home, Features, Pricing, a page per marketplace (`/marketplaces/<slug>`), per online store (`/online-stores/<slug>`) and
 per country (`/sellers/<country>`), Contact, the Guides (knowledge base), Help, Invoicing (`/invoicing`), the Blog (`/blog`) and
 the free invoice generator (`/tools/invoice-generator`). Next.js, built
 separately from the app and deployed as its own Vercel project. It has no database or sign-in;
@@ -23,6 +23,9 @@ every page is static except the contact form's server action, which needs one se
 - **Content lives in `src/content/`**, as typed data the pages render:
   - `marketplaces.ts`: Amazon, Walmart, Noon, eBay (where, how it connects, what comes in, FAQ,
     guides). Update it when a connection gains a country or feature.
+  - `websites.ts`: your own online store as a channel (`/online-stores/<slug>`): Shopify,
+    WooCommerce and custom-built sites, with a `notYet` list each. Move a line out of `notYet`
+    only when the app does it.
   - `countries.ts`: the six countries and their marketplaces. `pains.ts`: Home's pains → answers.
   - `pricing.ts`: packages and add-ons (keep in step with billing in the app).
   - `guides/`: the knowledge base, one file per category (`start.ts`, `connections.ts`,

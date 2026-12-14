@@ -5,6 +5,7 @@ import { FEATURES } from "../content/features";
 import { GUIDES } from "../content/guides";
 import { GENERATOR_PAGES } from "../content/invoice-templates";
 import { MARKETPLACES } from "../content/marketplaces";
+import { WEBSITES } from "../content/websites";
 import { SITE_URL } from "./site";
 
 /** `lastModified` (YYYY-MM-DD) only where the page carries a real date: blog posts and the blog index. */
@@ -25,6 +26,8 @@ export function sitemapEntries(base = SITE_URL): SitemapEntry[] {
     { path: "/pricing", priority: 0.8 },
     { path: "/marketplaces", priority: 0.8 },
     ...MARKETPLACES.map((m) => ({ path: `/marketplaces/${m.slug}`, priority: 0.8 })),
+    { path: "/online-stores", priority: 0.8 },
+    ...WEBSITES.map((w) => ({ path: `/online-stores/${w.slug}`, priority: 0.8 })),
     { path: "/sellers", priority: 0.7 },
     ...COUNTRIES.map((c) => ({ path: `/sellers/${c.slug}`, priority: 0.8 })),
     { path: "/compare", priority: 0.6 },

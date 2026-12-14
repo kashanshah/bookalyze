@@ -14,6 +14,7 @@ export type FeatureSlug =
   | "review-requests"
   | "amazon-invoices"
   | "settlements-and-payouts"
+  | "online-stores"
   | "bank-reconciliation"
   | "stock-and-cost-of-goods"
   | "reorder"
@@ -32,6 +33,7 @@ export type FeaturePicture =
   | "templates"
   | "pay-now"
   | "settlement"
+  | "store-orders"
   | "bank"
   | "lots"
   | "reorder"
@@ -637,6 +639,98 @@ export const FEATURES: readonly Feature[] = [
       },
     ],
     guides: ["how-payouts-post", "amazon-settlements", "match-payouts", "how-bookalyze-works"],
+  },
+  {
+    slug: "online-stores",
+    name: "Online stores",
+    tagline: "Shopify and WooCommerce orders and refunds, in the same place as your marketplaces.",
+    intro:
+      "Your own store is a channel like any marketplace. Connect Shopify or WooCommerce with a read-only key you make yourself, and its orders and refunds come in a few times a day, linked to the same products and the same stock as Amazon, Walmart, Noon and eBay. A custom-built site can be added as a channel today; its orders come next.",
+    module: "commerce",
+    picture: "store-orders",
+    sections: [
+      {
+        title: "Every order, one list",
+        body: "Your store's orders beside your marketplaces', read the same way.",
+        points: [
+          "Items with SKU, quantity, price before tax, discounts, shipping and tax",
+          "To ship, Partly shipped, Shipped and Cancelled, from the store's own status",
+          "Refunds kept against their orders, item by item",
+          "Search by order number, SKU or title, and filter to one store",
+          "Shopify test orders left out",
+        ],
+      },
+      {
+        title: "Shopify and WooCommerce, connected in minutes",
+        body: "No public app to approve and no plugin to install.",
+        points: [
+          "Shopify: an app you make for your own store, with read scopes only",
+          "WooCommerce: a REST API key with Read permission, from your WordPress admin",
+          "Bookalyze checks the key with your store and says what's missing",
+          "Each store its own channel, in its own currency, known by its address",
+          "Test the connection, replace the key or disconnect at any time",
+        ],
+      },
+      {
+        title: "One stock, one cost of goods sold",
+        body: "Link the store's SKUs to the products your marketplace listings already use.",
+        points: [
+          "A unit sold on your store and a unit sold on Amazon come out of the same stock",
+          "Cost of goods sold first-in first-out, with freight and duties in each unit's cost",
+          "A WooCommerce product without a SKU still links, by its product number",
+          "A store your supplier ships for you kept out of stock",
+        ],
+      },
+      {
+        title: "Not yet",
+        body: "A website isn't its own bank, so its money comes through payment processors. That half is being built next.",
+        points: [
+          "Not yet: store sales posted to your books month by month",
+          "Not yet: Shopify Payments, Stripe and PayPal payouts matched to your bank",
+          "Not yet: your store as a column in Channel profit",
+          "Not yet: orders by API or file for custom-built sites",
+        ],
+      },
+    ],
+    steps: [
+      {
+        title: "Add your store as a channel",
+        body: "Commerce → Channels → Add a channel → Website: its address, what runs it and its currency.",
+      },
+      {
+        title: "Make a read-only key and paste it",
+        body: "An app in Shopify's Dev Dashboard, or a REST API key in WooCommerce. The channel's page shows each step.",
+      },
+      {
+        title: "Pick a start date",
+        body: "Orders from that day come in, then new and changed orders a few times a day.",
+      },
+    ],
+    faq: [
+      {
+        q: "Which stores can I connect?",
+        a: "Shopify and WooCommerce (WordPress). A custom-built site, or one on another platform, can be added as a channel now so its SKUs and costs are in place; sending its orders by API or file is being built.",
+      },
+      {
+        q: "Can Bookalyze change anything on my store?",
+        a: "No. Both connections are read-only, and no buyer names, emails or addresses are kept on orders.",
+      },
+      {
+        q: "Does it post my store's sales to the books?",
+        a: "Not yet. Orders and refunds come in for the Orders list, stock and cost of goods sold. Posting sales and matching payment processors' payouts to your bank comes next.",
+      },
+      {
+        q: "Do stock and cost of goods sold need a bigger plan?",
+        a: "Orders come in on every plan with Commerce. Stock and cost of goods sold are in the plans with Stock, as they are for marketplaces.",
+      },
+    ],
+    guides: [
+      "add-your-website",
+      "connect-shopify",
+      "connect-woocommerce",
+      "website-orders",
+      "website-connection-problems",
+    ],
   },
   {
     slug: "bank-reconciliation",

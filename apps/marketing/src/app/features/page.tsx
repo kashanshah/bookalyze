@@ -7,6 +7,7 @@ import {
   FileText,
   Landmark,
   type LucideIcon,
+  ShoppingBag,
   Sparkles,
   Star,
   Store,
@@ -23,6 +24,7 @@ import {
   ReorderChart,
   ReviewsPreview,
   SettlementPreview,
+  StoreOrdersPreview,
   TransactionsPreview,
 } from "@/components/previews";
 import { Checklist, Section, SectionHeading } from "@/components/section";
@@ -33,7 +35,7 @@ import { cn } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Features",
   description:
-    "Free invoicing with every document kind, templates and Pay now. Use your books from ChatGPT, Claude and Gemini. Amazon, Walmart, Noon and eBay connections, double-entry bookkeeping, Wise sync and bank reconciliation, buyer invoices, stock and cost of goods sold, reorder planning, automatic review requests and multi-company accounting.",
+    "Free invoicing with every document kind, templates and Pay now. Use your books from ChatGPT, Claude and Gemini. Amazon, Walmart, Noon and eBay connections, Shopify and WooCommerce orders, double-entry bookkeeping, Wise sync and bank reconciliation, buyer invoices, stock and cost of goods sold, reorder planning, automatic review requests and multi-company accounting.",
   alternates: { canonical: "/features" },
 };
 
@@ -52,6 +54,22 @@ type Group = {
 };
 
 const GROUPS: Group[] = [
+  {
+    id: "online-stores",
+    pages: ["online-stores"],
+    picture: StoreOrdersPreview,
+    icon: ShoppingBag,
+    title: "Online stores",
+    lead: "Your own Shopify or WooCommerce store, beside your marketplaces.",
+    points: [
+      "Shopify and WooCommerce orders and refunds, a few times a day",
+      "Connected with a read-only key you make yourself: no plugin, nothing to approve",
+      "Store SKUs linked to the same products and stock as your marketplace listings",
+      "One Orders list and one cost of goods sold for everything you sell",
+      "A custom-built site added as a channel today; its orders come next",
+    ],
+    more: { href: "/online-stores", label: "Shopify, WooCommerce and custom sites" },
+  },
   {
     id: "ai",
     pages: ["ai-assistants"],
