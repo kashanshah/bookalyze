@@ -137,6 +137,10 @@ export const WEBSITE_GUIDES: readonly Guide[] = [
                 body: "In the app's version, add **read_orders** and **read_all_orders**, then **release** the version. Both are read-only.",
               },
               {
+                title: "Let the app see order data",
+                body: "Shopify treats orders as customer data. In the app's **Settings → Access requests**, find **Protected customer data**. If it says **Included by default** there's nothing to do; otherwise choose **Customer data** and save.",
+              },
+              {
                 title: "Install the app on your store",
                 body: "Shopify asks you to approve what the app can read.",
               },
@@ -147,7 +151,7 @@ export const WEBSITE_GUIDES: readonly Guide[] = [
             ],
           },
           {
-            note: "**read_all_orders** is what lets Bookalyze read orders older than 60 days. Without it everything still works, for the last 60 days only, and the channel's page says so.",
+            note: "**read_all_orders** is what lets Bookalyze read orders older than 60 days. Without it everything still works, for the last 60 days only, and the channel's page says so. If Shopify calls it an invalid scope, the app belongs to a Shopify Partner organization: ask for **Read all orders** under **Settings → Access requests** first, or leave it out.",
             tone: "tip",
           },
         ],
@@ -455,8 +459,8 @@ export const WEBSITE_GUIDES: readonly Guide[] = [
                   "Copy both again in full. The app must belong to the same Shopify organization as the store, and be installed on it",
                 ],
                 [
-                  "The app isn't allowed to read orders",
-                  "Add the **read_orders** and **read_all_orders** scopes to the app's version, release it, and approve the new access on your store",
+                  "Shopify wouldn't let the app read this",
+                  "The message quotes Shopify's own reason. If it says the app is not approved to access the Order object, open the app in Shopify's Dev Dashboard, go to **Settings → Access requests**, find **Protected customer data**, choose **Customer data** and save. If it names a scope, add **read_orders** to the app's version, release it, and approve the new access on your store",
                 ],
                 [
                   "Without the read_all_orders scope, only the last 60 days of orders can be read",

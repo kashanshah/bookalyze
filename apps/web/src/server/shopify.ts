@@ -159,6 +159,8 @@ export async function shopifyGraphql(
       shop: creds.shop,
       status: response.status,
       code: problem?.code ?? null,
+      // Shopify's own words say which permission is missing; they hold no store data.
+      reason: problem?.message.slice(0, 300) ?? null,
     });
     if (response.status === 401) {
       throw new ShopifyError(
@@ -178,8 +180,18 @@ export async function shopifyGraphql(
       throw new ShopifyError("Shopify says this request asks for too much at once.", "too_costly");
     }
     if (response.status === 403 || problem?.code === "ACCESS_DENIED") {
+      // Shopify refuses for more than one reason (a missing scope, order data the app hasn't been
+      // cleared to see), so its own words are shown: a fixed guess sends people the wrong way.
+      const reason = problem?.message.replace(/\s+/g, " ").trim().slice(0, 300);
+      // Orders count as customer data at Shopify: beside the read_orders scope, the app needs
+      // "Protected customer data" access, which is chosen on its Access requests page.
+      const fix = /not approved to (access|use)/i.test(reason ?? "")
+        ? " In Shopify's Dev Dashboard, open the app → Settings → Access requests, find Protected customer data, choose Customer data and save, then try again."
+        : "";
       throw new ShopifyError(
-        "The app isn't allowed to read orders. In Shopify's Dev Dashboard, add the read_orders and read_all_orders scopes to the app, release the version and approve it on the store, then try again.",
+        reason
+          ? `Shopify wouldn't let the app read this. Shopify says: “${reason}”${fix}`
+          : "The app isn't allowed to read orders. In Shopify's Dev Dashboard, check that the app has the read_orders scope, that the version is released and that it's installed on the store, then try again.",
         "forbidden",
       );
     }
