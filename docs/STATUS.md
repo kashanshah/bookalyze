@@ -3067,6 +3067,14 @@ line** (`/commerce/profit/products/pnl`; one SKU at `…/pnl/[sku]`).
   on port 443 only, the host must resolve to public addresses (no private, loopback or
   link-local ranges), redirects are never followed (a www redirect is offered as the address
   to connect with), 20-second timeout. Shopify calls only ever go to `*.myshopify.com`.
+- **Shopify refusals** (`server/shopify.ts`, a 403 or `ACCESS_DENIED`) show and log Shopify's
+  own words, since it refuses for more than one reason. Orders are "protected customer data"
+  at Shopify: beside `read_orders` the app needs that access, chosen in the Dev Dashboard under
+  the app's Settings → Access requests (the message says so when Shopify's reason is "not
+  approved to access…"). `read_all_orders` needs Shopify's approval first for an app in a
+  Partner organization; a merchant's own app adds it freely. First production test
+  (2026-12-15): WooCommerce verified end to end locally; a Partner-organization Shopify app
+  connected but its orders were refused, cause not yet confirmed.
 - Actions: `connectWooAction`, `connectShopifyAction`, `testWebsiteAction`,
   `disconnectWebsiteAction` (audit `connection.created` / `connection.credentials_replaced` /
   `connection.disconnected`). db: `getWebsiteConnection`, `listWebsiteConnections`,
