@@ -1,4 +1,4 @@
-import { BILLING_PACKAGES, type PackageKey, TRIAL_DAYS } from "@bookalyze/core";
+import { partForModule, partPrice, planSummary, TRIAL_DAYS } from "@bookalyze/core";
 import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -29,7 +29,7 @@ import {
 } from "@/components/previews";
 import { Checklist, Section, SectionHeading } from "@/components/section";
 import { FEATURES, type FeaturePicture, feature } from "@/content/features";
-import { INVOICING_SIGN_UP_URL, SIGN_UP_URL } from "@/lib/site";
+import { INVOICING_SIGN_UP_URL, moduleSignUpUrl } from "@/lib/site";
 import { breadcrumbs } from "@/lib/structured-data";
 
 const PICTURES: Record<FeaturePicture, () => React.ReactNode> = {
@@ -78,10 +78,12 @@ const dollars = (amount: string) => `$${amount.replace(/\.00$/, "")}`;
 export default async function FeaturePage({ params }: { params: Promise<{ slug: string }> }) {
   const f = feature((await params).slug);
   if (!f) notFound();
-  // The plans that include it, cheapest first, straight from the app's billing catalogue.
-  const plans = Object.values(BILLING_PACKAGES)
-    .filter((p) => (f.plans ? f.plans.includes(p.key as PackageKey) : p.modules.includes(f.module)))
-    .sort((a, b) => Number(a.monthly) - Number(b.monthly));
+  // Sign-up with this feature's part ticked in the app's plan picker; free ones start on free
+  // invoicing.
+  const startHref = f.free ? INVOICING_SIGN_UP_URL : moduleSignUpUrl(f.module);
+  // What to tick for it in the plan picker, and what that costs, from the app's own plan rules.
+  const part = f.free ? null : partForModule(f.module);
+  const starting = part ? planSummary([part], "month") : null;
   const Picture = f.picture ? PICTURES[f.picture] : null;
   const howTo = f.guides[0];
 
@@ -109,7 +111,7 @@ export default async function FeaturePage({ params }: { params: Promise<{ slug: 
           <SectionHeading as="h1" align="start" title={f.name} lead={f.tagline} />
           <p className="max-w-2xl text-pretty text-muted-foreground leading-relaxed">{f.intro}</p>
           <div className="flex flex-wrap gap-3">
-            <ButtonLink href={f.free ? INVOICING_SIGN_UP_URL : SIGN_UP_URL} size="lg">
+            <ButtonLink href={startHref} size="lg">
               Start free
               <ArrowRight className="rtl:rotate-180" />
             </ButtonLink>
@@ -124,25 +126,43 @@ export default async function FeaturePage({ params }: { params: Promise<{ slug: 
           aria-label="Plans that include it"
           className="fade-in-0 slide-in-from-bottom-6 grid animate-in gap-4 rounded-2xl border bg-card fill-mode-both p-6 shadow-xs delay-150 duration-700 sm:p-7"
         >
-          <h2 className="font-semibold">Included in</h2>
+          <h2 className="font-semibold">{starting ? "What to choose" : "Included in"}</h2>
           <ul className="grid gap-2">
-            {plans.map((p) => (
-              <li
-                key={p.key}
-                className="flex items-baseline justify-between gap-3 rounded-xl bg-accent/60 px-4 py-3 text-sm"
-              >
-                <span className="font-medium">{p.name}</span>
-                <span className="tabular-nums">
-                  <span className="font-semibold">
-                    {p.monthly === "0.00" ? "Free" : dollars(p.monthly)}
-                  </span>
-                  {p.monthly === "0.00" ? null : (
+            {starting ? (
+              starting.lines.map((line) => (
+                <li
+                  key={line.part}
+                  className="flex items-baseline justify-between gap-3 rounded-xl bg-accent/60 px-4 py-3 text-sm"
+                >
+                  <span className="font-medium">{line.name}</span>
+                  <span className="tabular-nums">
+                    <span className="font-semibold">{dollars(line.amount)}</span>
                     <span className="text-muted-foreground text-xs"> a month</span>
-                  )}
-                </span>
+                  </span>
+                </li>
+              ))
+            ) : (
+              <li className="flex items-baseline justify-between gap-3 rounded-xl bg-accent/60 px-4 py-3 text-sm">
+                <span className="font-medium">Invoicing</span>
+                <span className="font-semibold">Free</span>
               </li>
-            ))}
+            )}
           </ul>
+          {starting && starting.lines.length > 1 ? (
+            <p className="flex items-baseline justify-between gap-3 border-t pt-3 text-sm">
+              <span className="text-muted-foreground">From</span>
+              <span className="tabular-nums">
+                <span className="font-semibold text-lg">{dollars(starting.total)}</span>
+                <span className="text-muted-foreground text-xs"> a month</span>
+              </span>
+            </p>
+          ) : null}
+          {part === "reviews" ? (
+            <p className="text-muted-foreground text-sm">
+              {dollars(partPrice("reviews", ["marketplaces"], "month"))} a month on top of
+              Marketplaces, if you also want your sales in your books.
+            </p>
+          ) : null}
           <p className="text-muted-foreground text-sm leading-6">
             {f.free
               ? "Per company, in US dollars. Free invoicing needs no card and never ends; every other plan includes it too."
@@ -207,7 +227,7 @@ export default async function FeaturePage({ params }: { params: Promise<{ slug: 
       </Section>
 
       <div className="pt-20 sm:pt-28">
-        <ClosingCta />
+        <ClosingCta href={startHref} />
       </div>
     </>
   );

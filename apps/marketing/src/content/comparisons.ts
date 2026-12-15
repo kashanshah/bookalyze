@@ -156,7 +156,7 @@ export const COMPARISONS: readonly Comparison[] = [
           { feature: "Invoicing", us: true, them: false },
           {
             feature: "Cost of goods sold",
-            us: "FIFO lots with freight and duties (Seller Plus)",
+            us: "FIFO lots with freight and duties (Stock and cost of goods)",
             them: "From your product costs (not on Mini)",
           },
           { feature: "Purchase orders and reorder", us: true, them: false },
@@ -186,7 +186,7 @@ export const COMPARISONS: readonly Comparison[] = [
         points: [
           "Books: $9 a month for bookkeeping and banking",
           "Seller: $19 a month for Amazon, Walmart, Noon and eBay",
-          "Seller Plus: $29 a month with stock, cost of goods and review requests",
+          "Everything for $29 a month: books, marketplaces, stock, cost of goods and review requests",
           "Yearly billing gives two months free",
         ],
       },

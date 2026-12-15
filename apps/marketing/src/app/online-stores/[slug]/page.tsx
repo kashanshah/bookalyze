@@ -11,7 +11,7 @@ import { StoreOrdersPreview } from "@/components/previews";
 import { Checklist, Section, SectionHeading } from "@/components/section";
 import { NotYet } from "@/components/websites";
 import { WEBSITES, website } from "@/content/websites";
-import { SIGN_UP_URL } from "@/lib/site";
+import { SELLER_SIGN_UP_URL } from "@/lib/site";
 import { breadcrumbs } from "@/lib/structured-data";
 
 export function generateStaticParams() {
@@ -69,7 +69,7 @@ export default async function OnlineStorePage({ params }: { params: Promise<{ sl
             <span className="text-muted-foreground">{w.where}</span>
           </p>
           <div className="flex flex-wrap gap-3">
-            <ButtonLink href={SIGN_UP_URL} size="lg">
+            <ButtonLink href={SELLER_SIGN_UP_URL} size="lg">
               Start free
               <ArrowRight className="rtl:rotate-180" />
             </ButtonLink>
@@ -177,6 +177,7 @@ export default async function OnlineStorePage({ params }: { params: Promise<{ sl
 
       <div className="pt-20 sm:pt-28">
         <ClosingCta
+          href={SELLER_SIGN_UP_URL}
           title={w.connected ? `Connect ${w.name} today` : "Add your site today"}
           lead={
             w.connected

@@ -8,7 +8,7 @@ import { GuideLinks } from "@/components/guide-links";
 import { StoreOrdersPreview } from "@/components/previews";
 import { Checklist, Section, SectionHeading } from "@/components/section";
 import { NotYet, WebsiteCards } from "@/components/websites";
-import { SIGN_UP_URL } from "@/lib/site";
+import { SELLER_SIGN_UP_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: { absolute: "Shopify and WooCommerce orders in Bookalyze, beside your marketplaces" },
@@ -57,7 +57,7 @@ export default function OnlineStoresPage() {
             lead="Shopify and WooCommerce orders and refunds come into Bookalyze on their own, and share one stock and one cost of goods sold with Amazon, Walmart, Noon and eBay."
           />
           <div className="flex flex-wrap gap-3">
-            <ButtonLink href={SIGN_UP_URL} size="lg">
+            <ButtonLink href={SELLER_SIGN_UP_URL} size="lg">
               Start free
               <ArrowRight className="rtl:rotate-180" />
             </ButtonLink>
@@ -165,6 +165,7 @@ export default function OnlineStoresPage() {
 
       <div className="pt-20 sm:pt-28">
         <ClosingCta
+          href={SELLER_SIGN_UP_URL}
           title="Connect your store today"
           lead="Try everything free for 30 days. Set up a company, connect your store and your marketplaces, and see every order in one place."
         />

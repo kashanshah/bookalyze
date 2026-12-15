@@ -24,7 +24,8 @@ export type ProductEvent =
   | "invoice_payment_recorded"
   | "invoice_paid_online"
   | "plan_checkout_started"
-  | "plan_started_free";
+  | "plan_started_free"
+  | "plan_changed";
 
 type Props = Record<string, string | number | boolean | null>;
 

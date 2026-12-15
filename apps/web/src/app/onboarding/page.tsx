@@ -1,3 +1,4 @@
+import { parseBillingParam, parsePlanParam, planParam } from "@bookalyze/core";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Brand } from "@/components/brand";
@@ -12,10 +13,19 @@ export const metadata: Metadata = { title: "Set up your company" };
 export default async function OnboardingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ plan?: string }>;
+  searchParams: Promise<{ plan?: string; billing?: string }>;
 }) {
-  const plan = (await searchParams).plan === "invoicing" ? "invoicing" : null;
-  const session = await requireSession(plan ? `/onboarding?plan=${plan}` : "/onboarding");
+  const params = await searchParams;
+  // The plan from the website: "invoicing" is the shorter free invoicing set-up; any other plan
+  // is passed on to the plan picker (`/start/[slug]?plan=…`).
+  const parts = parsePlanParam(params.plan);
+  const billing = parseBillingParam(params.billing);
+  const carried = parts ? planParam(parts) : null;
+  const plan = carried === "invoicing" ? "invoicing" : null;
+  const carry = carried
+    ? `plan=${encodeURIComponent(carried)}${billing ? `&billing=${billing}` : ""}`
+    : "";
+  const session = await requireSession(carry ? `/onboarding?${carry}` : "/onboarding");
   const orgs = await listUserOrgs(session.user.id);
   const firstName = session.user.name.split(" ")[0];
   return (
@@ -49,7 +59,7 @@ export default async function OnboardingPage({
           {orgs.length ? null : <WrongAccountHint email={session.user.email} />}
         </div>
         <div className="fade-in-0 animate-in fill-mode-both delay-100 duration-500">
-          <OnboardingForm {...referenceOptions()} plan={plan} />
+          <OnboardingForm {...referenceOptions()} plan={plan} carry={carry} />
         </div>
       </main>
     </div>

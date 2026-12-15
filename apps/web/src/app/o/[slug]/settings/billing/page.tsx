@@ -3,7 +3,12 @@ import {
   can,
   firstChargeOn,
   isFreePlan,
-  suggestedSelection,
+  normalizeParts,
+  PLAN_PART_INFO,
+  type PlanPart,
+  parseBillingParam,
+  parsePlanParam,
+  partsFromModules,
   TRIAL_DAYS,
   trialDaysLeft,
 } from "@bookalyze/core";
@@ -24,6 +29,12 @@ import { PortalButton } from "./portal-button";
 import { SyncAfterPortal } from "./sync-after-portal";
 
 export const metadata: Metadata = { title: "Plan and billing" };
+
+/** The plan's parts by name: "Books, Marketplaces and Review requests". */
+const partList = (parts: readonly PlanPart[]) => {
+  const names = parts.map((p) => PLAN_PART_INFO[p].name);
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
+};
 
 const STATUS: Record<
   string,
@@ -49,10 +60,12 @@ export default async function BillingPage({
     checkout?: string;
     upgrade?: string;
     portal?: string;
+    plan?: string;
+    billing?: string;
   }>;
 }) {
   const { slug } = await params;
-  const { readonly, checkout, upgrade, portal } = await searchParams;
+  const { readonly, checkout, upgrade, portal, plan, billing } = await searchParams;
   const ctx = await getOrgContext(slug);
   const { entitlement, readOnly, state } = ctx.billing;
   const owner = ctx.role === "owner";
@@ -74,15 +87,22 @@ export default async function BillingPage({
   if (configured && owner && state.account?.stripeCustomerId) {
     invoices = await listInvoices(state.account.stripeCustomerId).catch(() => []);
   }
-  // Every Invoicing Pro prompt links here with `?upgrade=invoicing_pro`: the plan picker starts
-  // on the Pro package that fits (with or without the books).
+  // Every Invoicing Pro prompt links here with `?upgrade=invoicing_pro`, and the website's links
+  // carry `?plan=reviews,stock`: the picker starts on that, or on the plan the company has now,
+  // or on what it has switched on.
   const wantsPro = upgrade === "invoicing_pro";
   const hasPro = can(ctx.plan, ctx.enabledModules, "invoicing.custom_templates");
-  const suggested = wantsPro
-    ? ctx.enabledModules.includes("accounting")
-      ? "books_invoicing_pro"
-      : "invoicing_pro"
-    : suggestedSelection(ctx.enabledModules);
+  const itemKeys = state.items.map((i) => i.itemKey);
+  const currentParts: PlanPart[] | null =
+    current && !onFree
+      ? partsFromModules(itemKeys.flatMap((k) => billingItem(k)?.modules ?? []))
+      : null;
+  const base = currentParts ?? (onFree ? [] : partsFromModules(ctx.enabledModules));
+  const initialParts =
+    parsePlanParam(plan) ?? (wantsPro ? normalizeParts([...base, "invoicing_pro"]) : base);
+  const currentInterval =
+    current && subscription?.interval === "year" ? ("year" as const) : ("month" as const);
+  const initialInterval = parseBillingParam(billing) ?? (current ? currentInterval : "month");
   const blocked = readonly && readOnly.includes(readonly as never) ? moduleLabel(readonly) : null;
 
   return (
@@ -100,7 +120,7 @@ export default async function BillingPage({
           <span>
             <span className="font-medium">{blocked} is read-only.</span>{" "}
             {entitlement.partly.includes(readonly as never)
-              ? "This company's plan connects its marketplaces and brings in their orders, for review requests; the rest of it needs Seller. Everything in it is kept."
+              ? "This company's plan connects its marketplaces and brings in their orders, for review requests; the rest of it needs Books and Marketplaces. Everything in it is kept."
               : "It isn't in this company's plan, so nothing in it can be changed. Everything in it is kept; choose a plan that includes it to carry on."}
           </span>
         </p>
@@ -188,14 +208,10 @@ export default async function BillingPage({
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="grid gap-1">
               <h2 className="font-semibold">
-                {[...state.items]
-                  .sort(
-                    (a, b) =>
-                      Number(billingItem(a.itemKey)?.kind === "add_on") -
-                      Number(billingItem(b.itemKey)?.kind === "add_on"),
-                  )
-                  .map((i) => billingItem(i.itemKey)?.name ?? i.itemKey)
-                  .join(" + ") || "Your plan"}
+                {currentParts?.length
+                  ? partList(currentParts)
+                  : state.items.map((i) => billingItem(i.itemKey)?.name ?? i.itemKey).join(" + ") ||
+                    "Your plan"}
               </h2>
               <p className="text-muted-foreground text-sm">
                 {onFree ? (
@@ -233,6 +249,27 @@ export default async function BillingPage({
         </section>
       ) : null}
 
+      {current && currentParts && owner && configured ? (
+        <section className="grid gap-4 rounded-2xl border bg-card p-5 shadow-xs sm:p-6">
+          <div className="grid gap-1">
+            <h2 className="font-semibold">Change your plan</h2>
+            <p className="text-muted-foreground text-sm">
+              Tick what you need. Stripe charges or credits the difference for the rest of this
+              period; anything you stop paying for turns read-only, and nothing is deleted.
+            </p>
+          </div>
+          <PlanPicker
+            slug={slug}
+            initialParts={initialParts}
+            initialInterval={initialInterval}
+            currentParts={currentParts}
+            currentInterval={currentInterval}
+            canBuy
+            publishableKey={stripePublishableKey()}
+          />
+        </section>
+      ) : null}
+
       {onFree ? (
         <section className="grid gap-5 rounded-2xl border bg-card p-5 shadow-xs sm:p-6">
           <div className="flex items-start gap-3">
@@ -254,12 +291,17 @@ export default async function BillingPage({
           {owner && configured ? (
             <PlanPicker
               slug={slug}
-              suggested={
-                ctx.enabledModules.includes("accounting") ? "books_invoicing_pro" : "invoicing_pro"
+              initialParts={
+                parsePlanParam(plan) ??
+                (ctx.enabledModules.includes("accounting")
+                  ? ["books", "invoicing_pro"]
+                  : ["invoicing_pro"])
               }
+              initialInterval={initialInterval}
+              freeNow
+              chargeOn={chargeOn}
               canBuy
               publishableKey={stripePublishableKey()}
-              exclude={["invoicing_free"]}
             />
           ) : (
             <p className="rounded-xl border border-dashed px-4 py-3 text-muted-foreground text-sm">
@@ -274,8 +316,11 @@ export default async function BillingPage({
           <div className="grid gap-1">
             <h2 className="font-semibold">Choose a plan</h2>
             <p className="text-muted-foreground text-sm">
-              Suggested from the features {ctx.org.name} has switched on. Change it any time; a
-              feature you stop paying for becomes read-only, and nothing in it is deleted.
+              {plan
+                ? "Ticked from the link you followed."
+                : `Ticked from the features ${ctx.org.name} has switched on.`}{" "}
+              Change it any time; a feature you stop paying for becomes read-only, and nothing in it
+              is deleted.
             </p>
           </div>
           {!configured ? (
@@ -289,7 +334,9 @@ export default async function BillingPage({
           ) : null}
           <PlanPicker
             slug={slug}
-            suggested={suggested}
+            initialParts={initialParts}
+            initialInterval={initialInterval}
+            chargeOn={chargeOn}
             canBuy={owner && configured}
             publishableKey={stripePublishableKey()}
           />

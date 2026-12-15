@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { CountryCards } from "@/components/countries";
 import { ClosingCta } from "@/components/cta";
 import { Section, SectionHeading } from "@/components/section";
+import { SELLER_SIGN_UP_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Sellers by country",
@@ -25,7 +26,7 @@ export default function SellersPage() {
         <CountryCards />
       </Section>
       <div className="pt-4 sm:pt-8">
-        <ClosingCta />
+        <ClosingCta href={SELLER_SIGN_UP_URL} />
       </div>
     </>
   );

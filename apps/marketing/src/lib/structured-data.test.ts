@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { POSTS } from "../content/blog";
 import { GUIDES } from "../content/guides";
-import { INVOICING_FREE, PACKAGES } from "../content/pricing";
 import {
   blogPosting,
   breadcrumbs,
@@ -41,14 +40,17 @@ describe("structured data", () => {
     expect(softwareApplication(BASE).publisher).toEqual({ "@id": `${BASE}/#organization` });
   });
 
-  it("prices the product from the pricing table", () => {
+  it("prices the product from the app's plan checklist", () => {
     const offers = softwareApplication(BASE).offers as { name: string; price: string }[];
-    expect(offers[0]).toMatchObject({ name: INVOICING_FREE.name, price: "0.00" });
-    for (const p of PACKAGES) {
-      expect(offers).toContainEqual(
-        expect.objectContaining({ name: p.name, price: p.monthly.toFixed(2) }),
-      );
-    }
+    expect(offers.map((o) => [o.name, o.price])).toEqual([
+      ["Invoicing", "0.00"],
+      ["Books", "9.00"],
+      ["Marketplaces", "19.00"],
+      ["Stock and cost of goods", "27.00"],
+      ["Review requests", "9.00"],
+      ["Invoicing Pro", "9.00"],
+      ["Everything", "29.00"],
+    ]);
   });
 
   it("keeps only plain-text answers in the FAQ, and drops an FAQ with none", () => {

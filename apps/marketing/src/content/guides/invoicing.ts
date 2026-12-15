@@ -4,7 +4,7 @@ import type { Block, Guide } from "./types";
 
 /** How to get Invoicing Pro, said the same way on every guide that mentions it. */
 const PRO: Block = {
-  note: "**Invoicing Pro** is $9 a month ($90 a year) on its own, or $15 a month with Books ($150 a year). It's included in Seller Plus. Free invoicing stays free on every plan, with no card.",
+  note: "**Invoicing Pro** is $9 a month ($90 a year) on its own, or $6 more with Books ($15 a month for both). It's included when you take everything. Free invoicing stays free on every plan, with no card.",
   tone: "tip",
 };
 

@@ -5,8 +5,14 @@
  * show (pricing.ts, FAQs, guides), so the two can't drift apart.
  */
 
-import { ratingSummary, SITE_COMPANY } from "@bookalyze/core";
-import { INVOICING_FREE, INVOICING_PRO, PACKAGES, REVIEWS_ONLY } from "../content/pricing";
+import {
+  FREE_INVOICING_INFO,
+  PLAN_PART_INFO,
+  PLAN_PARTS,
+  planSummary,
+  ratingSummary,
+  SITE_COMPANY,
+} from "@bookalyze/core";
 import type { SiteReview } from "./reviews";
 import { CONTACT_EMAIL, SIGN_UP_URL, SITE_URL } from "./site";
 
@@ -78,15 +84,13 @@ export function website(base = SITE_URL): JsonLdObject {
   };
 }
 
-const usd = (price: number) => price.toFixed(2);
-
-const monthly = (name: string, price: number, description: string) => ({
+const monthly = (name: string, price: string, description: string) => ({
   "@type": "Offer",
   name,
-  price: usd(price),
+  price,
   priceCurrency: "USD",
   // Google rejects UnitPriceSpecification on software offers, so the billing period is in words.
-  description: price ? `${description} Billed per company per month.` : description,
+  description: price !== "0.00" ? `${description} Billed per company per month.` : description,
   url: `${SITE_URL}/pricing`,
 });
 
@@ -149,10 +153,20 @@ export function softwareApplication(
       "Use your books from ChatGPT, Claude or Gemini (MCP)",
     ],
     offers: [
-      monthly(INVOICING_FREE.name, INVOICING_FREE.monthly, INVOICING_FREE.forWhom),
-      ...PACKAGES.map((p) => monthly(p.name, p.monthly, p.forWhom)),
-      monthly(REVIEWS_ONLY.name, REVIEWS_ONLY.monthly, REVIEWS_ONLY.forWhom),
-      monthly(INVOICING_PRO.name, INVOICING_PRO.monthly, INVOICING_PRO.forWhom),
+      // Free invoicing, then each item with what it needs (the least it costs), then everything.
+      monthly(FREE_INVOICING_INFO.name, "0.00", FREE_INVOICING_INFO.forWhom),
+      ...PLAN_PARTS.map((part) =>
+        monthly(
+          PLAN_PART_INFO[part].name,
+          planSummary([part], "month").total,
+          PLAN_PART_INFO[part].forWhom,
+        ),
+      ),
+      monthly(
+        "Everything",
+        planSummary(PLAN_PARTS, "month").total,
+        "Books, Marketplaces, Stock and cost of goods, Review requests and Invoicing Pro.",
+      ),
     ],
     ...ratings(reviews),
   };

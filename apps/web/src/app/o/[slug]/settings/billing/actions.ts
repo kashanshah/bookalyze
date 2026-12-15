@@ -1,12 +1,16 @@
 "use server";
 
 import {
+  type BillingItemKey,
   checkoutTerms,
   firstChargeOn,
-  isFreePackage,
   isFreePlan,
+  normalizeParts,
+  PLAN_PARTS,
+  type PlanPart,
+  planItems,
+  planParam,
   priceLookupKey,
-  SOLD_PACKAGE_KEYS,
 } from "@bookalyze/core";
 import { getDb, saveBillingCustomer, withBillingWriter } from "@bookalyze/db";
 import { z } from "zod";
@@ -17,10 +21,12 @@ import { syncSubscription } from "@/server/billing-webhook";
 import { env } from "@/server/env";
 import { getOrgContext } from "@/server/org";
 import {
+  changeSubscriptionPrices,
   createCheckoutSession,
   createCustomer,
   createPortalSession,
   createSubscription,
+  getSubscription,
   listSubscriptions,
   pricesByLookupKey,
   StripeError,
@@ -37,10 +43,13 @@ export type CheckoutResult =
   | { ok: true; url: string }
   /** Free invoicing: started straight away, with no payment page. */
   | { ok: true; started: true }
+  /** A company that already had a plan: changed in place, no payment page. */
+  | { ok: true; changed: true }
   | { ok: false; message: string };
 
 const selection = z.object({
-  package: z.enum(SOLD_PACKAGE_KEYS as [string, ...string[]]),
+  /** The ticked parts; none is free invoicing. What they need is added (`normalizeParts`). */
+  parts: z.array(z.enum(PLAN_PARTS as unknown as [PlanPart, ...PlanPart[]])).max(PLAN_PARTS.length),
   interval: z.enum(["month", "year"]),
   /** The app's theme, so the card form matches it. */
   theme: z.enum(["light", "dark"]).optional(),
@@ -53,34 +62,64 @@ async function ownerContext(slug: string) {
   return { ctx, denied: null };
 }
 
-/** Starts Stripe Checkout for a package: the card form for our page, or where to send the browser. */
+/**
+ * Starts or changes the plan for the ticked parts. With no plan: free invoicing starts straight
+ * away, a paid plan goes through Stripe Checkout (our page's card form, or Stripe's page). From
+ * free invoicing, a paid plan goes through Checkout too (it takes the card) and replaces the free
+ * one. A paid plan already running is changed in place: Stripe prorates the difference.
+ */
 export async function startCheckoutAction(slug: string, input: unknown): Promise<CheckoutResult> {
   const { ctx, denied } = await ownerContext(slug);
   if (denied) return { ok: false, message: denied };
   const parsed = selection.safeParse(input);
   if (!parsed.success) return { ok: false, message: "Choose a plan first." };
-  const choice = parsed.data as {
-    package: (typeof SOLD_PACKAGE_KEYS)[number];
-    interval: "month" | "year";
-    theme?: "light" | "dark";
-  };
+  const choice = parsed.data;
+  const parts = normalizeParts(choice.parts);
+  const items = planItems(parts);
+  const free = isFreePlan(items);
+  const plan = planParam(parts);
   const active = ctx.billing.state.subscription;
   const itemKeys = ctx.billing.state.items.map((i) => i.itemKey);
-  const live = active && !["canceled", "incomplete_expired"].includes(active.status);
-  // From free invoicing, a paid package is bought in Checkout (it takes the card); the free
+  const live = Boolean(active && !["canceled", "incomplete_expired"].includes(active.status));
+  const onFree = live && isFreePlan(itemKeys);
+  // From free invoicing, a paid plan is bought in Checkout (it takes the card); the free
   // subscription is cancelled once the new one starts.
-  const upgradingFromFree = Boolean(live && isFreePlan(itemKeys)) && !isFreePackage(choice.package);
-  if (live && !upgradingFromFree) {
-    return { ok: false, message: "You already have a plan. Use Manage billing to change it." };
-  }
+  const upgradingFromFree = onFree && !free;
+  if (onFree && free) return { ok: false, message: "This company is already on free invoicing." };
   try {
-    // One package per subscription, so Stripe's customer portal can switch between them.
-    const lookups = [priceLookupKey(choice.package, choice.interval)];
+    const lookups = items.map((key) => priceLookupKey(key as BillingItemKey, choice.interval));
     const prices = await pricesByLookupKey(lookups);
     const missing = lookups.filter((l) => !prices.has(l));
     if (missing.length) {
       return { ok: false, message: `Stripe has no price for ${missing.join(", ")} yet.` };
     }
+    const priceIds = lookups.map((l) => prices.get(l)?.id ?? "");
+
+    if (live && active && !onFree) {
+      // A paid plan already running: change its prices in place.
+      const current = await getSubscription(active.stripeSubscriptionId);
+      const same =
+        current.items.data.length === priceIds.length &&
+        current.items.data.every((i) => priceIds.includes(i.price.id));
+      if (same && !current.cancel_at_period_end) {
+        return { ok: false, message: "That's already this company's plan." };
+      }
+      const changed = await changeSubscriptionPrices({
+        subscription: current,
+        priceIds,
+        idempotencyKey: `plan:${ctx.org.id}:${lookups.join("+")}:${Math.floor(Date.now() / 60_000)}`,
+      });
+      const result = await syncSubscription(changed);
+      if (result !== "applied") {
+        return {
+          ok: false,
+          message: "Stripe didn't change the plan. Try again, or contact support.",
+        };
+      }
+      productEvent(ctx, "plan_changed", { plan, interval: choice.interval });
+      return { ok: true, changed: true };
+    }
+
     let customerId = ctx.billing.state.account?.stripeCustomerId ?? null;
     if (!customerId) {
       const customer = await createCustomer({
@@ -99,14 +138,14 @@ export async function startCheckoutAction(slug: string, input: unknown): Promise
         });
       });
     }
-    if (isFreePackage(choice.package)) {
+    if (free) {
       // $0 needs no card, so there's no payment page: Stripe records it and the company opens.
       // The key stops a double tap from starting two (Stripe keeps keys for a day; a minute is
       // enough here and lets someone start again after cancelling).
       const subscription = await createSubscription({
         customerId,
         orgId: ctx.org.id,
-        priceId: prices.get(lookups[0] ?? "")?.id ?? "",
+        priceIds,
         idempotencyKey: `free:${ctx.org.id}:${lookups[0]}:${Math.floor(Date.now() / 60_000)}`,
       });
       const result = await syncSubscription(subscription);
@@ -116,7 +155,7 @@ export async function startCheckoutAction(slug: string, input: unknown): Promise
           message: "Stripe didn't start the plan. Try again, or contact support.",
         };
       }
-      productEvent(ctx, "plan_started_free", { package: choice.package });
+      productEvent(ctx, "plan_started_free", { plan });
       return { ok: true, started: true };
     }
     const atSignUp = ctx.billing.entitlement.mode === "needs_card";
@@ -134,8 +173,10 @@ export async function startCheckoutAction(slug: string, input: unknown): Promise
       trialEnd = chargeOn ? Math.floor(new Date(`${chargeOn}T00:00:00Z`).getTime() / 1000) : null;
     }
     const embedded = Boolean(stripePublishableKey());
-    // A paid package takes the card now; free invoicing asks for none and has no trial.
-    const terms = checkoutTerms(choice.package, trialEnd, Date.now() / 1000);
+    // A paid plan takes the card now; free invoicing asks for none and has no trial.
+    const terms = checkoutTerms(items, trialEnd, Date.now() / 1000);
+    // Where Checkout comes back to: the same picker, with the same parts ticked.
+    const back = `plan=${encodeURIComponent(plan)}&billing=${choice.interval}`;
     const session = await createCheckoutSession({
       customerId,
       orgId: ctx.org.id,
@@ -143,17 +184,17 @@ export async function startCheckoutAction(slug: string, input: unknown): Promise
       paymentMethodCollection: terms.paymentMethodCollection,
       theme: choice.theme,
       replacesSubscriptionId: upgradingFromFree ? (active?.stripeSubscriptionId ?? null) : null,
-      priceIds: lookups.map((l) => prices.get(l)?.id ?? ""),
+      priceIds,
       page: embedded
         ? { embedded: true, returnUrl: `${base}?checkout=done` }
         : {
             embedded: false,
             successUrl: `${base}?checkout=done`,
-            cancelUrl: `${base}?checkout=cancelled`,
+            cancelUrl: `${base}?checkout=cancelled&${back}`,
           },
     });
     productEvent(ctx, "plan_checkout_started", {
-      package: choice.package,
+      plan,
       interval: choice.interval,
       fromFreeInvoicing: upgradingFromFree,
     });
@@ -196,7 +237,7 @@ export async function syncFromStripeAction(slug: string): Promise<{ ok: boolean 
   }
 }
 
-/** Stripe's customer portal: card, invoices, change plan, cancel. */
+/** Stripe's customer portal: card, invoices and cancelling (plans change in the app). */
 export async function openPortalAction(slug: string): Promise<BillingResult> {
   const { ctx, denied } = await ownerContext(slug);
   if (denied) return { ok: false, message: denied };

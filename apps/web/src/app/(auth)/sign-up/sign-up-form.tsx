@@ -25,14 +25,23 @@ export function SignUpForm({
   inviteOnly,
   initialEmail,
   plan = null,
+  planNames = [],
+  carry = "",
   turnstileSiteKey,
 }: {
   redirectTo: string;
   googleEnabled: boolean;
   inviteOnly: boolean;
   initialEmail?: string | undefined;
-  /** "invoicing": the free invoicing sign-up (`?plan=invoicing`), with no card. */
-  plan?: "invoicing" | null;
+  /**
+   * The plan a link asked for (`?plan=`): "invoicing" is the free invoicing sign-up, with no
+   * card; anything else ("reviews", "marketplaces,stock") is ticked in the plan picker later.
+   */
+  plan?: string | null;
+  /** The ticked parts by name, to say what they're starting with. */
+  planNames?: readonly string[];
+  /** The query that carries the plan on (`plan=…&billing=…`). */
+  carry?: string;
   /** Set when the bot check (Cloudflare Turnstile) is on. */
   turnstileSiteKey?: string | undefined;
 }) {
@@ -45,8 +54,9 @@ export function SignUpForm({
   // The bot check's one-time token, and a counter that asks the widget for a new one.
   const botToken = useRef<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const invoicing = plan === "invoicing";
   const afterSignUp =
-    redirectTo === "/" ? (plan ? `/onboarding?plan=${plan}` : "/onboarding") : redirectTo;
+    redirectTo === "/" ? (carry ? `/onboarding?${carry}` : "/onboarding") : redirectTo;
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -98,15 +108,29 @@ export function SignUpForm({
   return (
     <>
       <AuthHeading
-        title={plan ? "Start invoicing free" : "Create your account"}
+        title={invoicing ? "Start invoicing free" : "Create your account"}
         description={
           inviteOnly
             ? "Bookalyze is invite-only for now. Use the email address your invitation was sent to."
-            : plan
+            : invoicing
               ? "Send invoices and quotes, and get paid online. Free forever, no card needed."
               : "Set up your books in a few minutes. 30 days free; cancel any time."
         }
       />
+      {planNames.length && !invoicing ? (
+        <p className="-mt-4 mb-6 flex flex-wrap items-center gap-1.5 text-muted-foreground text-sm">
+          You're starting with
+          {planNames.map((name) => (
+            <span
+              key={name}
+              className="rounded-full bg-primary/10 px-2.5 py-0.5 font-medium text-primary text-xs"
+            >
+              {name}
+            </span>
+          ))}
+          <span>· change it any time</span>
+        </p>
+      ) : null}
       <div className="grid gap-5">
         {error ? <Alert variant="destructive">{error}</Alert> : null}
         {googleEnabled ? (
@@ -190,7 +214,7 @@ export function SignUpForm({
         <p className="text-center text-muted-foreground text-sm">
           Already have an account?{" "}
           <Link
-            href={`/sign-in${redirectTo !== "/" || plan ? `?redirect=${encodeURIComponent(redirectTo !== "/" ? redirectTo : afterSignUp)}` : ""}`}
+            href={`/sign-in${redirectTo !== "/" || plan ? `?redirect=${encodeURIComponent(redirectTo !== "/" ? redirectTo : carry ? `/?${carry}` : afterSignUp)}` : ""}`}
             className="font-medium text-foreground underline-offset-4 hover:underline"
           >
             Sign in

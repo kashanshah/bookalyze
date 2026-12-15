@@ -1,9 +1,13 @@
 import { MODULE_KEYS, type ModuleKey, modules } from "../modules/registry";
 
+export * from "./plan";
+
 /**
- * Billing: packages of linked modules, one per subscription, per company per month or year (yearly
- * is ten months). Prices in USD (docs/GROWTH-PLAN.md §2; the site's `content/pricing.ts` shows the
- * same). One item per subscription, so Stripe's customer portal can switch between packages.
+ * Billing: per company per month or year (yearly is ten months), in USD. A company ticks the
+ * parts it wants in the plan builder (`plan.ts`), and each choice becomes one or more Stripe items
+ * from this catalogue: a package (Books, Seller…) plus add-ons. Plans change in the app, not in
+ * Stripe's customer portal (it can't switch a subscription with several items); the portal keeps
+ * the card, invoices and cancelling.
  *
  * The independence rule: moving to a package without a module makes only that module read-only;
  * the others keep working. Nothing is ever deleted.
@@ -27,9 +31,9 @@ export type PackageKey =
   | "invoicing_free"
   | "invoicing_pro"
   | "books_invoicing_pro";
-/** Add-ons once sold on Seller (now packages); a subscription that still has one keeps it. */
-export type LegacyAddOnKey = "stock" | "reviews";
-export type BillingItemKey = PackageKey | LegacyAddOnKey;
+/** Add-ons, on top of a package (`planItems`). */
+export type AddOnKey = "stock" | "reviews" | "invoicing_pro_add_on";
+export type BillingItemKey = PackageKey | AddOnKey;
 
 export type BillingItem = {
   key: BillingItemKey;
@@ -71,6 +75,7 @@ export const BILLING_PACKAGES: Record<PackageKey, BillingItem> = {
     yearly: "190.00",
     modules: ["accounting", "banking", "entity", "commerce", "invoicing"],
   },
+  /** Retired 2026-12-15: the checklist sells Seller + the `reviews` add-on. Kept for old plans. */
   seller_reviews: {
     key: "seller_reviews",
     kind: "package",
@@ -79,6 +84,7 @@ export const BILLING_PACKAGES: Record<PackageKey, BillingItem> = {
     yearly: "240.00",
     modules: ["accounting", "banking", "entity", "commerce", "reviews", "invoicing"],
   },
+  /** Retired 2026-12-15: the checklist sells Seller + the `stock` add-on. Kept for old plans. */
   seller_stock: {
     key: "seller_stock",
     kind: "package",
@@ -130,6 +136,7 @@ export const BILLING_PACKAGES: Record<PackageKey, BillingItem> = {
     yearly: "90.00",
     modules: ["invoicing", "invoicing_pro"],
   },
+  /** Retired 2026-12-15: Books + the `invoicing_pro_add_on` now. Kept for old plans. */
   books_invoicing_pro: {
     key: "books_invoicing_pro",
     kind: "package",
@@ -145,11 +152,8 @@ export function isFreePackage(key: PackageKey): boolean {
   return BILLING_PACKAGES[key].monthly === "0.00";
 }
 
-/**
- * No longer sold (Seller + Reviews and Seller + Stock replaced them): only so a subscription from
- * before keeps the modules it pays for.
- */
-export const LEGACY_ADD_ONS: Record<LegacyAddOnKey, BillingItem> = {
+/** Add-ons: Stock and Review requests on Seller, and Invoicing Pro with the books. */
+export const ADD_ONS: Record<AddOnKey, BillingItem> = {
   stock: {
     key: "stock",
     kind: "add_on",
@@ -166,19 +170,17 @@ export const LEGACY_ADD_ONS: Record<LegacyAddOnKey, BillingItem> = {
     yearly: "50.00",
     modules: ["reviews"],
   },
+  invoicing_pro_add_on: {
+    key: "invoicing_pro_add_on",
+    kind: "add_on",
+    name: "Invoicing Pro",
+    monthly: "6.00",
+    yearly: "60.00",
+    modules: ["invoicing_pro"],
+  },
 };
 
 export const PACKAGE_KEYS = Object.keys(BILLING_PACKAGES) as PackageKey[];
-
-/** Packages offered in the plan picker and Checkout: every package (add-ons aren't sold). */
-export const SOLD_PACKAGE_KEYS: readonly PackageKey[] = PACKAGE_KEYS;
-
-/** The invoicing packages, as the plan picker groups them. */
-export const INVOICING_PACKAGE_KEYS: readonly PackageKey[] = [
-  "invoicing_free",
-  "invoicing_pro",
-  "books_invoicing_pro",
-];
 
 /** Whether a subscription's items are only free packages (nothing paid for yet). */
 export function isFreePlan(items: readonly string[]): boolean {
@@ -195,11 +197,12 @@ export function isFreePlan(items: readonly string[]): boolean {
  * shorter one is dropped.
  */
 export function checkoutTerms(
-  key: PackageKey,
+  items: PackageKey | readonly string[],
   trialEnd: number | null,
   nowSeconds: number,
 ): { paymentMethodCollection: "always" | "if_required"; trialEnd: number | null } {
-  if (isFreePackage(key)) return { paymentMethodCollection: "if_required", trialEnd: null };
+  if (isFreePlan(typeof items === "string" ? [items] : items))
+    return { paymentMethodCollection: "if_required", trialEnd: null };
   return {
     paymentMethodCollection: "always",
     trialEnd: trialEnd && trialEnd > nowSeconds + 2 * 86_400 ? trialEnd : null,
@@ -207,7 +210,7 @@ export function checkoutTerms(
 }
 
 export function billingItem(key: string): BillingItem | null {
-  return BILLING_PACKAGES[key as PackageKey] ?? LEGACY_ADD_ONS[key as LegacyAddOnKey] ?? null;
+  return BILLING_PACKAGES[key as PackageKey] ?? ADD_ONS[key as AddOnKey] ?? null;
 }
 
 /** Stripe price lookup key for an item and interval, e.g. "seller_plus_year". */
@@ -220,7 +223,7 @@ export function parseLookupKey(
   lookupKey: string | null | undefined,
 ): { key: BillingItemKey; interval: BillingInterval } | null {
   const match =
-    /^(books_invoicing_pro|books|seller_plus|seller_reviews|seller_stock|seller|stock|reviews_only|reviews|invoicing_free|invoicing_pro)_(month|year)$/.exec(
+    /^(books_invoicing_pro|books|seller_plus|seller_reviews|seller_stock|seller|stock|reviews_only|reviews|invoicing_free|invoicing_pro_add_on|invoicing_pro)_(month|year)$/.exec(
       lookupKey ?? "",
     );
   if (!match) return null;
@@ -246,18 +249,6 @@ export function catalogProblems(): string[] {
   };
   for (const p of Object.values(BILLING_PACKAGES)) check(p.name, p.modules, p.partly);
   return problems;
-}
-
-/** A choice: one package, monthly or yearly. */
-export type BillingSelection = {
-  package: PackageKey;
-  interval: BillingInterval;
-};
-
-/** The selection's price per interval, USD. */
-export function selectionTotal(selection: BillingSelection): string {
-  const item = BILLING_PACKAGES[selection.package];
-  return selection.interval === "year" ? item.yearly : item.monthly;
 }
 
 /** Stripe's subscription states, plus none. */
@@ -542,22 +533,6 @@ export function mayChange(
 ): boolean {
   if (!billing.readOnly.includes(module)) return true;
   return area === CONNECTION_AREA && billing.entitlement.partly.includes(module);
-}
-
-/** The package a company's switched-on modules suggest. */
-export function suggestedSelection(enabled: readonly ModuleKey[]): PackageKey {
-  const commerce = enabled.includes("commerce");
-  const stock = enabled.includes("inventory");
-  const reviews = enabled.includes("reviews");
-  const pro = enabled.includes("invoicing_pro");
-  if (!commerce) {
-    if (!enabled.includes("accounting")) return pro ? "invoicing_pro" : "invoicing_free";
-    return pro ? "books_invoicing_pro" : "books";
-  }
-  if (stock && reviews) return "seller_plus";
-  if (stock) return "seller_stock";
-  if (reviews) return "seller_reviews";
-  return "seller";
 }
 
 /**

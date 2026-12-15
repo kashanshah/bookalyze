@@ -1,4 +1,11 @@
 import {
+  FREE_INVOICING_INFO,
+  PLAN_PART_INFO,
+  PLAN_PARTS,
+  partPrice,
+  planSummary,
+} from "@bookalyze/core";
+import {
   AI_INVOICING_FAQ,
   FLOW,
   FREE_FOR_AGENTS,
@@ -14,14 +21,6 @@ import type { Feature } from "../content/features";
 import { FEATURES } from "../content/features";
 import { type Block, CATEGORIES, GUIDES, type Guide, guide } from "../content/guides";
 import { MARKETPLACES } from "../content/marketplaces";
-import {
-  BOOKS_INVOICING_PRO,
-  INVOICING_FREE,
-  INVOICING_PRO,
-  PACKAGES,
-  REVIEWS_ONLY,
-  SELLER_EXTRAS,
-} from "../content/pricing";
 import { CONNECTED_WEBSITES } from "../content/websites";
 import { CONTACT_EMAIL, SIGN_UP_URL, SITE_URL } from "./site";
 
@@ -224,8 +223,6 @@ export function aiInvoicingMarkdown(base = SITE_URL): string {
 }
 
 const usd = (n: number) => (n === 0 ? "free" : `US$${n}`);
-const plan = (p: { name: string; monthly: number; forWhom: string }) =>
-  `- ${p.name}: ${usd(p.monthly)}${p.monthly ? " per company per month" : ""}. ${p.forWhom}`;
 
 /**
  * The facts an assistant is most often asked for, in one place: prices (from pricing.ts, the same
@@ -245,12 +242,25 @@ export function keyFacts(base = SITE_URL): string[] {
     "",
     `### Prices (${base}/pricing)`,
     "",
-    plan(INVOICING_FREE),
-    plan(INVOICING_PRO),
-    ...PACKAGES.map(plan),
-    ...SELLER_EXTRAS.map((e) => `- ${e.name}: ${usd(e.monthly)} per company per month`),
-    plan(REVIEWS_ONLY),
-    `- ${BOOKS_INVOICING_PRO.name}: ${usd(BOOKS_INVOICING_PRO.monthly)} per company per month`,
+    "Each company ticks what it uses; invoicing is always included and free. Prices are per company per month in US dollars (yearly is ten months).",
+    "",
+    `- ${FREE_INVOICING_INFO.name}: free. ${FREE_INVOICING_INFO.forWhom}`,
+    ...PLAN_PARTS.map((part) => {
+      const info = PLAN_PART_INFO[part];
+      const own = partPrice(part, [], "month");
+      const needs = info.needs.length
+        ? ` Needs ${info.needs.map((n) => PLAN_PART_INFO[n].name).join(" and ")}.`
+        : "";
+      const extra =
+        part === "reviews"
+          ? ` ${usd(Number(partPrice("reviews", ["marketplaces"], "month")))} with Marketplaces.`
+          : part === "invoicing_pro"
+            ? ` ${usd(Number(partPrice("invoicing_pro", ["books"], "month")))} with Books.`
+            : "";
+      return `- ${info.name}: ${part === "reviews" || part === "invoicing_pro" ? `${usd(Number(own))} on its own` : `+${usd(Number(own))}`}.${extra}${needs} ${info.forWhom}`;
+    }),
+    `- Everything (Books, Marketplaces, Stock, Review requests and Invoicing Pro): ${usd(Number(planSummary(["stock", "reviews"], "month").total))} per company per month`,
+    `- Start with items ticked: ${SIGN_UP_URL}?plan=marketplaces,stock (names: books, marketplaces, stock, reviews, invoicing-pro; plan=invoicing for free invoicing)`,
     "",
   ];
 }

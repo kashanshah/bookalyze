@@ -4,6 +4,7 @@ import { ClosingCta } from "@/components/cta";
 import { MarketplaceCards } from "@/components/marketplaces";
 import { Section, SectionHeading } from "@/components/section";
 import { WebsiteCards } from "@/components/websites";
+import { SELLER_SIGN_UP_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Marketplaces",
@@ -43,7 +44,7 @@ export default function MarketplacesPage() {
         <WebsiteCards />
       </Section>
       <div className="pt-20 sm:pt-28">
-        <ClosingCta />
+        <ClosingCta href={SELLER_SIGN_UP_URL} />
       </div>
     </>
   );

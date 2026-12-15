@@ -95,12 +95,31 @@ test("owner signs up, verifies email and sets up a company with the wizard", asy
   // Leaving for the app first just comes back here: the company opens once a plan is chosen.
   await page.goto(page.url().replace("/start/", "/o/"));
   await expect(page).toHaveURL(/\/start\/maple-goods-/);
-  // Seller Plus: everything, one package (no add-ons, so the portal can switch plans).
-  await page
-    .getByText("Everything in Seller, plus stock, cost of goods and review requests.")
-    .click();
-  await expect(page.getByText(/Total \$29 a month/)).toBeVisible();
-  await page.getByRole("button", { name: "Start 30 days free" }).click();
+  // A link can tick parts (`?plan=`, as the website's buttons do): Stock and Review requests
+  // tick what they need, and together they're the bundle, with Invoicing Pro in it.
+  await page.goto(`${page.url().split("?")[0]}?plan=stock,reviews`);
+  await expect(
+    page.getByText(/We've ticked Books, Marketplaces, Stock and cost of goods/),
+  ).toBeVisible();
+  const summary = page.getByRole("complementary");
+  await expect(summary.getByText("Bundle saving")).toBeVisible();
+  await expect(summary.getByText("$29", { exact: true })).toBeVisible();
+  await expect(summary.getByText("Cancel anytime")).toBeVisible();
+  // Unticking Marketplaces takes Stock with it, and the bundle's Invoicing Pro; ticking Stock
+  // again brings them back.
+  await page.getByRole("checkbox", { name: /^Marketplaces/ }).click();
+  await expect(
+    page.getByText(/Also removed Stock and cost of goods, which needs Marketplaces/),
+  ).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /^Stock and cost of goods/ })).not.toBeChecked();
+  await page.getByRole("checkbox", { name: /^Stock and cost of goods/ }).click();
+  await expect(
+    page.getByText(
+      /Also added Marketplaces, which Stock and cost of goods needs\. Invoicing Pro is now included/,
+    ),
+  ).toBeVisible();
+  await expect(summary.getByText("$29", { exact: true })).toBeVisible();
+  await summary.getByRole("button", { name: "Start 30 days free" }).click();
   await expect(page.getByRole("heading", { name: "Stripe test checkout" })).toBeVisible();
   await expect(page.getByText(/Card charged on \d{4}-\d{2}-\d{2}/)).toBeVisible();
   await page.getByRole("button", { name: "Pay" }).click();
@@ -4734,7 +4753,11 @@ test("billing: the plan chosen at sign-up, its trial ending, a switch to a small
   await sidebar.getByRole("link", { name: "Plan and billing", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Plan and billing" })).toBeVisible();
   // Chosen at sign-up: everything is open for 30 days, then the card is charged for the plan.
-  await expect(page.getByRole("heading", { name: "Seller Plus" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", {
+      name: "Books, Marketplaces, Stock and cost of goods, Review requests and Invoicing Pro",
+    }),
+  ).toBeVisible();
   await expect(page.getByText("Free trial: 30 days left")).toBeVisible();
   await expect(page.getByText("Free until the trial ends")).toBeVisible();
   await expect(page.getByText(/Your card is charged on .+ unless you cancel/)).toBeVisible();
@@ -4748,11 +4771,16 @@ test("billing: the plan chosen at sign-up, its trial ending, a switch to a small
   await expect(page.getByText(/Free trial/)).toHaveCount(0);
   await expect(page.getByText(/Read-only, because they aren't in the plan/)).toHaveCount(0);
 
-  // Switch to Seller + Reviews in the customer portal: only Inventory turns read-only.
-  await page.getByRole("button", { name: "Manage billing" }).click();
-  await expect(page.getByRole("heading", { name: "Stripe test portal" })).toBeVisible();
-  await page.getByRole("button", { name: "Switch to seller_reviews_month" }).click();
-  await expect(page.getByRole("heading", { name: "Seller + Reviews" })).toBeVisible();
+  // Untick Stock in the app (plans change here, not in Stripe's portal): only Inventory turns
+  // read-only. Stripe changes the subscription's prices in place.
+  await expect(page.getByRole("heading", { name: "Change your plan" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "This is your plan" })).toBeVisible();
+  await page.getByRole("checkbox", { name: /^Stock and cost of goods/ }).click();
+  await expect(page.getByRole("complementary").getByText("$24", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Change plan" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Books, Marketplaces and Review requests" }),
+  ).toBeVisible();
   const banner = page.getByText(/Read-only, because they aren't in the plan/).first();
   await expect(banner).toBeVisible();
   await expect(page.locator("main").getByText("Inventory", { exact: true }).first()).toBeVisible();
@@ -4781,12 +4809,15 @@ test("billing: the plan chosen at sign-up, its trial ending, a switch to a small
 
   // Review requests on its own: requests work, and so do Commerce's connections and orders.
   await sidebar.getByRole("link", { name: "Plan and billing", exact: true }).click();
-  await page.getByText("Amazon review requests on their own").click();
-  await expect(page.getByText(/Total \$9 a month/)).toBeVisible();
+  await page.goto(`${page.url().split("?")[0]}?plan=reviews`);
+  await expect(
+    page.getByText("Ticked from the link you followed.", { exact: false }),
+  ).toBeVisible();
+  await expect(page.getByRole("complementary").getByText("$9", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Continue to payment" }).click();
   await expect(page.getByRole("heading", { name: "Stripe test checkout" })).toBeVisible();
   await page.getByRole("button", { name: "Pay" }).click();
-  await expect(page.getByRole("heading", { name: "Review requests only" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Review requests", exact: true })).toBeVisible();
   await expect(
     page.getByText(/with your marketplaces connected and their orders brought in/),
   ).toBeVisible();
@@ -4807,7 +4838,7 @@ test("billing: the plan chosen at sign-up, its trial ending, a switch to a small
   await page.getByRole("button", { name: "Bring in settlements" }).click();
   await expect(page).toHaveURL(/settings\/billing\?readonly=commerce/);
   await expect(page.getByText("Commerce is read-only.")).toBeVisible();
-  await expect(page.getByText(/the rest of it needs Seller/)).toBeVisible();
+  await expect(page.getByText(/the rest of it needs Books and Marketplaces/)).toBeVisible();
 });
 
 test("free invoicing: signs up with no card, its books open read-only, then moves up to Invoicing Pro", async ({
@@ -4835,7 +4866,7 @@ test("free invoicing: signs up with no card, its books open read-only, then move
   // The plan step starts on free invoicing: no card, no trial.
   await expect(page).toHaveURL(/\/start\/paper-lane-.*plan=invoicing/);
   await expect(page.getByText("No card needed", { exact: true })).toBeVisible();
-  await expect(page.getByText(/Free forever.+for this company/)).toBeVisible();
+  await expect(page.getByText("No card needed. Move up any time.")).toBeVisible();
   await expect(page.getByText("Just invoicing: free")).toHaveCount(0);
   // $0 needs no card, so there's no payment page: the company opens straight away.
   await page.getByRole("button", { name: "Start free, no card" }).click();
@@ -4850,7 +4881,7 @@ test("free invoicing: signs up with no card, its books open read-only, then move
   // The free plan isn't offered again; Invoicing Pro is suggested.
   await expect(page.getByText("Start free, no card")).toHaveCount(0);
   await expect(page.getByText("Your own invoice designs").first()).toBeVisible();
-  await expect(page.getByText(/Total \$9 a month/)).toBeVisible();
+  await expect(page.getByRole("complementary").getByText("$9", { exact: true })).toBeVisible();
 
   // Moving up takes a card in Checkout (this owner's trial went to their first company), and the
   // free subscription is cancelled without undoing the new plan.

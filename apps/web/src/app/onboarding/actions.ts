@@ -1,6 +1,12 @@
 "use server";
 
-import { INVOICING_ONLY_MODULES, TRIAL_DAYS } from "@bookalyze/core";
+import {
+  INVOICING_ONLY_MODULES,
+  parseBillingParam,
+  parsePlanParam,
+  planParam,
+  TRIAL_DAYS,
+} from "@bookalyze/core";
 import { getDb, requireBillingCard, withBillingWriter } from "@bookalyze/db";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -59,5 +65,13 @@ export async function createOrganizationAction(
     return { message: "Something went wrong creating the organization. Please try again." };
   }
   if (!cardAtSignUp) redirect(`/o/${slug}`);
-  redirect(invoicingOnly ? `/start/${slug}?plan=invoicing` : `/start/${slug}`);
+  // The plan from the website, read again rather than trusted: only parts and an interval we
+  // know go on to the picker.
+  const carried = new URLSearchParams(typeof raw.carry === "string" ? raw.carry : "");
+  const parts = invoicingOnly ? [] : parsePlanParam(carried.get("plan"));
+  const billing = parseBillingParam(carried.get("billing"));
+  const query = parts
+    ? `?plan=${encodeURIComponent(planParam(parts))}${billing ? `&billing=${billing}` : ""}`
+    : "";
+  redirect(`/start/${slug}${query}`);
 }
