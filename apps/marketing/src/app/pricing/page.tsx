@@ -104,7 +104,7 @@ export default async function PricingPage() {
       <JsonLd
         data={[softwareApplication(undefined, reviews), breadcrumbs([["Pricing", "/pricing"]])]}
       />
-      <Section className="grid gap-14">
+      <Section className="grid max-w-7xl gap-14">
         <div className="fade-in-0 slide-in-from-bottom-3 animate-in duration-700">
           <SectionHeading
             as="h1"
