@@ -101,9 +101,9 @@ test("owner signs up, verifies email and sets up a company with the wizard", asy
   await expect(
     page.getByText(/We've ticked Books, Marketplaces, Stock and cost of goods/),
   ).toBeVisible();
-  const summary = page.getByRole("complementary");
+  const summary = page.getByRole("complementary", { name: "Your plan" });
   await expect(summary.getByText("Bundle saving")).toBeVisible();
-  await expect(summary.getByText("$29", { exact: true })).toBeVisible();
+  await expect(summary).toContainText(/Total\s*\$29 \/ month/);
   await expect(summary.getByText("Cancel anytime")).toBeVisible();
   // Unticking Marketplaces takes Stock with it, and the bundle's Invoicing Pro; ticking Stock
   // again brings them back.
@@ -118,7 +118,7 @@ test("owner signs up, verifies email and sets up a company with the wizard", asy
       /Also added Marketplaces, which Stock and cost of goods needs\. Invoicing Pro is now included/,
     ),
   ).toBeVisible();
-  await expect(summary.getByText("$29", { exact: true })).toBeVisible();
+  await expect(summary).toContainText(/Total\s*\$29 \/ month/);
   await summary.getByRole("button", { name: "Start 30 days free" }).click();
   await expect(page.getByRole("heading", { name: "Stripe test checkout" })).toBeVisible();
   await expect(page.getByText(/Card charged on \d{4}-\d{2}-\d{2}/)).toBeVisible();
@@ -4776,7 +4776,9 @@ test("billing: the plan chosen at sign-up, its trial ending, a switch to a small
   await expect(page.getByRole("heading", { name: "Change your plan" })).toBeVisible();
   await expect(page.getByRole("button", { name: "This is your plan" })).toBeVisible();
   await page.getByRole("checkbox", { name: /^Stock and cost of goods/ }).click();
-  await expect(page.getByRole("complementary").getByText("$24", { exact: true })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Your plan" })).toContainText(
+    /Total\s*\$24 \/ month/,
+  );
   await page.getByRole("button", { name: "Change plan" }).click();
   await expect(
     page.getByRole("heading", { name: "Books, Marketplaces and Review requests" }),
@@ -4813,7 +4815,9 @@ test("billing: the plan chosen at sign-up, its trial ending, a switch to a small
   await expect(
     page.getByText("Ticked from the link you followed.", { exact: false }),
   ).toBeVisible();
-  await expect(page.getByRole("complementary").getByText("$9", { exact: true })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Your plan" })).toContainText(
+    /Total\s*\$9 \/ month/,
+  );
   await page.getByRole("button", { name: "Continue to payment" }).click();
   await expect(page.getByRole("heading", { name: "Stripe test checkout" })).toBeVisible();
   await page.getByRole("button", { name: "Pay" }).click();
@@ -4881,7 +4885,9 @@ test("free invoicing: signs up with no card, its books open read-only, then move
   // The free plan isn't offered again; Invoicing Pro is suggested.
   await expect(page.getByText("Start free, no card")).toHaveCount(0);
   await expect(page.getByText("Your own invoice designs").first()).toBeVisible();
-  await expect(page.getByRole("complementary").getByText("$9", { exact: true })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Your plan" })).toContainText(
+    /Total\s*\$9 \/ month/,
+  );
 
   // Moving up takes a card in Checkout (this owner's trial went to their first company), and the
   // free subscription is cancelled without undoing the new plan.
