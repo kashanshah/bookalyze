@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ADD_ONS,
+  BILLING_ITEM_KEYS,
   BILLING_PACKAGES,
   billingItem,
   catalogProblems,
@@ -168,6 +169,15 @@ describe("the plan builder", () => {
       const promised = normalizeParts(parts).flatMap((p) => PLAN_PART_INFO[p].modules);
       expect(got, parts.join(",")).toEqual(expect.arrayContaining([...promised, "invoicing"]));
       expect(partsFromModules(got), parts.join(",")).toEqual(normalizeParts(parts));
+    }
+  });
+
+  it("only ever asks Stripe for items in the catalogue, for every choice", () => {
+    for (const parts of EVERY_CHOICE) {
+      for (const key of planItems(parts)) {
+        expect(BILLING_ITEM_KEYS, parts.join(",")).toContain(key);
+        expect(billingItem(key), key).not.toBeNull();
+      }
     }
   });
 

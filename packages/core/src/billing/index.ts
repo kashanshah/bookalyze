@@ -182,6 +182,15 @@ export const ADD_ONS: Record<AddOnKey, BillingItem> = {
 
 export const PACKAGE_KEYS = Object.keys(BILLING_PACKAGES) as PackageKey[];
 
+/**
+ * Every item a subscription can hold: packages (retired ones too, for old subscriptions) and
+ * add-ons. The database accepts exactly these (`SUBSCRIPTION_ITEM_KEYS` in db).
+ */
+export const BILLING_ITEM_KEYS: readonly BillingItemKey[] = [
+  ...PACKAGE_KEYS,
+  ...(Object.keys(ADD_ONS) as AddOnKey[]),
+];
+
 /** Whether a subscription's items are only free packages (nothing paid for yet). */
 export function isFreePlan(items: readonly string[]): boolean {
   return (
