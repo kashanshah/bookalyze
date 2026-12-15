@@ -1,8 +1,9 @@
-import { INVOICING_PRO_FEATURES, memberLimit } from "@bookalyze/core";
+import { BOOKS_PRO_FEATURES, INVOICING_PRO_FEATURES, memberLimit } from "@bookalyze/core";
 import { getDb, schema } from "@bookalyze/db";
 import { and, asc, eq, gt } from "drizzle-orm";
 import { MailPlus } from "lucide-react";
 import type { Metadata } from "next";
+import { BooksProUpgrade } from "@/components/books/books-pro-upgrade";
 import { PageHeader } from "@/components/shell/page-header";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -46,7 +47,7 @@ export default async function MembersPage({ params }: { params: Promise<{ slug: 
       .orderBy(asc(schema.invitation.email)),
   ]);
   const admin = isOrgAdmin(ctx);
-  // Free invoicing is for one person: no more invitations once it's used (paid plans: no limit).
+  // The free plan is for one person: no more invitations once it's used (paid plans: no limit).
   const limit = memberLimit(ctx.billing.entitlement);
   const full = limit !== null && members.length + invitations.length >= limit;
 
@@ -57,12 +58,17 @@ export default async function MembersPage({ params }: { params: Promise<{ slug: 
         description={`People who can open ${ctx.org.name}. They only see this company, never your others.`}
       />
       {admin && full ? (
-        <ProUpgrade
-          slug={slug}
-          feature={INVOICING_PRO_FEATURES.team}
-          title="Invite your team"
-          body="Free invoicing is for one person. Invoicing Pro, or any paid plan, lets you invite your team and your accountant, each with their own login."
-        />
+        // Someone keeping their books is offered Books Pro; someone only invoicing, Invoicing Pro.
+        ctx.activeModules.includes("accounting") ? (
+          <BooksProUpgrade slug={slug} feature={BOOKS_PRO_FEATURES.team} />
+        ) : (
+          <ProUpgrade
+            slug={slug}
+            feature={INVOICING_PRO_FEATURES.team}
+            title="Invite your team"
+            body="The free plan is for one person. Invoicing Pro, or any paid plan, lets you invite your team and your accountant, each with their own login."
+          />
+        )
       ) : admin ? (
         <InviteForm slug={slug} />
       ) : null}

@@ -1,9 +1,11 @@
+import { BOOKS_PRO_FEATURES } from "@bookalyze/core";
 import { listUnlinkedAttachments } from "@bookalyze/db";
 import type { Metadata } from "next";
+import { BooksProUpgrade } from "@/components/books/books-pro-upgrade";
 import { CopyAddress } from "@/components/copy-address";
 import { PageHeader } from "@/components/shell/page-header";
 import { Alert } from "@/components/ui/alert";
-import { getAccountingContext, inOrg } from "@/server/accounting";
+import { getAccountingContext, hasBooksPro, inOrg } from "@/server/accounting";
 import { loadInvoiceInbox } from "@/server/invoice-requests";
 import { storageDriver } from "@/server/storage";
 import { ReceiptsInbox } from "./receipts-inbox";
@@ -18,6 +20,8 @@ export default async function ReceiptsPage({ params }: { params: Promise<{ slug:
     loadInvoiceInbox(ctx, "receipts"),
   ]);
   const ready = storageDriver() !== "none";
+  // Receipts are Books Pro: on the free books, files already here stay and can be matched.
+  const allowed = hasBooksPro(ctx, BOOKS_PRO_FEATURES.files);
   return (
     <div className="grid gap-6">
       <PageHeader
@@ -25,13 +29,14 @@ export default async function ReceiptsPage({ params }: { params: Promise<{ slug:
         title="Receipts"
         description="Snap or drop receipts here as you get them, then attach each one to its transaction when it shows up. You can also add receipts straight from a transaction."
       />
-      {ready ? null : (
+      {allowed ? null : <BooksProUpgrade slug={slug} feature={BOOKS_PRO_FEATURES.files} />}
+      {!allowed || ready ? null : (
         <Alert>
           File storage isn't connected yet, so receipts can't be uploaded. An admin needs to add the
           S3 settings described in docs/SETUP.md.
         </Alert>
       )}
-      {ready && inbox.address ? (
+      {allowed && ready && inbox.address ? (
         <details className="group rounded-2xl border bg-card px-5 py-4 shadow-xs">
           <summary className="cursor-pointer list-none font-medium text-sm">
             Forward receipts and bills by email
@@ -58,7 +63,7 @@ export default async function ReceiptsPage({ params }: { params: Promise<{ slug:
       <ReceiptsInbox
         slug={slug}
         locale={ctx.profile.locale}
-        canUpload={ready}
+        canUpload={ready && allowed}
         files={files.map((f) => ({
           id: f.id,
           fileName: f.fileName,

@@ -10,7 +10,9 @@ import {
   entitledModules,
   firstChargeOn,
   isFreePlan,
+  isPlanOnlyModule,
   mayChange,
+  memberLimit,
   PACKAGE_KEYS,
   parseLookupKey,
   partsFromModules,
@@ -69,7 +71,9 @@ describe("billing catalogue", () => {
   });
 
   it("ticks the plan's parts from what's switched on", () => {
-    expect(partsFromModules(["accounting", "banking"])).toEqual(["books"]);
+    // The books are free: only Books Pro ticks Books Pro.
+    expect(partsFromModules(["accounting", "banking"])).toEqual([]);
+    expect(partsFromModules(["accounting", "banking", "books_pro"])).toEqual(["books"]);
     expect(partsFromModules(["accounting", "commerce"])).toEqual(["books", "marketplaces"]);
     expect(partsFromModules(["accounting", "commerce", "reviews"])).toEqual([
       "books",
@@ -103,6 +107,7 @@ describe("entitlements", () => {
       "analytics",
       "entity",
       "invoicing",
+      "books_pro",
     ]);
     expect(entitledModules(null, billing)).toMatchObject({ mode: "none", modules: [] });
   });
@@ -144,10 +149,11 @@ describe("review requests on their own", () => {
   it("unlocks Review requests, and Commerce only in part", () => {
     expect(only).toMatchObject({
       mode: "subscribed",
-      modules: ["reviews", "invoicing"],
+      modules: ["accounting", "banking", "reviews", "invoicing"],
       partly: ["commerce"],
     });
-    expect(readOnlyModules(enabled, only)).toEqual(["accounting", "banking", "commerce", "entity"]);
+    // The books are free on every plan now; the company's documents and calendar aren't.
+    expect(readOnlyModules(enabled, only)).toEqual(["commerce", "entity"]);
   });
 
   it("lets the company connect marketplaces and bring in orders, and nothing else in Commerce", () => {
@@ -155,7 +161,7 @@ describe("review requests on their own", () => {
     expect(mayChange(ctx, "reviews")).toBe(true);
     expect(mayChange(ctx, "commerce", CONNECTION_AREA)).toBe(true);
     expect(mayChange(ctx, "commerce")).toBe(false);
-    expect(mayChange(ctx, "accounting", CONNECTION_AREA)).toBe(false);
+    expect(mayChange(ctx, "entity", CONNECTION_AREA)).toBe(false);
   });
 
   it("uses nothing in part on a plan that has Commerce in full", () => {
@@ -280,7 +286,7 @@ describe("a card at sign-up", () => {
   it("then gives the plan, or nothing once cancelled", () => {
     const paid = entitledModules({ status: "active", items: ["books"] }, card);
     expect(paid).toMatchObject({ mode: "subscribed", trialEndsOn: null, billingStartsOn: null });
-    expect(paid.modules).toEqual(["accounting", "banking", "entity", "invoicing"]);
+    expect(paid.modules).toEqual(["accounting", "banking", "entity", "invoicing", "books_pro"]);
     expect(entitledModules({ status: "canceled", items: ["books"] }, card)).toMatchObject({
       mode: "lapsed",
       modules: [],
@@ -396,30 +402,46 @@ describe("free invoicing and Invoicing Pro on sale", () => {
     expect(partsFromModules([])).toEqual([]);
   });
 
-  it("gives a free-plan company Invoicing only; its books open read-only", () => {
+  it("gives a free-plan company invoicing and the books, without Books Pro", () => {
     const free = entitledModules({ status: "active", items: ["invoicing_free"] }, billing);
-    expect(free).toMatchObject({ mode: "subscribed", modules: ["invoicing"], partly: [] });
+    expect(free).toMatchObject({
+      mode: "subscribed",
+      modules: ["accounting", "banking", "invoicing"],
+      partly: [],
+    });
     expect(readOnlyModules(INVOICING_ONLY_MODULES, free)).toEqual([]);
+    // The company's documents and calendar are Books Pro.
     expect(readOnlyModules(["accounting", "banking", "entity", "invoicing"], free)).toEqual([
-      "accounting",
-      "banking",
       "entity",
     ]);
-    // A free plan chosen at sign-up has no trial: Invoicing only, straight away.
+    // A free plan chosen at sign-up has no trial: invoicing and the books, straight away.
     const atSignUp = entitledModules(
       { status: "active", items: ["invoicing_free"] },
       { now, billingStartsOn: null, cardRequired: true },
     );
-    expect(atSignUp.modules).toEqual(["invoicing"]);
-    // Moving up to Invoicing Pro adds the Pro module; Books + Pro adds the books too.
+    expect(atSignUp.modules).toEqual(["accounting", "banking", "invoicing"]);
+    // Moving up to Invoicing Pro adds the Pro module; Books Pro + Invoicing Pro adds both.
     const pro = entitledModules({ status: "active", items: ["invoicing_pro"] }, billing);
-    expect(pro.modules).toEqual(["invoicing", "invoicing_pro"]);
+    expect(pro.modules).toEqual(["accounting", "banking", "invoicing", "invoicing_pro"]);
     const books = entitledModules({ status: "active", items: ["books_invoicing_pro"] }, billing);
     expect(books.modules).toEqual(
       MODULE_KEYS.filter((m) =>
-        ["accounting", "banking", "entity", "invoicing", "invoicing_pro"].includes(m),
+        ["accounting", "banking", "entity", "invoicing", "invoicing_pro", "books_pro"].includes(m),
       ),
     );
+  });
+
+  it("keeps the free plan to one person, and Books Pro on only with the books", () => {
+    const free = entitledModules({ status: "active", items: ["invoicing_free"] }, billing);
+    expect(memberLimit(free)).toBe(1);
+    const paid = entitledModules({ status: "active", items: ["books"] }, billing);
+    expect(memberLimit(paid)).toBeNull();
+    // Books Pro can't be switched on by hand, and needs Accounting on.
+    expect(effectiveEnabledModules(["accounting", "books_pro"], free)).toEqual(["accounting"]);
+    expect(effectiveEnabledModules(["accounting"], paid)).toEqual(["accounting", "books_pro"]);
+    expect(effectiveEnabledModules(["invoicing"], paid)).toEqual(["invoicing"]);
+    expect(isPlanOnlyModule("books_pro")).toBe(true);
+    expect(isPlanOnlyModule("accounting")).toBe(false);
   });
 });
 

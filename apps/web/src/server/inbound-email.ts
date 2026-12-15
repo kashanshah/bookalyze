@@ -1,6 +1,8 @@
 import "server-only";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import {
+  BOOKS_PRO_FEATURES,
+  can,
   type InboxKind,
   inboxRecipient,
   parseInvoiceRequestEmail,
@@ -19,6 +21,7 @@ import {
 import { ALLOWED_ATTACHMENT_TYPES, MAX_ATTACHMENT_BYTES } from "@/lib/attachments";
 import { env } from "@/server/env";
 import { logInfo, logWarn } from "@/server/log";
+import { loadSystemOrgContext } from "@/server/org";
 import { attachmentKey, putStoredFile, removeStoredFile } from "@/server/storage";
 import { handleSupportEmail } from "@/server/support";
 
@@ -105,12 +108,19 @@ function usable(file: ResendAttachment): { contentType: string; fileName: string
 /**
  * Saves a forwarded email's files to the company's receipts inbox (unattached, ready to match
  * to a transaction). An email with none is kept by its subject instead, so a forwarding
- * confirmation code shows in the app.
+ * confirmation code shows in the app. Files are Books Pro: on the free books the email is only
+ * noted, the same way.
  */
 async function saveReceipts(orgId: string, data: ReceivedEmail, at: Date) {
-  const list = data.email_id
-    ? await resendGet(`/emails/receiving/${encodeURIComponent(data.email_id)}/attachments`)
-    : null;
+  const company = await loadSystemOrgContext(orgId);
+  const keepsFiles = company
+    ? can(company.plan, company.enabledModules, BOOKS_PRO_FEATURES.files)
+    : false;
+  if (!keepsFiles) logInfo("inbound.receipts_not_in_plan", { orgId });
+  const list =
+    keepsFiles && data.email_id
+      ? await resendGet(`/emails/receiving/${encodeURIComponent(data.email_id)}/attachments`)
+      : null;
   const files = list
     ? (((await list.json().catch(() => null)) as { data?: ResendAttachment[] } | null)?.data ?? [])
     : [];

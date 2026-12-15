@@ -32,9 +32,9 @@ const list = (names: string[]) =>
 const partNames = (parts: PlanPart[]) => parts.map((p) => PLAN_PART_INFO[p].name);
 
 /**
- * The plan builder: free invoicing is always in, and the rest is a checklist, with a summary of
+ * The plan builder: the free plan (invoicing and books) is always in, and the rest is a checklist, with a summary of
  * what's ticked beside it (below it on a phone, with the total pinned to the bottom). A paid
- * plan takes a card in Stripe's form on this page (or Stripe's own page); free invoicing asks for
+ * plan takes a card in Stripe's form on this page (or Stripe's own page); the free plan asks for
  * none; a company that already pays changes its plan in place.
  */
 export function PlanPicker({
@@ -56,7 +56,7 @@ export function PlanPicker({
   /** The plan the company pays for now, when it has one: the picker then changes it in place. */
   currentParts?: readonly PlanPart[] | null;
   currentInterval?: BillingInterval | null;
-  /** On free invoicing now: a paid plan goes through Checkout, and free is already theirs. */
+  /** On the free plan now: a paid plan goes through Checkout, and free is already theirs. */
   freeNow?: boolean;
   /** The first day a new paid plan is charged (formatted), when there's a free trial first. */
   chargeOn?: string | null;
@@ -107,7 +107,7 @@ export function PlanPicker({
         toast.success("Plan changed.");
         window.location.assign(`/o/${slug}/settings/billing`);
       } else if ("started" in result) {
-        toast.success("You're on free invoicing.");
+        toast.success("You're on the free plan.");
         window.location.assign(`/o/${slug}`);
       } else if ("url" in result) window.location.assign(result.url);
       else if (publishableKey) setCheckout({ clientSecret: result.clientSecret, ui: result.ui });
@@ -221,8 +221,8 @@ export function PlanPicker({
                         : `On its own, or ${money(partPrice("reviews", ["marketplaces"], interval))} with Marketplaces`
                       : part === "invoicing_pro"
                         ? parts.includes("books")
-                          ? "With Books"
-                          : `On its own, or ${money(partPrice("invoicing_pro", ["books"], interval))} with Books`
+                          ? `With ${PLAN_PART_INFO.books.name}`
+                          : `On its own, or ${money(partPrice("invoicing_pro", ["books"], interval))} with ${PLAN_PART_INFO.books.name}`
                         : missing.length
                           ? `Adds ${list(partNames(missing))}`
                           : null
@@ -282,7 +282,7 @@ export function PlanPicker({
         <p className="-mt-2 text-muted-foreground text-sm">
           {free
             ? changing
-              ? "Back to free invoicing. Everything else turns read-only; nothing is deleted."
+              ? "Back to the free plan: invoicing and your books. Anything else turns read-only; nothing is deleted."
               : "No card needed. Move up any time."
             : changing
               ? "Stripe charges or credits the difference for the rest of this period."

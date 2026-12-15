@@ -17,7 +17,18 @@ Cursor, Copilot…).
     security@amazon.com within 24 hours): [`docs/SECURITY.md`](SECURITY.md).
   - The public site, pricing, billing and support tickets (in progress): [`docs/GROWTH-PLAN.md`](GROWTH-PLAN.md).
 
-_Last updated: 2026-12-15, the plan checklist (branch `plan-checklist`): the plan picker, `/start`
+_Last updated: 2026-12-16, free books (branch `claude/free-books`, plan in
+[`docs/FREE-BOOKS.md`](FREE-BOOKS.md)): the free plan is now invoicing **and** books for one
+person, no card (Accounting and Banking: transactions, statement uploads, reconciliation, reports,
+export, MCP). The $9 `books` part is now "Books Pro": the new plan-only module `books_pro`
+(features `books.bank_sync`, `books.rules`, `books.files`, `books.team`) gates Wise connect/sync
+(and the daily sync), saving and applying rules (statement uploads skip rules without it:
+`applyRules` on `importBankLines`), receipt uploads and forwarded receipts, and inviting people.
+Gates live in `booksProRefusal`/`hasBooksPro` (`server/accounting.ts`); prompts use
+`BooksProUpgrade` and link `?upgrade=books_pro`. One free company per owner (Checkout refuses a
+second). Companies that started with invoicing only get a "Your books are free too" card on Home
+and in Plan and billing (`turnOnFreeBooksAction`). Nothing paid lost a module. Before that,
+2026-12-15, the plan checklist (branch `plan-checklist`): the plan picker, `/start`
 and the site's Pricing page are one checklist (free invoicing always in; Books, Marketplaces, Stock
 and cost of goods, Review requests, Invoicing Pro) with a sticky "Your plan" summary, built on
 core `billing/plan.ts` (see "Plan checklist" below); plans change in the app, links tick parts with
@@ -1290,6 +1301,25 @@ steps and its column names; adding software is a data change in `IMPORT_SOURCES`
   marketing `pricing.test.ts` checks every sold package is on the site; e2e
   "free invoicing: signs up with no card…" (the Stripe stand-in now has the invoicing prices,
   shows "No card needed" for `if_required` at $0, and cancels subscriptions).
+
+### Free books and Books Pro (2026-12-16, branch `claude/free-books`)
+
+Plan and reasons: `docs/FREE-BOOKS.md`.
+- **Catalogue (core `billing/`):** `invoicing_free` ("Invoicing and books"), `invoicing_pro` and
+  `reviews_only` now include `accounting` and `banking`. Every package with Books gets the
+  plan-only module `books_pro`, which is on only while the plan has it and Accounting is on
+  (`PLAN_ONLY_MODULES`, `isPlanOnlyModule`). `memberLimit` is 1 unless the plan has a paid module.
+  `partsFromModules` no longer turns Accounting into Books, so `/start` starts on the free plan.
+- **Gates:** `booksProRefusal(ctx, BOOKS_PRO_FEATURES.x)` in server actions (Wise check, balances,
+  connect and sync; rule save and apply; receipt upload, which also covers the MCP tools). The
+  daily sync skips companies without `books.bank_sync`; forwarded receipts are noted, not stored.
+  Statement uploads post without rules on the free books. Disconnecting and deleting rules stay
+  allowed, so nothing is trapped.
+- **One free company per owner:** `startCheckoutAction` refuses the free plan if another company
+  the person owns has a live free plan.
+- **App:** `BooksProUpgrade` prompts on Bank accounts, Rules, Receipts and Team members;
+  `?upgrade=books_pro` ticks Books Pro in Plan and billing; `FreeBooksCard` switches the books on
+  for companies that started with invoicing only.
 
 ### Plan checklist (2026-12-15, branch `plan-checklist`)
 
@@ -4641,6 +4671,12 @@ line** (`/commerce/profit/products/pnl`; one SKU at `…/pnl/[sku]`).
 ## 3. Next up (in order)
 
 Pick from the top. Each item is roughly one PR. Tick items here as they land.
+
+### Free books (docs/FREE-BOOKS.md §8)
+
+- [x] Steps 1–4: the bug fix (PR #298), core, gates and the app (branch `claude/free-books`).
+- [ ] Step 5: the public site (pricing, home, features, FAQ, a free bookkeeping page) and the
+  prompt analytics events (§7). Tell existing $9 Books customers they're now on Books Pro.
 
 ### Invoicing (docs/INVOICING.md §8)
 

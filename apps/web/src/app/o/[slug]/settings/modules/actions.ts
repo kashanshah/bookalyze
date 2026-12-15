@@ -1,6 +1,6 @@
 "use server";
 
-import { isModuleKey, toggleModule } from "@bookalyze/core";
+import { isModuleKey, isPlanOnlyModule, modules, toggleModule } from "@bookalyze/core";
 import { getDb, schema, withOrg } from "@bookalyze/db";
 import { sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -17,11 +17,11 @@ export async function setModuleEnabledAction(
   const ctx = await getOrgContext(slug);
   if (!isOrgAdmin(ctx)) return { ok: false, message: "Only owners and admins can change modules." };
   if (!isModuleKey(key)) return { ok: false, message: "Unknown module." };
-  // Invoicing Pro comes with a plan, never with a switch.
-  if (key === "invoicing_pro") {
+  // Invoicing Pro and Books Pro come with a plan, never with a switch.
+  if (isPlanOnlyModule(key)) {
     return {
       ok: false,
-      message: "Invoicing Pro comes with a plan. Choose it in Plan and billing.",
+      message: `${modules[key].label} comes with a plan. Choose it in Plan and billing.`,
     };
   }
 
@@ -50,5 +50,19 @@ export async function setModuleEnabledAction(
     });
   });
   revalidatePath(`/o/${slug}`, "layout");
+  return { ok: true };
+}
+
+/**
+ * Switches on the free books (Accounting and Banking) for a company that started with invoicing
+ * only. Its chart of accounts was made at sign-up, and every invoice is already posted to it.
+ */
+export async function turnOnFreeBooksAction(slug: string): Promise<ModuleToggleResult> {
+  for (const key of ["accounting", "banking"] as const) {
+    const ctx = await getOrgContext(slug);
+    if (ctx.enabledModules.includes(key)) continue;
+    const result = await setModuleEnabledAction(slug, key, true);
+    if (!result.ok) return result;
+  }
   return { ok: true };
 }

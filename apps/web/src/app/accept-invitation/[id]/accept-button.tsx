@@ -22,7 +22,7 @@ export function AcceptInvitationButton({ invitationId }: { invitationId: string 
           if (error) {
             setError(
               error.code === "ORGANIZATION_MEMBERSHIP_LIMIT_REACHED"
-                ? "This company is on free invoicing, which is for one person. Ask whoever invited you to upgrade its plan, then accept again."
+                ? "This company is on the free plan, which is for one person. Ask whoever invited you to upgrade its plan, then accept again."
                 : (error.message ?? "Could not accept the invitation."),
             );
             return;

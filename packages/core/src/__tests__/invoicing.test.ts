@@ -309,11 +309,11 @@ describe("document kinds", () => {
 describe("invoicing in the plans", () => {
   const billing = { now: new Date("2027-06-01T00:00:00Z"), billingStartsOn: "2026-01-01" };
 
-  it("gives free invoicing alone, without a card", () => {
+  it("gives invoicing and the books free, without a card", () => {
     expect(isFreePackage("invoicing_free")).toBe(true);
     expect(isFreePackage("invoicing_pro")).toBe(false);
     const free = entitledModules({ status: "active", items: ["invoicing_free"] }, billing);
-    expect(free.modules).toEqual(["invoicing"]);
+    expect(free.modules).toEqual(["accounting", "banking", "invoicing"]);
   });
 
   it("puts free invoicing in every package and Pro in its own, Books + Pro and Seller Plus", () => {
@@ -342,9 +342,11 @@ describe("invoicing in the plans", () => {
     expect(partsFromModules(["invoicing"])).toEqual([]);
     expect(partsFromModules(["invoicing", "invoicing_pro"])).toEqual(["invoicing_pro"]);
     expect(partsFromModules(["accounting", "banking", "invoicing", "invoicing_pro"])).toEqual([
-      "books",
       "invoicing_pro",
     ]);
+    expect(
+      partsFromModules(["accounting", "banking", "invoicing", "invoicing_pro", "books_pro"]),
+    ).toEqual(["books", "invoicing_pro"]);
   });
 
   it("needs Invoicing on before Invoicing Pro", () => {

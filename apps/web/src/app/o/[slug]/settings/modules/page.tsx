@@ -1,4 +1,4 @@
-import { MODULE_KEYS, modules } from "@bookalyze/core";
+import { isPlanOnlyModule, MODULE_KEYS, modules } from "@bookalyze/core";
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/shell/page-header";
 import { getOrgContext, isOrgAdmin } from "@/server/org";
@@ -13,8 +13,8 @@ export default async function ModulesSettingsPage({
 }) {
   const { slug } = await params;
   const ctx = await getOrgContext(slug);
-  // Invoicing Pro comes with the plan; it has no switch of its own.
-  const items = MODULE_KEYS.filter((key) => key !== "invoicing_pro").map((key) => {
+  // Invoicing Pro and Books Pro come with the plan; they have no switch of their own.
+  const items = MODULE_KEYS.filter((key) => !isPlanOnlyModule(key)).map((key) => {
     const m = modules[key];
     return {
       key,

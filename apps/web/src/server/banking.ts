@@ -1,4 +1,5 @@
 import "server-only";
+import { BOOKS_PRO_FEATURES, can } from "@bookalyze/core";
 import {
   connectionSecretContext,
   type FeedLine,
@@ -22,6 +23,7 @@ import { audit } from "./audit";
 import { env } from "./env";
 import { syncBankOfCanada } from "./fx";
 import { logError, logWarn } from "./log";
+import { loadSystemOrgContext } from "./org";
 import { WiseError, wiseBalances, wiseStatement } from "./wise";
 
 /**
@@ -182,20 +184,40 @@ export async function syncConnection(ctx: SyncContext, connectionId: string): Pr
 }
 
 /**
- * The daily sync for every company (run by the cron). It only learns organization and
- * connection IDs outside withOrg(), through the syncable_connections() database function.
+ * Whether the company's plan syncs its bank (Books Pro, early access or the trial). A company on
+ * the free books keeps its connection, but nothing is fetched until it has Books Pro again.
+ */
+async function syncsBank(orgId: string): Promise<boolean> {
+  const ctx = await loadSystemOrgContext(orgId);
+  return ctx ? can(ctx.plan, ctx.enabledModules, BOOKS_PRO_FEATURES.bankSync) : false;
+}
+
+/**
+ * The daily sync for every company whose plan includes it (run by the cron). It only learns
+ * organization and connection IDs outside withOrg(), through the syncable_connections() database
+ * function.
  */
 export async function syncAllConnections(): Promise<{
   connections: number;
   posted: number;
   failed: number;
+  notInPlan: number;
 }> {
   const listed = await getDb().execute<{ organization_id: string; connection_id: string }>(
     sql`select organization_id, connection_id from syncable_connections()`,
   );
   let posted = 0;
   let failed = 0;
+  let notInPlan = 0;
+  const allowed = new Map<string, boolean>();
   for (const row of listed.rows) {
+    if (!allowed.has(row.organization_id)) {
+      allowed.set(row.organization_id, await syncsBank(row.organization_id));
+    }
+    if (!allowed.get(row.organization_id)) {
+      notInPlan++;
+      continue;
+    }
     const summary = await syncConnection(
       { orgId: row.organization_id, userId: null },
       row.connection_id,
@@ -218,5 +240,5 @@ export async function syncAllConnections(): Promise<{
     posted += summary.posted;
     if (summary.error) failed++;
   }
-  return { connections: listed.rows.length, posted, failed };
+  return { connections: listed.rows.length, posted, failed, notInPlan };
 }

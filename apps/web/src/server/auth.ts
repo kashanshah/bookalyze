@@ -139,7 +139,7 @@ function createAuth() {
         allowUserToCreateOrganization: true,
         creatorRole: "owner",
         invitationExpiresIn: 60 * 60 * 24 * 7,
-        // Free invoicing is for one person (core `memberLimit`): checked whenever someone joins,
+        // The free plan is for one person (core `memberLimit`): checked whenever someone joins,
         // so an invitation sent while on a paid plan can't be used after it ends. 100 otherwise,
         // Better Auth's own default.
         membershipLimit: async (_user, org) => {

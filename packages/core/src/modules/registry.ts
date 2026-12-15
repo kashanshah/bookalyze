@@ -14,6 +14,7 @@ export const MODULE_KEYS = [
   "entity",
   "invoicing",
   "invoicing_pro",
+  "books_pro",
 ] as const;
 
 export type ModuleKey = (typeof MODULE_KEYS)[number];
@@ -224,6 +225,19 @@ export const modules: Record<ModuleKey, ModuleManifest> = {
     nav: [],
     status: "available",
   },
+  books_pro: {
+    key: "books_pro",
+    label: "Books Pro",
+    description:
+      "Wise bank sync every day, rules that sort transactions as they arrive, receipts and files on your transactions (uploaded or forwarded by email), and your team. The books themselves are free.",
+    // Pro has no screens of its own: it unlocks more inside Accounting and Banking.
+    basePath: "/accounting",
+    phase: "1",
+    requires: ["accounting"],
+    features: ["books.bank_sync", "books.rules", "books.files", "books.team"],
+    nav: [],
+    status: "available",
+  },
 };
 
 /** A module's navigation for a company: items that need another module only while it's on. */
@@ -235,7 +249,7 @@ export function moduleNav(key: ModuleKey, activeModules: readonly ModuleKey[]): 
 
 /** The module that owns a URL segment under the organization root (e.g. "company" → entity). */
 export function moduleForSegment(segment: string): ModuleManifest | undefined {
-  // Invoicing Pro shares Invoicing's path; the URL belongs to Invoicing.
+  // Invoicing Pro and Books Pro share their module's path; the URL belongs to that module.
   return (
     Object.values(modules).find((m) => m.basePath === `/${segment}` && m.nav.length > 0) ??
     Object.values(modules).find((m) => m.basePath === `/${segment}`)
