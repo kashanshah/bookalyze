@@ -1,6 +1,6 @@
 import { createHash, createHmac } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { alibabaReceiptPdf } from "./alibaba-receipt-pdf";
 import {
   choose,
@@ -36,6 +36,13 @@ const googleOnly = {
 };
 
 test.describe.configure({ mode: "serial" });
+
+/**
+ * A row of the plan checklist. Its checkbox is visually hidden inside the row, so people (and
+ * these tests) click the row, not the box.
+ */
+const planRow = (page: Page, name: RegExp) =>
+  page.locator("label").filter({ has: page.getByRole("checkbox", { name }) });
 
 test("owner signs up, verifies email and sets up a company with the wizard", async ({ page }) => {
   // The platform admin email may sign up even though sign-ups are invite-only.
@@ -107,12 +114,12 @@ test("owner signs up, verifies email and sets up a company with the wizard", asy
   await expect(summary.getByText("Cancel anytime")).toBeVisible();
   // Unticking Marketplaces takes Stock with it, and the bundle's Invoicing Pro; ticking Stock
   // again brings them back.
-  await page.getByRole("checkbox", { name: /^Marketplaces/ }).click();
+  await planRow(page, /^Marketplaces/).click();
   await expect(
     page.getByText(/Also removed Stock and cost of goods, which needs Marketplaces/),
   ).toBeVisible();
   await expect(page.getByRole("checkbox", { name: /^Stock and cost of goods/ })).not.toBeChecked();
-  await page.getByRole("checkbox", { name: /^Stock and cost of goods/ }).click();
+  await planRow(page, /^Stock and cost of goods/).click();
   await expect(
     page.getByText(
       /Also added Marketplaces, which Stock and cost of goods needs\. Invoicing Pro is now included/,
@@ -4775,7 +4782,7 @@ test("billing: the plan chosen at sign-up, its trial ending, a switch to a small
   // read-only. Stripe changes the subscription's prices in place.
   await expect(page.getByRole("heading", { name: "Change your plan" })).toBeVisible();
   await expect(page.getByRole("button", { name: "This is your plan" })).toBeVisible();
-  await page.getByRole("checkbox", { name: /^Stock and cost of goods/ }).click();
+  await planRow(page, /^Stock and cost of goods/).click();
   await expect(page.getByRole("complementary", { name: "Your plan" })).toContainText(
     /Total\s*\$24 \/ month/,
   );
