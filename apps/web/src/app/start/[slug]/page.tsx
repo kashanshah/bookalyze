@@ -28,10 +28,11 @@ export const metadata: Metadata = { title: "Choose your plan" };
 
 /**
  * The last step of setting up a company: choose a plan in Stripe Checkout. A paid plan takes a
- * card, and an owner's first company is free for 30 days; free invoicing takes none. The company
+ * card, and an owner's first company is free for 30 days; the free plan (invoicing and books)
+ * takes none. The company
  * opens once Stripe confirms. `?plan=` ticks the parts a link asked for (`?plan=reviews`, from the
- * website through sign-up and onboarding); `?plan=invoicing` (the free invoicing sign-up, or
- * "Just invoicing") ticks none.
+ * website through sign-up and onboarding); `?plan=invoicing` (the free sign-up, or
+ * "Start free") ticks none.
  */
 export default async function StartPage({
   params,
@@ -53,7 +54,8 @@ export default async function StartPage({
   const lastFreeDay = day.format(new Date(Date.now() + (days - 1) * 86_400_000));
   const fromLink = parsePlanParam(plan);
   const initialParts = fromLink ?? partsFromModules(ctx.enabledModules);
-  // Free invoicing, or Invoicing Pro on its own: the invoicing sign-up.
+  // Nothing ticked (the free plan), or Invoicing Pro on its own: the free sign-up. With no link,
+  // nothing is ticked: the books are free, and paid parts are chosen, never assumed.
   const invoicingFirst = initialParts.every((p) => p === "invoicing_pro");
   // What the link ticked, by name ("Books, Marketplaces and Stock"), for the intro.
   const askedNames = (fromLink ?? []).map((p) => PLAN_PART_INFO[p].name);
@@ -66,7 +68,7 @@ export default async function StartPage({
         {
           icon: BadgeCheck,
           title: "Free forever",
-          body: "Every document, the built-in designs, email, reminders and online payments.",
+          body: "Invoicing and your books: every document, statement upload, reconciliation and reports.",
         },
         {
           icon: CreditCard,
@@ -76,7 +78,7 @@ export default async function StartPage({
         {
           icon: Sparkles,
           title: "Pro when you want it",
-          body: "Your own invoice templates, custom fields and no badge, from $9 a month.",
+          body: "Books Pro brings your bank in and sorts it; Invoicing Pro adds your own templates. From $9 a month.",
         },
       ]
     : days
@@ -133,7 +135,7 @@ export default async function StartPage({
             {asked && !invoicingFirst
               ? `We've ticked ${asked} for you. Add anything else you need, or untick what you don't.`
               : invoicingFirst
-                ? "Start on free invoicing, or pick a plan with your books or your own templates."
+                ? "Start free with invoicing and your books, or tick what else this company needs."
                 : days
                   ? `Try everything free for ${days} days. Stripe keeps your card safe; we never see it.`
                   : "Stripe keeps your card safe; we never see it. People, orders and marketplaces are unlimited."}
@@ -172,9 +174,9 @@ export default async function StartPage({
               <FileText className="size-4.5" />
             </span>
             <span className="grid min-w-0 flex-1 gap-0.5">
-              <span className="font-medium text-sm">Just invoicing: free</span>
+              <span className="font-medium text-sm">Start free: invoicing and books</span>
               <span className="text-muted-foreground text-sm">
-                Only need to send invoices and quotes? Start on free invoicing, no card needed.
+                Only need invoices and your own books? Start on the free plan, no card needed.
               </span>
             </span>
             <ArrowRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" />

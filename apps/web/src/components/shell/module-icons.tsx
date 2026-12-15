@@ -22,4 +22,5 @@ export const MODULE_ICONS: Record<ModuleKey, LucideIcon> = {
   entity: Building2,
   invoicing: FileText,
   invoicing_pro: Sparkles,
+  books_pro: Sparkles,
 };

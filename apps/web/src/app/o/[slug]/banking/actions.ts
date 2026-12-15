@@ -1,6 +1,6 @@
 "use server";
 
-import { fiscalYearFor, isMoneyAccountSubtype } from "@bookalyze/core";
+import { BOOKS_PRO_FEATURES, fiscalYearFor, isMoneyAccountSubtype } from "@bookalyze/core";
 import {
   addBankFeed,
   applyAmountCorrections,
@@ -19,7 +19,13 @@ import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { isIsoDate, nowIn } from "@/lib/dates";
-import { getBankingContext, inOrg, listAccounts } from "@/server/accounting";
+import {
+  booksProRefusal,
+  getBankingContext,
+  hasBooksPro,
+  inOrg,
+  listAccounts,
+} from "@/server/accounting";
 import { AmountFixError, type AmountFixPreview, previewAmountFix } from "@/server/amount-fix";
 import { audit } from "@/server/audit";
 import {
@@ -68,7 +74,11 @@ function vaultReady(): Failure | null {
   }
 }
 
-async function adminContext(slug: string) {
+/**
+ * An owner's or admin's banking context. Connecting a bank (`connecting`) is Books Pro; taking a
+ * connection away isn't, so a company that stopped paying can still disconnect.
+ */
+async function adminContext(slug: string, connecting = false) {
   const ctx = await getBankingContext(slug);
   if (!isOrgAdmin(ctx)) {
     return {
@@ -76,6 +86,8 @@ async function adminContext(slug: string) {
       denied: { ok: false, message: "Only owners and admins can manage connections." } as Failure,
     };
   }
+  const refused = connecting ? booksProRefusal(ctx, BOOKS_PRO_FEATURES.bankSync) : null;
+  if (refused) return { ctx, denied: refused as Failure };
   return { ctx, denied: null };
 }
 
@@ -84,7 +96,7 @@ export async function checkWiseTokenAction(
   slug: string,
   token: string,
 ): Promise<{ ok: true; profiles: { id: number; type: string; name: string }[] } | Failure> {
-  const { denied } = await adminContext(slug);
+  const { denied } = await adminContext(slug, true);
   if (denied) return denied;
   const notReady = vaultReady();
   if (notReady) return notReady;
@@ -123,7 +135,7 @@ export async function wiseBalancesAction(
     }
   | Failure
 > {
-  const { ctx, denied } = await adminContext(slug);
+  const { ctx, denied } = await adminContext(slug, true);
   if (denied) return denied;
   const parsed = tokenSchema.safeParse(token);
   if (!parsed.success || !Number.isInteger(profileId))
@@ -176,7 +188,7 @@ export async function connectWiseAction(
   slug: string,
   input: z.input<typeof connectSchema>,
 ): Promise<{ ok: true; summary: SyncSummary } | Failure> {
-  const { ctx, denied } = await adminContext(slug);
+  const { ctx, denied } = await adminContext(slug, true);
   if (denied) return denied;
   const parsed = connectSchema.safeParse(input);
   if (!parsed.success) {
@@ -286,6 +298,8 @@ export async function syncConnectionAction(
   connectionId: string,
 ): Promise<{ ok: true; summary: SyncSummary } | Failure> {
   const ctx = await getBankingContext(slug);
+  const refused = booksProRefusal(ctx, BOOKS_PRO_FEATURES.bankSync);
+  if (refused) return refused;
   if (!z.string().uuid().safeParse(connectionId).success)
     return { ok: false, message: "Unknown connection." };
   const summary = await syncConnection(
@@ -400,6 +414,8 @@ export async function uploadStatementAction(
       baseCurrency: base,
       // Uploading a statement again brings back transactions removed from it.
       restoreRemoved: true,
+      // Rules sort what they match with Books Pro; on the free books everything waits for you.
+      applyRules: hasBooksPro(ctx, BOOKS_PRO_FEATURES.rules),
       lines: lines.map((l) => ({
         feedId: feed.feedId,
         externalId: l.externalId,

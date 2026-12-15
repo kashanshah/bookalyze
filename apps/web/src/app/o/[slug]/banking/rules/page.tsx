@@ -1,8 +1,15 @@
-import { isMoneyAccountSubtype } from "@bookalyze/core";
+import { BOOKS_PRO_FEATURES, isMoneyAccountSubtype } from "@bookalyze/core";
 import { contactOptions, listRules, suggestedRules } from "@bookalyze/db";
 import type { Metadata } from "next";
+import { BooksProUpgrade } from "@/components/books/books-pro-upgrade";
 import { PageHeader } from "@/components/shell/page-header";
-import { accountOptions, getBankingContext, inOrg, listAccounts } from "@/server/accounting";
+import {
+  accountOptions,
+  getBankingContext,
+  hasBooksPro,
+  inOrg,
+  listAccounts,
+} from "@/server/accounting";
 import { RulesList } from "./rules-list";
 import type { RuleFormContext, RuleSuggestionView, RuleView } from "./types";
 
@@ -79,6 +86,9 @@ export default async function RulesPage({
         title="Rules"
         description="Categorize bank transactions as they arrive. Each one still waits for your review tick on the Transactions screen, so nothing is filed without you seeing it."
       />
+      {hasBooksPro(ctx, BOOKS_PRO_FEATURES.rules) ? null : (
+        <BooksProUpgrade slug={slug} feature={BOOKS_PRO_FEATURES.rules} />
+      )}
       <RulesList rules={views} suggestions={suggestionViews} ctx={form} prefill={prefill} />
     </div>
   );

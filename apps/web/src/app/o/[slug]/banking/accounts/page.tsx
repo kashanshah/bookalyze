@@ -1,4 +1,5 @@
 import {
+  BOOKS_PRO_FEATURES,
   formatDecimal,
   isMoneyAccountSubtype,
   parseDecimal,
@@ -22,10 +23,11 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Amount } from "@/components/accounting/amount";
+import { BooksProUpgrade } from "@/components/books/books-pro-upgrade";
 import { PageHeader } from "@/components/shell/page-header";
 import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/dates";
-import { getBankingContext, inOrg, listAccounts } from "@/server/accounting";
+import { getBankingContext, hasBooksPro, inOrg, listAccounts } from "@/server/accounting";
 import { isOrgAdmin } from "@/server/org";
 import { AmountFixDialog } from "./amount-fix-dialog";
 import { ConnectWiseDialog } from "./connect-wise-dialog";
@@ -65,6 +67,8 @@ export default async function BankAccountsPage({ params }: { params: Promise<{ s
   );
   const connections = allConnections.filter((c) => c.status !== "disconnected");
   const admin = isOrgAdmin(ctx);
+  // Connecting a bank is Books Pro; statement upload is free.
+  const canConnect = hasBooksPro(ctx, BOOKS_PRO_FEATURES.bankSync);
   // Accounts a statement can be uploaded into, with how each one's statements were read before.
   const saved = new Map<string, StatementSettings>();
   for (const c of allConnections) {
@@ -99,7 +103,7 @@ export default async function BankAccountsPage({ params }: { params: Promise<{ s
           connections.length ? (
             <div className="flex flex-wrap gap-2">
               <StatementUploadButton slug={slug} accounts={statementAccounts} locale={locale} />
-              {admin ? <ConnectWiseDialog slug={slug} /> : null}
+              {admin && canConnect ? <ConnectWiseDialog slug={slug} /> : null}
             </div>
           ) : null
         }
@@ -178,7 +182,9 @@ export default async function BankAccountsPage({ params }: { params: Promise<{ s
                 day, and conversions between your balances are recorded as transfers.
               </p>
             </div>
-            {admin ? (
+            {!canConnect ? (
+              <BooksProUpgrade slug={slug} feature={BOOKS_PRO_FEATURES.bankSync} compact />
+            ) : admin ? (
               <ConnectWiseDialog slug={slug} />
             ) : (
               <p className="text-muted-foreground text-sm">Ask an owner or admin to connect it.</p>

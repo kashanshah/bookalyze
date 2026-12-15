@@ -12,6 +12,7 @@ import { and, count, eq, gt, like } from "drizzle-orm";
 import { ArrowRight, CalendarClock, CalendarRange, Check, Coins, Lock, MapPin } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
+import { FreeBooksCard } from "@/components/books/free-books-card";
 import { MODULE_ICONS } from "@/components/shell/module-icons";
 import { Badge } from "@/components/ui/badge";
 import { ProgressRing } from "@/components/ui/progress-ring";
@@ -170,6 +171,13 @@ export default async function OrgHomePage({
           <p className="mt-1 text-muted-foreground text-sm">{p.legalName}</p>
         ) : null}
       </div>
+
+      {/* Started with invoicing only: the books are free too, one click away. */}
+      {p &&
+      ctx.billing.entitlement.modules.includes("accounting") &&
+      !ctx.enabledModules.includes("accounting") ? (
+        <FreeBooksCard slug={slug} canEdit={isOrgAdmin(ctx)} />
+      ) : null}
 
       <Suspense fallback={null}>
         <AssistantRemindersSlot

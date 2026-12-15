@@ -1,5 +1,6 @@
 import { MODULE_KEYS, type ModuleKey, modules } from "../modules/registry";
 
+export * from "./books-pro";
 export * from "./plan";
 
 /**
@@ -12,8 +13,10 @@ export * from "./plan";
  * The independence rule: moving to a package without a module makes only that module read-only;
  * the others keep working. Nothing is ever deleted.
  *
- * Free invoicing (`invoicing_free`, $0) needs no card. Every other package includes free
- * invoicing; Invoicing Pro comes on its own, with Books, or in Seller Plus.
+ * The free plan (`invoicing_free`, $0) needs no card: invoicing and the books (Accounting and
+ * Banking: transactions, statement upload, reconciliation, reports). Every other package includes
+ * it. Books Pro (`books_pro`) adds Wise sync, rules, receipts and files, and a team; it's in
+ * every package with Books. Invoicing Pro comes on its own, with Books, or in Seller Plus.
  *
  * Review requests only is the one package that uses a module in part (`partly`): it connects
  * marketplaces and brings in orders through Commerce, and the rest of Commerce stays read-only.
@@ -65,7 +68,7 @@ export const BILLING_PACKAGES: Record<PackageKey, BillingItem> = {
     name: "Books",
     monthly: "9.00",
     yearly: "90.00",
-    modules: ["accounting", "banking", "entity", "invoicing"],
+    modules: ["accounting", "banking", "entity", "invoicing", "books_pro"],
   },
   seller: {
     key: "seller",
@@ -73,7 +76,7 @@ export const BILLING_PACKAGES: Record<PackageKey, BillingItem> = {
     name: "Seller",
     monthly: "19.00",
     yearly: "190.00",
-    modules: ["accounting", "banking", "entity", "commerce", "invoicing"],
+    modules: ["accounting", "banking", "entity", "commerce", "invoicing", "books_pro"],
   },
   /** Retired 2026-12-15: the checklist sells Seller + the `reviews` add-on. Kept for old plans. */
   seller_reviews: {
@@ -82,7 +85,7 @@ export const BILLING_PACKAGES: Record<PackageKey, BillingItem> = {
     name: "Seller + Reviews",
     monthly: "24.00",
     yearly: "240.00",
-    modules: ["accounting", "banking", "entity", "commerce", "reviews", "invoicing"],
+    modules: ["accounting", "banking", "entity", "commerce", "reviews", "invoicing", "books_pro"],
   },
   /** Retired 2026-12-15: the checklist sells Seller + the `stock` add-on. Kept for old plans. */
   seller_stock: {
@@ -91,7 +94,16 @@ export const BILLING_PACKAGES: Record<PackageKey, BillingItem> = {
     name: "Seller + Stock",
     monthly: "27.00",
     yearly: "270.00",
-    modules: ["accounting", "banking", "entity", "commerce", "inventory", "analytics", "invoicing"],
+    modules: [
+      "accounting",
+      "banking",
+      "entity",
+      "commerce",
+      "inventory",
+      "analytics",
+      "invoicing",
+      "books_pro",
+    ],
   },
   seller_plus: {
     key: "seller_plus",
@@ -109,6 +121,7 @@ export const BILLING_PACKAGES: Record<PackageKey, BillingItem> = {
       "analytics",
       "invoicing",
       "invoicing_pro",
+      "books_pro",
     ],
   },
   reviews_only: {
@@ -117,16 +130,16 @@ export const BILLING_PACKAGES: Record<PackageKey, BillingItem> = {
     name: "Review requests only",
     monthly: "9.00",
     yearly: "90.00",
-    modules: ["reviews", "invoicing"],
+    modules: ["reviews", "invoicing", "accounting", "banking"],
     partly: ["commerce"],
   },
   invoicing_free: {
     key: "invoicing_free",
     kind: "package",
-    name: "Invoicing",
+    name: "Invoicing and books",
     monthly: "0.00",
     yearly: "0.00",
-    modules: ["invoicing"],
+    modules: ["invoicing", "accounting", "banking"],
   },
   invoicing_pro: {
     key: "invoicing_pro",
@@ -134,7 +147,7 @@ export const BILLING_PACKAGES: Record<PackageKey, BillingItem> = {
     name: "Invoicing Pro",
     monthly: "9.00",
     yearly: "90.00",
-    modules: ["invoicing", "invoicing_pro"],
+    modules: ["invoicing", "invoicing_pro", "accounting", "banking"],
   },
   /** Retired 2026-12-15: Books + the `invoicing_pro_add_on` now. Kept for old plans. */
   books_invoicing_pro: {
@@ -143,9 +156,12 @@ export const BILLING_PACKAGES: Record<PackageKey, BillingItem> = {
     name: "Books + Invoicing Pro",
     monthly: "15.00",
     yearly: "150.00",
-    modules: ["accounting", "banking", "entity", "invoicing", "invoicing_pro"],
+    modules: ["accounting", "banking", "entity", "invoicing", "invoicing_pro", "books_pro"],
   },
 };
+
+/** What the free plan opens: invoicing and the books, for one person. */
+export const FREE_MODULES: readonly ModuleKey[] = BILLING_PACKAGES.invoicing_free.modules;
 
 /** Packages with no price: chosen without a card. */
 export function isFreePackage(key: PackageKey): boolean {
@@ -495,32 +511,46 @@ export function firstChargeOn(
 }
 
 /**
- * The modules a company has on, as the app should see them. Invoicing Pro is never switched on by
- * hand: it counts as on only while the plan (or early access, or the trial) includes it and
- * Invoicing is on, whatever a stored module row says. Every other module keeps its switch (one not
- * paid for opens read-only, `readOnlyModules`).
+ * Modules that come with a plan and are never switched on by hand, each with the module it adds
+ * to: on exactly while the plan (or early access, or the trial) includes it and that module is on.
+ */
+const PLAN_ONLY_MODULES: readonly (readonly [ModuleKey, ModuleKey])[] = [
+  ["invoicing_pro", "invoicing"],
+  ["books_pro", "accounting"],
+];
+
+/** Whether a module comes only with a plan (Invoicing Pro, Books Pro): it has no switch. */
+export function isPlanOnlyModule(key: ModuleKey): boolean {
+  return PLAN_ONLY_MODULES.some(([m]) => m === key);
+}
+
+/**
+ * The modules a company has on, as the app should see them. Invoicing Pro and Books Pro are never
+ * switched on by hand: each counts as on only while the plan (or early access, or the trial)
+ * includes it and the module it adds to is on, whatever a stored module row says. Every other
+ * module keeps its switch (one not paid for opens read-only, `readOnlyModules`).
  */
 export function effectiveEnabledModules(
   enabled: readonly ModuleKey[],
   entitlement: Pick<Entitlement, "modules">,
 ): ModuleKey[] {
-  const out: ModuleKey[] = enabled.filter((m) => m !== "invoicing_pro");
-  if (entitlement.modules.includes("invoicing_pro") && out.includes("invoicing")) {
-    out.push("invoicing_pro");
+  const out: ModuleKey[] = enabled.filter((m) => !isPlanOnlyModule(m));
+  for (const [pro, base] of PLAN_ONLY_MODULES) {
+    if (entitlement.modules.includes(pro) && out.includes(base)) out.push(pro);
   }
   return out;
 }
 
-/** People a company on free invoicing (or with no plan) may have: its owner alone. */
+/** People a company on the free plan (or with no plan) may have: its owner alone. */
 export const FREE_MEMBER_LIMIT = 1;
 
 /**
- * How many people may belong to a company, or null for no limit. Free invoicing (or no plan at
- * all) is for one person; any paid plan, early access and the trial take the limit away. Members
- * already there stay: the limit only stops new ones joining.
+ * How many people may belong to a company, or null for no limit. The free plan (or no plan at
+ * all) is for one person; anything paid for beyond it, early access and the trial take the limit
+ * away. Members already there stay: the limit only stops new ones joining.
  */
 export function memberLimit(entitlement: Pick<Entitlement, "modules">): number | null {
-  return entitlement.modules.some((m) => m !== "invoicing") ? null : FREE_MEMBER_LIMIT;
+  return entitlement.modules.some((m) => !FREE_MODULES.includes(m)) ? null : FREE_MEMBER_LIMIT;
 }
 
 /** Modules switched on but not paid for: they open read-only. */

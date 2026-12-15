@@ -93,12 +93,13 @@ test("owner signs up, verifies email and sets up a company with the wizard", asy
   await expect(page.getByText("Ontario, Canada")).toBeVisible();
   await page.getByRole("button", { name: "Create company" }).click();
 
-  // Last step: a plan and a card in Stripe Checkout; the first company is free for 30 days.
+  // Last step: a plan. With nothing ticked it's the free plan, invoicing and books, no card.
   await expect(page).toHaveURL(/\/start\/maple-goods-/);
   await expect(
     page.getByRole("heading", { name: `Choose a plan for Maple Goods ${run}` }),
   ).toBeVisible();
-  await expect(page.getByText("30 days free", { exact: true })).toBeVisible();
+  await expect(page.getByText("Free forever", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start free, no card" })).toBeVisible();
   // Leaving for the app first just comes back here: the company opens once a plan is chosen.
   await page.goto(page.url().replace("/start/", "/o/"));
   await expect(page).toHaveURL(/\/start\/maple-goods-/);
@@ -106,8 +107,10 @@ test("owner signs up, verifies email and sets up a company with the wizard", asy
   // tick what they need, and together they're the bundle, with Invoicing Pro in it.
   await page.goto(`${page.url().split("?")[0]}?plan=stock,reviews`);
   await expect(
-    page.getByText(/We've ticked Books, Marketplaces, Stock and cost of goods/),
+    page.getByText(/We've ticked Books Pro, Marketplaces, Stock and cost of goods/),
   ).toBeVisible();
+  // A paid plan takes a card in Stripe Checkout; the first company is free for 30 days.
+  await expect(page.getByText("30 days free", { exact: true })).toBeVisible();
   const summary = page.getByRole("complementary", { name: "Your plan" });
   await expect(summary.getByText("Bundle saving")).toBeVisible();
   await expect(summary).toContainText(/Total\s*\$29 \/ month/);
@@ -4762,7 +4765,7 @@ test("billing: the plan chosen at sign-up, its trial ending, a switch to a small
   // Chosen at sign-up: everything is open for 30 days, then the card is charged for the plan.
   await expect(
     page.getByRole("heading", {
-      name: "Books, Marketplaces, Stock and cost of goods, Review requests and Invoicing Pro",
+      name: "Books Pro, Marketplaces, Stock and cost of goods, Review requests and Invoicing Pro",
     }),
   ).toBeVisible();
   await expect(page.getByText("Free trial: 30 days left")).toBeVisible();
@@ -4788,7 +4791,7 @@ test("billing: the plan chosen at sign-up, its trial ending, a switch to a small
   );
   await page.getByRole("button", { name: "Change plan" }).click();
   await expect(
-    page.getByRole("heading", { name: "Books, Marketplaces and Review requests" }),
+    page.getByRole("heading", { name: "Books Pro, Marketplaces and Review requests" }),
   ).toBeVisible();
   const banner = page.getByText(/Read-only, because they aren't in the plan/).first();
   await expect(banner).toBeVisible();
@@ -4851,10 +4854,10 @@ test("billing: the plan chosen at sign-up, its trial ending, a switch to a small
   await page.getByRole("button", { name: "Bring in settlements" }).click();
   await expect(page).toHaveURL(/settings\/billing\?readonly=commerce/);
   await expect(page.getByText("Commerce is read-only.")).toBeVisible();
-  await expect(page.getByText(/the rest of it needs Books and Marketplaces/)).toBeVisible();
+  await expect(page.getByText(/the rest of it needs Books Pro and Marketplaces/)).toBeVisible();
 });
 
-test("free invoicing: signs up with no card, its books open read-only, then moves up to Invoicing Pro", async ({
+test("free plan: signs up with no card, turns on its free books, moves up to Invoicing Pro, and meets Books Pro", async ({
   page,
 }) => {
   // The invoicing sign-up has its own heading (e2e runs invite-only, so the description is the invite note).
@@ -4880,17 +4883,20 @@ test("free invoicing: signs up with no card, its books open read-only, then move
   await expect(page).toHaveURL(/\/start\/paper-lane-.*plan=invoicing/);
   await expect(page.getByText("No card needed", { exact: true })).toBeVisible();
   await expect(page.getByText("No card needed. Move up any time.")).toBeVisible();
-  await expect(page.getByText("Just invoicing: free")).toHaveCount(0);
+  await expect(page.getByText("Start free: invoicing and books")).toHaveCount(0);
   // $0 needs no card, so there's no payment page: the company opens straight away.
   await page.getByRole("button", { name: "Start free, no card" }).click();
   await expect(page).toHaveURL(/\/o\/paper-lane-/);
 
-  // Plan and billing: free invoicing, and the books already started behind it.
+  // Plan and billing: the free plan, with the books one click away (they're free too).
   const slug = new URL(page.url()).pathname.split("/")[2];
   await page.goto(`/o/${slug}/settings/billing`);
-  await expect(page.getByRole("heading", { name: "Invoicing", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Invoicing and books", exact: true }),
+  ).toBeVisible();
   await expect(page.getByText("Free forever · no card on file needed")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Your books are already started" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your books are free too" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "When you want more" })).toBeVisible();
   // The free plan isn't offered again; Invoicing Pro comes ticked, with what it adds.
   await expect(page.getByText("Start free, no card")).toHaveCount(0);
   await expect(page.getByRole("checkbox", { name: /^Invoicing Pro/ })).toBeChecked();
@@ -4910,11 +4916,28 @@ test("free invoicing: signs up with no card, its books open read-only, then move
   await page.getByRole("button", { name: "Pay" }).click();
   await expect(page.getByRole("heading", { name: "Invoicing Pro" })).toBeVisible();
   await expect(page.getByText("Active", { exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Your books are already started" })).toHaveCount(
-    0,
-  );
+  await expect(page.getByRole("heading", { name: "When you want more" })).toHaveCount(0);
   // The free plan's cancellation arrives after: the plan stays Invoicing Pro.
   await page.waitForTimeout(500);
   await page.reload();
   await expect(page.getByRole("heading", { name: "Invoicing Pro" })).toBeVisible();
+
+  // The free books, one click from home: every invoice is already in them.
+  await page.goto(`/o/${slug}`);
+  await expect(page.getByRole("heading", { name: "Your books are free too" })).toBeVisible();
+  await page.getByRole("button", { name: "Open my books" }).click();
+  await expect(page).toHaveURL(/\/accounting\/transactions/);
+  await expect(page.getByRole("heading", { name: "Transactions" })).toBeVisible();
+
+  // Rules and Wise are Books Pro: the pages open and say how to get them.
+  await page.goto(`/o/${slug}/banking/rules`);
+  await expect(
+    page.getByRole("heading", { name: "Sort transactions as they arrive" }),
+  ).toBeVisible();
+  await page.goto(`/o/${slug}/banking/accounts`);
+  await expect(page.getByText("with Books Pro.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Connect Wise" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Upgrade · $9/month" }).click();
+  await expect(page).toHaveURL(/settings\/billing\?upgrade=books_pro/);
+  await expect(page.getByText("Books Pro, $9/month.")).toBeVisible();
 });

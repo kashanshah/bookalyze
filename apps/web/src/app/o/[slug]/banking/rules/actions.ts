@@ -1,6 +1,6 @@
 "use server";
 
-import { parseDecimal, RULE_DIRECTIONS } from "@bookalyze/core";
+import { BOOKS_PRO_FEATURES, parseDecimal, RULE_DIRECTIONS } from "@bookalyze/core";
 import {
   applyRuleToExisting,
   countRuleMatches,
@@ -13,7 +13,7 @@ import {
 } from "@bookalyze/db";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { getBankingContext, inOrg } from "@/server/accounting";
+import { booksProRefusal, getBankingContext, inOrg } from "@/server/accounting";
 import { audit } from "@/server/audit";
 
 export type RuleResult<T = object> =
@@ -77,6 +77,8 @@ export async function saveRuleAction(
   input: RuleFormInput,
 ): Promise<RuleResult<{ id: string }>> {
   const ctx = await getBankingContext(slug);
+  const refused = booksProRefusal(ctx, BOOKS_PRO_FEATURES.rules);
+  if (refused) return refused;
   const parsed = ruleSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, message: "Check the rule.", errors: fieldErrors(parsed.error) };
@@ -129,6 +131,8 @@ export async function applyRuleAction(
   ruleId: string,
 ): Promise<RuleResult<{ categorized: number; skipped: number }>> {
   const ctx = await getBankingContext(slug);
+  const refused = booksProRefusal(ctx, BOOKS_PRO_FEATURES.rules);
+  if (refused) return refused;
   if (!z.string().uuid().safeParse(ruleId).success) return { ok: false, message: "Unknown rule." };
   try {
     const result = await inOrg(ctx, async (tx) => {

@@ -1,5 +1,12 @@
 import "server-only";
-import { ACCOUNT_TYPES, type AccountType, can, type LedgerAccount } from "@bookalyze/core";
+import {
+  ACCOUNT_TYPES,
+  type AccountType,
+  BOOKS_PRO_FEATURES,
+  type BooksProFeature,
+  can,
+  type LedgerAccount,
+} from "@bookalyze/core";
 import { getDb, schema, type Transaction, withOrg } from "@bookalyze/db";
 import { asc } from "drizzle-orm";
 import { notFound } from "next/navigation";
@@ -26,6 +33,34 @@ export async function getBankingContext(slug: string): Promise<AccountingContext
   if (!can(ctx.plan, ctx.enabledModules, "banking.wise")) notFound();
   await guardWrites(ctx, "banking");
   return ctx;
+}
+
+/** What each Books Pro feature says when the free books meet it. */
+const BOOKS_PRO_REFUSALS: Record<BooksProFeature, string> = {
+  [BOOKS_PRO_FEATURES.bankSync]:
+    "Wise sync comes with Books Pro. On the free books, upload a statement from Wise instead, or add Books Pro in Plan and billing.",
+  [BOOKS_PRO_FEATURES.rules]:
+    "Rules come with Books Pro. Add it in Plan and billing; your rules are kept either way.",
+  [BOOKS_PRO_FEATURES.files]:
+    "Receipts and files come with Books Pro. Add it in Plan and billing; files already here stay.",
+  [BOOKS_PRO_FEATURES.team]:
+    "The free plan is for one person. Add Books Pro in Plan and billing to invite your team.",
+};
+
+/** Whether the company has a Books Pro feature (its plan, early access or the trial). */
+export function hasBooksPro(ctx: OrgContext, feature: BooksProFeature): boolean {
+  return can(ctx.plan, ctx.enabledModules, feature);
+}
+
+/**
+ * Refuses a Books Pro feature on the free books: the failure to return, or null to carry on.
+ * Pages still open, so people see what they'd get.
+ */
+export function booksProRefusal(
+  ctx: OrgContext,
+  feature: BooksProFeature,
+): { ok: false; message: string } | null {
+  return hasBooksPro(ctx, feature) ? null : { ok: false, message: BOOKS_PRO_REFUSALS[feature] };
 }
 
 /** Runs `fn` scoped to the organization, as the signed-in user. */

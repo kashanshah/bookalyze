@@ -93,7 +93,7 @@ describe("the plan builder", () => {
 
   it("explains what a tick changed", () => {
     expect(toggleNote("stock", togglePart(["reviews"], "stock"))).toBe(
-      "Also added Books and Marketplaces, which Stock and cost of goods needs. Invoicing Pro is now included, at no extra cost.",
+      "Also added Books Pro and Marketplaces, which Stock and cost of goods needs. Invoicing Pro is now included, at no extra cost.",
     );
     expect(toggleNote("marketplaces", togglePart(["marketplaces", "stock"], "marketplaces"))).toBe(
       "Also removed Stock and cost of goods, which needs Marketplaces.",

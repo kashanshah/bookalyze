@@ -8,9 +8,9 @@ import { getAuth } from "@/server/auth";
 import { logWarn } from "@/server/log";
 import { companyTeamSize, getOrgContext, isOrgAdmin } from "@/server/org";
 
-/** What free invoicing says when the company already has its one person. */
+/** What the free plan says when the company already has its one person. */
 const TEAM_NEEDS_PRO =
-  "Free invoicing is for one person. Upgrade to Invoicing Pro (or any paid plan) to invite your team.";
+  "The free plan is for one person. Upgrade to Books Pro or Invoicing Pro (or any paid plan) to invite your team.";
 
 export type InviteState = { error?: string; invited?: string };
 

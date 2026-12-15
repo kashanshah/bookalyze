@@ -280,6 +280,8 @@ export async function importBankLines(
      * uploads again; a bank sync leaves removed transactions removed.
      */
     restoreRemoved?: boolean;
+    /** Let the company's rules categorise what they match (default). Off on the free books. */
+    applyRules?: boolean;
   },
 ): Promise<ImportResult> {
   const result: ImportResult = {
@@ -408,6 +410,7 @@ async function postBankLines(
     userId?: string | null;
     baseCurrency: string;
     rows: readonly BankLineRow[];
+    applyRules?: boolean;
   },
 ): Promise<Omit<ImportResult, "duplicates">> {
   const result = {
@@ -567,7 +570,7 @@ async function postBankLines(
     );
   }
 
-  const rules = await activeRules(tx);
+  const rules = input.applyRules === false ? [] : await activeRules(tx);
   for (const line of singles) {
     const feed = feeds.get(line.feedId);
     const row = byExternal.get(line.externalId);

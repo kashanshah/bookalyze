@@ -2,11 +2,11 @@ import type { ModuleKey } from "../modules/registry";
 import { formatDecimal, parseDecimal } from "../money";
 
 /**
- * The plan builder: a company's plan is free invoicing plus any of five parts, ticked like a
- * checklist. Each choice of parts becomes Stripe items from the billing catalogue (`planItems`),
+ * The plan builder: a company's plan is the free plan (invoicing and books) plus any of five
+ * parts, ticked like a checklist. Each choice of parts becomes Stripe items from the billing catalogue (`planItems`),
  * so prices already in Stripe keep working:
  *
- * - Books alone is the `books` package; Books with Marketplaces is `seller`.
+ * - Books Pro (the `books` part) alone is the `books` package; with Marketplaces, `seller`.
  * - Stock and Review requests on top of Marketplaces are the `stock` and `reviews` add-ons.
  * - Marketplaces, Stock and Review requests together are `seller_plus` (the bundle), which
  *   includes Invoicing Pro.
@@ -43,33 +43,34 @@ export type PlanPartInfo = {
   modules: readonly ModuleKey[];
 };
 
-/** Free invoicing, in every plan. */
+/** The free plan, in every plan: invoicing and the books, for one person. */
 export const FREE_INVOICING_INFO = {
-  name: "Invoicing",
-  forWhom: "For anyone who sends invoices. Free for good, no card.",
+  name: "Invoicing and books",
+  forWhom: "Free for good, no card. For one person.",
   includes: [
-    "Invoices and tax invoices, quotes, proformas, credit and debit notes, receipts, delivery notes, export and deposit invoices",
-    "Recurring invoices, reminders, and email with the PDF and a page per document",
+    "Invoices, quotes, credit notes, receipts and every other document, with reminders and Pay now by card (1% platform fee)",
     "Six built-in templates with your logo and colours, English and Arabic",
-    "Pay now by card through your own Stripe account (1% platform fee)",
-    "Any currency, the right tax, and real books behind every document",
+    "Double-entry books: transactions, journal entries, chart of accounts",
+    "Statement upload for any bank, transfers, duplicates and reconciliation",
+    "Sales tax, exchange rates, profit and loss, balance sheet, and every other report",
+    "Your books from Claude, ChatGPT and other AI assistants",
   ],
 } as const;
 
 export const PLAN_PART_INFO: Record<PlanPart, PlanPartInfo> = {
   books: {
     part: "books",
-    name: "Books",
-    forWhom: "Bookkeeping and banking for any company.",
+    name: "Books Pro",
+    forWhom: "The free books, done for you, with your team.",
     includes: [
-      "Double-entry accounting: transactions, receipts, journal entries, chart of accounts",
-      "Sales tax, exchange rates and closing the books",
-      "Profit and loss, balance sheet, trial balance",
-      "Wise sync, statement upload for any bank, rules, duplicates, transfers, reconcile",
+      "Wise bank sync, every currency, every day",
+      "Rules that sort transactions as they arrive",
+      "Receipts and files on your transactions, uploaded or forwarded by email",
+      "Your team and your accountant",
       "Company profile, documents and compliance calendar",
     ],
     needs: [],
-    modules: ["accounting", "banking", "entity"],
+    modules: ["books_pro", "entity"],
   },
   marketplaces: {
     part: "marketplaces",
@@ -240,7 +241,7 @@ export function planItems(parts: readonly PlanPart[]): string[] {
  */
 export function partsFromModules(modules: readonly ModuleKey[]): PlanPart[] {
   const parts: PlanPart[] = [];
-  if (modules.includes("accounting")) parts.push("books");
+  if (modules.includes("books_pro")) parts.push("books");
   if (modules.includes("commerce")) parts.push("marketplaces");
   if (modules.includes("inventory")) parts.push("stock");
   if (modules.includes("reviews")) parts.push("reviews");
@@ -342,7 +343,8 @@ export function planParam(parts: readonly PlanPart[]): string {
 
 /**
  * The part that sells a module, for a page about one feature to link to sign-up with it ticked:
- * the books for accounting, banking and the company; null for free invoicing.
+ * Books Pro for the company's documents and calendar; null for what's free (invoicing and the
+ * books).
  */
 export function partForModule(module: ModuleKey): PlanPart | null {
   for (const part of PLAN_PARTS) {

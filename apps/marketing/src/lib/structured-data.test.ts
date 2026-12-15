@@ -43,8 +43,8 @@ describe("structured data", () => {
   it("prices the product from the app's plan checklist", () => {
     const offers = softwareApplication(BASE).offers as { name: string; price: string }[];
     expect(offers.map((o) => [o.name, o.price])).toEqual([
-      ["Invoicing", "0.00"],
-      ["Books", "9.00"],
+      ["Invoicing and books", "0.00"],
+      ["Books Pro", "9.00"],
       ["Marketplaces", "19.00"],
       ["Stock and cost of goods", "27.00"],
       ["Review requests", "9.00"],

@@ -1,5 +1,6 @@
 "use server";
 
+import { BOOKS_PRO_FEATURES } from "@bookalyze/core";
 import {
   createAttachment,
   deleteAttachment,
@@ -20,7 +21,7 @@ import {
   formatBytes,
   MAX_ATTACHMENT_BYTES,
 } from "@/lib/attachments";
-import { getAccountingContext, inOrg } from "@/server/accounting";
+import { booksProRefusal, getAccountingContext, inOrg } from "@/server/accounting";
 import { audit } from "@/server/audit";
 import {
   attachmentKey,
@@ -62,6 +63,8 @@ export async function requestUploadAction(
   input: z.input<typeof uploadSchema>,
 ): Promise<Result<{ id: string; url: string; headers: Record<string, string> }>> {
   const ctx = await getAccountingContext(slug);
+  const refused = booksProRefusal(ctx, BOOKS_PRO_FEATURES.files);
+  if (refused) return refused;
   const parsed = uploadSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: "This file can't be uploaded." };
   const { fileName, contentType, size } = parsed.data;

@@ -1,4 +1,5 @@
 import {
+  BOOKS_PRO_FEATURES,
   billingItem,
   can,
   firstChargeOn,
@@ -14,10 +15,11 @@ import {
 } from "@bookalyze/core";
 import { BookOpenCheck, CircleAlert, Gift, Lock, ReceiptText } from "lucide-react";
 import type { Metadata } from "next";
+import { FreeBooksCard } from "@/components/books/free-books-card";
 import { PageHeader } from "@/components/shell/page-header";
 import { Badge } from "@/components/ui/badge";
 import { moduleLabel, readOnlyLabels } from "@/server/billing";
-import { getOrgContext } from "@/server/org";
+import { getOrgContext, isOrgAdmin } from "@/server/org";
 import {
   listInvoices,
   type StripeInvoice,
@@ -74,7 +76,7 @@ export default async function BillingPage({
   const current = subscription && !["canceled", "incomplete_expired"].includes(subscription.status);
   // Cancelled in Manage billing: it runs to the end of the period, then stops with no charge.
   const ending = Boolean(current && subscription?.cancelAtPeriodEnd);
-  // Free invoicing: nothing to renew, and every paid plan is a step up.
+  // The free plan: nothing to renew, and every paid plan is a step up.
   const onFree = Boolean(current) && isFreePlan(state.items.map((i) => i.itemKey));
   const locale = ctx.profile?.locale ?? "en-CA";
   const day = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" });
@@ -87,11 +89,14 @@ export default async function BillingPage({
   if (configured && owner && state.account?.stripeCustomerId) {
     invoices = await listInvoices(state.account.stripeCustomerId).catch(() => []);
   }
-  // Every Invoicing Pro prompt links here with `?upgrade=invoicing_pro`, and the website's links
-  // carry `?plan=reviews,stock`: the picker starts on that, or on the plan the company has now,
-  // or on what it has switched on.
+  // Every Invoicing Pro prompt links here with `?upgrade=invoicing_pro`, every Books Pro prompt
+  // with `?upgrade=books_pro`, and the website's links carry `?plan=reviews,stock`: the picker
+  // starts on that, or on the plan the company has now, or on what it has switched on.
   const wantsPro = upgrade === "invoicing_pro";
   const hasPro = can(ctx.plan, ctx.enabledModules, "invoicing.custom_templates");
+  const wantsBooksPro = upgrade === "books_pro";
+  const hasBooksPro = can(ctx.plan, ctx.enabledModules, BOOKS_PRO_FEATURES.bankSync);
+  const upgradePart: PlanPart | null = wantsPro ? "invoicing_pro" : wantsBooksPro ? "books" : null;
   const itemKeys = state.items.map((i) => i.itemKey);
   const currentParts: PlanPart[] | null =
     current && !onFree
@@ -99,7 +104,9 @@ export default async function BillingPage({
       : null;
   const base = currentParts ?? (onFree ? [] : partsFromModules(ctx.enabledModules));
   const initialParts =
-    parsePlanParam(plan) ?? (wantsPro ? normalizeParts([...base, "invoicing_pro"]) : base);
+    parsePlanParam(plan) ?? (upgradePart ? normalizeParts([...base, upgradePart]) : base);
+  // The free books are on, or could be: they started with invoicing only.
+  const booksOn = ctx.enabledModules.includes("accounting");
   const currentInterval =
     current && subscription?.interval === "year" ? ("year" as const) : ("month" as const);
   const initialInterval = parseBillingParam(billing) ?? (current ? currentInterval : "month");
@@ -111,7 +118,7 @@ export default async function BillingPage({
       <PageHeader
         eyebrow="Settings"
         title="Plan and billing"
-        description={`What ${ctx.org.name} pays for. Each company has its own plan; orders and marketplaces are unlimited, and so are people on any paid plan (free invoicing is for one person).`}
+        description={`What ${ctx.org.name} pays for. Each company has its own plan; orders and marketplaces are unlimited, and so are people on any paid plan (the free plan is for one person).`}
       />
 
       {blocked ? (
@@ -120,7 +127,7 @@ export default async function BillingPage({
           <span>
             <span className="font-medium">{blocked} is read-only.</span>{" "}
             {entitlement.partly.includes(readonly as never)
-              ? "This company's plan connects its marketplaces and brings in their orders, for review requests; the rest of it needs Books and Marketplaces. Everything in it is kept."
+              ? "This company's plan connects its marketplaces and brings in their orders, for review requests; the rest of it needs Books Pro and Marketplaces. Everything in it is kept."
               : "It isn't in this company's plan, so nothing in it can be changed. Everything in it is kept; choose a plan that includes it to carry on."}
           </span>
         </p>
@@ -140,6 +147,25 @@ export default async function BillingPage({
                 <span className="font-medium">Invoicing Pro, $9/month.</span> Your own templates and
                 fields, no Bookalyze badge, no card fee from us, bulk invoicing, a customer portal
                 and payment schedules. If you stop, everything you made stays.
+              </>
+            )}
+          </span>
+        </p>
+      ) : null}
+      {wantsBooksPro ? (
+        <p className="fade-in-0 flex animate-in items-start gap-2.5 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm">
+          <Gift className="mt-0.5 size-4 shrink-0 text-primary" />
+          <span>
+            {hasBooksPro ? (
+              <>
+                <span className="font-medium">Books Pro is already on.</span> Wise sync, rules,
+                receipts and your team are all yours.
+              </>
+            ) : (
+              <>
+                <span className="font-medium">Books Pro, $9/month.</span> Wise sync every day, rules
+                that sort transactions as they arrive, receipts on your transactions, and your team.
+                If you stop, your books, rules and files stay.
               </>
             )}
           </span>
@@ -270,6 +296,10 @@ export default async function BillingPage({
         </section>
       ) : null}
 
+      {onFree && !booksOn && entitlement.modules.includes("accounting") ? (
+        <FreeBooksCard slug={slug} canEdit={isOrgAdmin(ctx)} />
+      ) : null}
+
       {onFree ? (
         <section className="grid gap-5 rounded-2xl border bg-card p-5 shadow-xs sm:p-6">
           <div className="flex items-start gap-3">
@@ -277,14 +307,14 @@ export default async function BillingPage({
               <BookOpenCheck className="size-4.5" />
             </span>
             <div className="grid gap-1">
-              <h2 className="font-semibold">Your books are already started</h2>
+              <h2 className="font-semibold">When you want more</h2>
               <p className="text-muted-foreground text-sm">
-                Every invoice and payment is posted to real books as you go.{" "}
-                {readOnly.includes("accounting")
-                  ? `${readOnlyLabels(ctx.billing).join(", ")} ${readOnly.length === 1 ? "is" : "are"} read-only on free invoicing; nothing in ${readOnly.length === 1 ? "it" : "them"} is deleted. `
+                Invoicing and your books are free for good.{" "}
+                {readOnly.length
+                  ? `${readOnlyLabels(ctx.billing).join(", ")} ${readOnly.length === 1 ? "is" : "are"} read-only on the free plan; nothing in ${readOnly.length === 1 ? "it" : "them"} is deleted. `
                   : ""}
-                Move up to open your accounts, reports and bank feeds, or to Invoicing Pro for your
-                own invoice templates.
+                Books Pro brings your bank in and sorts it for you, with receipts and your team;
+                Invoicing Pro adds your own invoice templates.
               </p>
             </div>
           </div>
@@ -293,9 +323,7 @@ export default async function BillingPage({
               slug={slug}
               initialParts={
                 parsePlanParam(plan) ??
-                (ctx.enabledModules.includes("accounting")
-                  ? ["books", "invoicing_pro"]
-                  : ["invoicing_pro"])
+                (upgradePart ? [upgradePart] : booksOn ? ["books"] : ["invoicing_pro"])
               }
               initialInterval={initialInterval}
               freeNow
