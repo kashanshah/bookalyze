@@ -4889,9 +4889,12 @@ test("free invoicing: signs up with no card, its books open read-only, then move
   await expect(page.getByRole("heading", { name: "Invoicing", exact: true })).toBeVisible();
   await expect(page.getByText("Free forever · no card on file needed")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Your books are already started" })).toBeVisible();
-  // The free plan isn't offered again; Invoicing Pro is suggested.
+  // The free plan isn't offered again; Invoicing Pro comes ticked, with what it adds.
   await expect(page.getByText("Start free, no card")).toHaveCount(0);
-  await expect(page.getByText("Your own invoice designs").first()).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /^Invoicing Pro/ })).toBeChecked();
+  await expect(
+    page.getByText("Your own templates: a visual designer, or your own HTML"),
+  ).toBeVisible();
   await expect(page.getByRole("complementary", { name: "Your plan" })).toContainText(
     /Total\s*\$9 \/ month/,
   );
