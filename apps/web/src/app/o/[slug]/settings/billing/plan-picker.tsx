@@ -244,6 +244,7 @@ export function PlanPicker({
 
       <aside
         ref={summaryRef}
+        aria-label="Your plan"
         aria-live="polite"
         className="grid gap-4 rounded-2xl border bg-card p-5 shadow-xs lg:sticky lg:top-6"
       >
