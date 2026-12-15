@@ -1329,6 +1329,11 @@ another option.
   bundles are archived in both. The old Kazomo-account sandbox isn't used.
 - **Tests:** core `billing-plan.test.ts`; e2e signup (bundle from a link, untick/retick notes) and
   billing (change in the app, `?plan=reviews`); the Stripe stand-in updates subscription items.
+- **Fix (migration 0118):** the database refused `invoicing_pro_add_on`, so Books (or Seller)
+  with Invoicing Pro couldn't be saved after Stripe accepted it. The check on
+  `subscription_items` is now built from `SUBSCRIPTION_ITEM_KEYS`, which db's `billing.test.ts`
+  compares with core's `BILLING_ITEM_KEYS`; core checks every key `planItems` can ask for is in
+  the catalogue. A new item key needs both lists and a migration.
 
 ### Invoicing, PR 7: Stripe Connect Pay now (2026-11-29)
 

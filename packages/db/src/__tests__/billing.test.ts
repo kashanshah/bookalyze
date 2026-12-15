@@ -1,3 +1,4 @@
+import { BILLING_ITEM_KEYS } from "@bookalyze/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   applySubscription,
@@ -10,6 +11,7 @@ import {
 } from "../billing";
 import { createDb, type Transaction, withBillingWriter, withOrg } from "../client";
 import * as schema from "../schema";
+import { SUBSCRIPTION_ITEM_KEYS } from "../schema/billing";
 
 const ownerUrl =
   process.env.TEST_DATABASE_URL_MIGRATOR ??
@@ -130,5 +132,16 @@ describe("billing", () => {
     await expect(
       write((tx) => applySubscription(tx, update("2026-12-11T10:00:00Z", ["gold"]))),
     ).rejects.toThrow();
+  });
+
+  it("takes every item core can sell, Books with Invoicing Pro among them", async () => {
+    expect([...SUBSCRIPTION_ITEM_KEYS].sort()).toEqual([...BILLING_ITEM_KEYS].sort());
+    expect(
+      await write((tx) =>
+        applySubscription(tx, update("2026-12-12T10:00:00Z", ["books", "invoicing_pro_add_on"])),
+      ),
+    ).toBe("applied");
+    const billing = await read((tx) => getBilling(tx));
+    expect(billing.items.map((i) => i.itemKey)).toEqual(["books", "invoicing_pro_add_on"]);
   });
 });

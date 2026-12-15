@@ -40,6 +40,11 @@ function billingPolicies(name: string, orgColumn: AnyPgColumn) {
   ];
 }
 
+/**
+ * Every item key a subscription may hold: core's billing catalogue, packages and add-ons, retired
+ * ones included. The check on `subscription_items` is made from this list, so a new key in core
+ * goes here too, with a migration (`billing.test.ts` compares the two).
+ */
 export const SUBSCRIPTION_ITEM_KEYS = [
   "books",
   "seller",
@@ -47,8 +52,12 @@ export const SUBSCRIPTION_ITEM_KEYS = [
   "seller_stock",
   "seller_plus",
   "reviews_only",
+  "invoicing_free",
+  "invoicing_pro",
+  "books_invoicing_pro",
   "stock",
   "reviews",
+  "invoicing_pro_add_on",
 ] as const;
 
 /**
@@ -140,7 +149,7 @@ export const subscriptionItems = pgTable(
     uniqueIndex("subscription_items_key").on(t.organizationId, t.itemKey),
     check(
       "subscription_items_key_valid",
-      sql`${t.itemKey} in ('books', 'seller', 'seller_reviews', 'seller_stock', 'seller_plus', 'reviews_only', 'invoicing_free', 'invoicing_pro', 'books_invoicing_pro', 'stock', 'reviews')`,
+      sql`${t.itemKey} in (${sql.raw(SUBSCRIPTION_ITEM_KEYS.map((k) => `'${k}'`).join(", "))})`,
     ),
     ...billingPolicies("subscription_items", t.organizationId),
   ],
