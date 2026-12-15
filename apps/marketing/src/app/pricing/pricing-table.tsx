@@ -236,7 +236,7 @@ function Row({
     <li>
       <label
         className={cn(
-          "flex gap-3 p-5 transition-colors has-[:focus-visible]:bg-accent/60",
+          "flex gap-3 px-5 py-4 transition-colors has-[:focus-visible]:bg-accent/60",
           locked ? "cursor-default" : "cursor-pointer hover:bg-accent/40",
           on && !locked && "bg-primary/[0.03]",
         )}
@@ -271,7 +271,7 @@ function Row({
             ) : null}
           </span>
           <span className="text-muted-foreground text-sm">{forWhom}</span>
-          <ul className="mt-1 grid gap-1">
+          <ul className="mt-0.5 grid gap-0.5">
             {includes.map((point) => (
               <li key={point} className="flex items-start gap-2 text-muted-foreground text-sm">
                 <Check className="mt-0.5 size-3.5 shrink-0 text-success" strokeWidth={2.5} />

@@ -155,7 +155,7 @@ export function PlanPicker({
   }
 
   return (
-    <div className="grid items-start gap-6 pb-20 lg:grid-cols-[minmax(0,1fr)_18rem] lg:pb-0">
+    <div className="grid items-start gap-6 pb-20 lg:grid-cols-[minmax(0,1fr)_20rem] lg:pb-0">
       <div className="grid gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="grid gap-0.5">
@@ -367,7 +367,7 @@ function PartRow({
       <label
         htmlFor={id}
         className={cn(
-          "flex gap-3 p-4 transition-colors has-focus-visible:bg-muted/40 sm:p-5",
+          "flex gap-3 p-4 transition-colors has-focus-visible:bg-muted/40 sm:px-5",
           locked ? "cursor-default" : "cursor-pointer hover:bg-muted/30",
           on && !locked && "bg-primary/[0.03]",
         )}
@@ -399,7 +399,7 @@ function PartRow({
             {badge}
           </span>
           <span className="text-muted-foreground text-sm">{forWhom}</span>
-          <ul className="mt-1 grid gap-1">
+          <ul className="mt-0.5 grid gap-0.5">
             {includes.map((point) => (
               <li key={point} className="flex items-start gap-2 text-muted-foreground text-sm">
                 <Check className="mt-0.5 size-3.5 shrink-0 text-success" strokeWidth={2.5} />

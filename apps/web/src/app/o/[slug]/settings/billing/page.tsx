@@ -106,7 +106,7 @@ export default async function BillingPage({
   const blocked = readonly && readOnly.includes(readonly as never) ? moduleLabel(readonly) : null;
 
   return (
-    <div className="grid max-w-4xl gap-6">
+    <div className="grid max-w-6xl gap-6">
       {portal === "done" && owner && configured ? <SyncAfterPortal slug={slug} /> : null}
       <PageHeader
         eyebrow="Settings"

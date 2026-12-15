@@ -113,7 +113,7 @@ export default async function StartPage({
   return (
     <div className="min-h-dvh bg-sidebar">
       <header className="border-b bg-background/80 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-6">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-6">
           <Brand className="h-7" />
           <Link
             href="/"
@@ -123,7 +123,7 @@ export default async function StartPage({
           </Link>
         </div>
       </header>
-      <main className="mx-auto grid max-w-5xl gap-8 px-4 py-10 sm:px-6 lg:py-14">
+      <main className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:px-6 lg:py-14">
         <div className="fade-in-0 slide-in-from-bottom-2 animate-in duration-500">
           <p className="font-medium text-primary text-sm">Last step</p>
           <h1 className="mt-1 font-semibold text-3xl tracking-tight">
