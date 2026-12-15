@@ -1242,11 +1242,14 @@ steps and its column names; adding software is a data change in `IMPORT_SOURCES`
   Stripe's API (`createSubscription`, an idempotency key per company per minute) and records it
   at once (`syncSubscription`), so there's no Stripe page and no "authorize to charge" wording.
   Paid packages still go through Checkout; core `checkoutTerms` decides what it asks.
-- **Checkout matches the theme:** the plan picker sends the app's resolved theme and
-  `createCheckoutSession` adds `branding_settings` (card background, brand button, rounded,
-  Inter) from `CHECKOUT_BRANDING` in server/stripe.ts, hex copies of `--card`/`--primary`. If
-  Stripe rejects the branding, the session is created again without it. Card fields stay in
-  Stripe's iframe (PCI SAQ A); a theme switch while the form is open applies next time.
+- **Checkout matches the theme:** the card form is Stripe's **embedded form** (`ui_mode: form`),
+  styled in the browser by `FORM_APPEARANCE` in `embedded-checkout.tsx` (hex copies of
+  `--card`/`--foreground`/`--primary`…, `night` in dark mode, Geist) under our own plan bar, which
+  also shows Stripe's "Due today" total. It follows a theme switch while open
+  (`changeAppearance`). The full embedded page and Stripe's hosted page get `branding_settings`
+  from `CHECKOUT_BRANDING` in server/stripe.ts instead (their card panel stays white); if Stripe
+  rejects the branding, the session is created again without it. Card fields stay in Stripe's
+  iframe (PCI SAQ A).
 - **Back from Checkout:** `/start/<slug>?checkout=done` calls `syncFromStripeAction` every 3s,
   which reads the customer's subscriptions from Stripe and records them, so a slow or missing
   webhook can't leave the owner waiting. After a minute it says to reload or contact support.
@@ -2087,9 +2090,12 @@ segments lowercase-with-hyphens, or switching will treat them as IDs.
   Stripe, a failed-payment banner.
 - **Stripe** (web `server/stripe.ts`, REST, no SDK): prices by lookup key (`seller_month`…),
   customers, Checkout, portal, subscriptions, invoices, webhook signature check. A live key is
-  ignored unless `STRIPE_LIVE=true`. **The card form is on our page** (embedded Checkout,
-  `ui_mode: embedded`, that one call pinned to API `2025-03-31.basil` with Stripe.js `basil`
-  loaded from js.stripe.com by `embedded-checkout.tsx`) when `STRIPE_PUBLISHABLE_KEY` is set and
+  ignored unless `STRIPE_LIVE=true`. **The card form is on our page** (Stripe's embedded form,
+  `ui_mode: form`, that call pinned to API `2026-09-30.endive` with Stripe.js `endive` loaded
+  from js.stripe.com by `embedded-checkout.tsx`, `billing_mode: classic` like earlier
+  subscriptions; if Stripe refuses the form with a 4xx, logged `stripe.checkout_form_refused`,
+  that server falls back to the full embedded page, `ui_mode: embedded` on `2025-03-31.basil`
+  with Stripe.js `basil`) when `STRIPE_PUBLISHABLE_KEY` is set and
   pairs with the secret key's mode (`stripeKeysPair`); otherwise, and with the e2e stand-in
   (`STRIPE_API_URL`), Checkout is Stripe's hosted page. Both return to `?checkout=done`. **Webhook** `/api/stripe/webhook` (`server/billing-webhook.ts`):
   `checkout.session.completed` (reads the subscription), `customer.subscription.*` (applies it;
