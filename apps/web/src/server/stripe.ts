@@ -9,7 +9,15 @@ import { logError, logWarn } from "./log";
  * STRIPE_LIVE=true; tests point STRIPE_API_URL at a stand-in.
  */
 
-export class StripeError extends Error {}
+export class StripeError extends Error {
+  /** Stripe's HTTP status when it answered and refused; none when it couldn't be reached. */
+  constructor(
+    message: string,
+    readonly status?: number,
+  ) {
+    super(message);
+  }
+}
 
 /** The secret key, or null when billing is off (none set, or a live key without STRIPE_LIVE). */
 export function stripeKey(): string | null {
@@ -102,7 +110,10 @@ async function call<T>(
       status: response.status,
       stripeError: json?.error?.type,
     });
-    throw new StripeError("Stripe didn't accept that. Try again, or contact support.");
+    throw new StripeError(
+      "Stripe didn't accept that. Try again, or contact support.",
+      response.status,
+    );
   }
   return json;
 }
@@ -128,8 +139,9 @@ export async function createCustomer(input: { name: string; email: string; orgId
 }
 
 /**
- * Checkout's look for the app's light or dark theme: the card colour behind it, the brand
- * button and rounded corners, so the embedded form sits in the page instead of a white box.
+ * Checkout's look for the app's light or dark theme, on Stripe's own page and the full embedded
+ * page (the embedded form is styled in the browser instead): the card colour behind it, the brand
+ * button and rounded corners. Stripe keeps the card panel itself white on those pages.
  * Hex versions of `--card` and `--primary` in globals.css (Checkout takes hex only); Geist isn't
  * one of Checkout's fonts, so Inter, the closest. Stripe picks readable text colours itself.
  */
@@ -140,8 +152,21 @@ export const CHECKOUT_BRANDING = {
 
 export type CheckoutTheme = keyof typeof CHECKOUT_BRANDING;
 
-/** The version embedded Checkout's "ui_mode: embedded" is written against (Stripe.js "basil"). */
-const EMBEDDED_CHECKOUT_VERSION = "2025-03-31.basil";
+/**
+ * Stripe's embedded form (`ui_mode: "form"`, from API "dahlia"): only the payment part of
+ * Checkout, drawn by Stripe.js "endive" in the app's colours under our own plan summary
+ * (embedded-checkout.tsx). Stripe still treats the form as a beta for some accounts, so when it
+ * refuses one, the session is made as the full embedded page instead, as before.
+ */
+const FORM_CHECKOUT_VERSION = "2026-09-30.endive";
+/** The full embedded page ("ui_mode: embedded", Stripe.js "basil"): the fallback. */
+const EMBEDDED_PAGE_VERSION = "2025-03-31.basil";
+
+/** Set once Stripe refuses the form, so this server stops asking until it restarts. */
+let formRefused = false;
+
+/** Where the card is taken: Stripe's embedded form, its full embedded page, or its own page. */
+export type CheckoutUi = "form" | "page" | "hosted";
 
 export async function createCheckoutSession(input: {
   customerId: string;
@@ -165,14 +190,17 @@ export async function createCheckoutSession(input: {
   page:
     | { embedded: true; returnUrl: string }
     | { embedded: false; successUrl: string; cancelUrl: string };
-}) {
-  const where = input.page.embedded
-    ? {
-        ui_mode: "embedded",
-        // Stripe fills in the session; the app doesn't need it, but Stripe wants the placeholder.
-        return_url: `${input.page.returnUrl}${input.page.returnUrl.includes("?") ? "&" : "?"}session_id={CHECKOUT_SESSION_ID}`,
-      }
-    : { success_url: input.page.successUrl, cancel_url: input.page.cancelUrl };
+}): Promise<{ id: string; url: string | null; client_secret: string | null; ui: CheckoutUi }> {
+  type Session = { id: string; url: string | null; client_secret: string | null };
+  const subscriptionData = {
+    metadata: {
+      organization_id: input.orgId,
+      ...(input.replacesSubscriptionId
+        ? { replaces_subscription: input.replacesSubscriptionId }
+        : {}),
+    },
+    ...(input.trialEnd ? { trial_end: input.trialEnd } : {}),
+  };
   const params = {
     mode: "subscription",
     customer: input.customerId,
@@ -180,37 +208,65 @@ export async function createCheckoutSession(input: {
     line_items: input.priceIds.map((price) => ({ price, quantity: 1 })),
     payment_method_collection: input.paymentMethodCollection,
     metadata: { organization_id: input.orgId },
-    subscription_data: {
-      metadata: {
-        organization_id: input.orgId,
-        ...(input.replacesSubscriptionId
-          ? { replaces_subscription: input.replacesSubscriptionId }
-          : {}),
-      },
-      ...(input.trialEnd ? { trial_end: input.trialEnd } : {}),
-    },
-    ...where,
+    subscription_data: subscriptionData,
   };
-  const version = input.page.embedded ? EMBEDDED_CHECKOUT_VERSION : undefined;
-  type Session = { id: string; url: string | null; client_secret: string | null };
-  if (!input.theme) return call<Session>("POST", "/v1/checkout/sessions", params, version);
+  // Stripe fills in the session; the app doesn't need it, but Stripe wants the placeholder.
+  const returnUrl = input.page.embedded
+    ? `${input.page.returnUrl}${input.page.returnUrl.includes("?") ? "&" : "?"}session_id={CHECKOUT_SESSION_ID}`
+    : null;
+
+  if (input.page.embedded && !formRefused) {
+    try {
+      const session = await call<Session>(
+        "POST",
+        "/v1/checkout/sessions",
+        {
+          ...params,
+          // Billed like the subscriptions made before the form (newer APIs default to flexible).
+          subscription_data: { ...subscriptionData, billing_mode: { type: "classic" } },
+          ui_mode: "form",
+          return_url: returnUrl,
+        },
+        FORM_CHECKOUT_VERSION,
+      );
+      return { ...session, ui: "form" };
+    } catch (error) {
+      // Refused (a 4xx: not enabled for the account): the full page below. Anything else stops.
+      if (!(error instanceof StripeError) || !error.status || error.status >= 500) throw error;
+      formRefused = true;
+      logWarn("stripe.checkout_form_refused", { status: error.status });
+    }
+  }
+
+  const where = input.page.embedded
+    ? { ui_mode: "embedded", return_url: returnUrl }
+    : { success_url: input.page.successUrl, cancel_url: input.page.cancelUrl };
+  const ui: CheckoutUi = input.page.embedded ? "page" : "hosted";
+  const version = input.page.embedded ? EMBEDDED_PAGE_VERSION : undefined;
+  const pageParams = { ...params, ...where };
+  if (!input.theme) {
+    const session = await call<Session>("POST", "/v1/checkout/sessions", pageParams, version);
+    return { ...session, ui };
+  }
   const branding = {
     ...CHECKOUT_BRANDING[input.theme],
     border_style: "rounded",
     font_family: "inter",
   };
   try {
-    return await call<Session>(
+    const session = await call<Session>(
       "POST",
       "/v1/checkout/sessions",
-      { ...params, branding_settings: branding },
+      { ...pageParams, branding_settings: branding },
       version,
     );
+    return { ...session, ui };
   } catch (error) {
     // Looks are never worth a failed payment: without them, Checkout uses the dashboard's.
     if (!(error instanceof StripeError)) throw error;
     logWarn("stripe.branding_rejected", { theme: input.theme });
-    return call<Session>("POST", "/v1/checkout/sessions", params, version);
+    const session = await call<Session>("POST", "/v1/checkout/sessions", pageParams, version);
+    return { ...session, ui };
   }
 }
 

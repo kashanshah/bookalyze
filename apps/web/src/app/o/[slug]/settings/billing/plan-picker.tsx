@@ -85,9 +85,14 @@ export function PlanPicker({
   const [pkg, setPkg] = useState<PackageKey>(
     offered.includes(suggested) ? suggested : (offered[0] ?? "books"),
   );
-  const [clientSecret, setClientSecret] = useState<string | null>(null);
-  // Checkout is styled for the theme it opens in (server/stripe.ts CHECKOUT_BRANDING).
+  const [checkout, setCheckout] = useState<{ clientSecret: string; ui: "form" | "page" } | null>(
+    null,
+  );
+  const [dueToday, setDueToday] = useState<string | null>(null);
+  // Checkout matches the app's theme: the embedded form follows it live, Stripe's pages get it
+  // when they open (server/stripe.ts CHECKOUT_BRANDING).
   const { resolvedTheme } = useTheme();
+  const theme = resolvedTheme === "dark" ? "dark" : "light";
   const [pending, start] = useTransition();
   const total = selectionTotal({ package: pkg, interval });
   const per = interval === "year" ? "year" : "month";
@@ -97,7 +102,7 @@ export function PlanPicker({
     ? (["invoicing", "books"] as const)
     : (["books", "invoicing"] as const);
 
-  if (clientSecret && publishableKey) {
+  if (checkout && publishableKey) {
     return (
       <div className="fade-in-0 grid animate-in gap-4 duration-300">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/30 px-4 py-3">
@@ -114,13 +119,31 @@ export function PlanPicker({
                 </>
               )}
             </span>
+            {dueToday ? (
+              <span className="block text-muted-foreground">
+                Due today: <span className="text-foreground tabular-nums">{dueToday}</span>
+              </span>
+            ) : null}
           </p>
-          <Button variant="outline" size="sm" onClick={() => setClientSecret(null)}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setCheckout(null);
+              setDueToday(null);
+            }}
+          >
             <ArrowLeft className="rtl:rotate-180" />
             Change plan
           </Button>
         </div>
-        <EmbeddedCheckout publishableKey={publishableKey} clientSecret={clientSecret} />
+        <EmbeddedCheckout
+          publishableKey={publishableKey}
+          clientSecret={checkout.clientSecret}
+          ui={checkout.ui}
+          theme={theme}
+          onDueToday={setDueToday}
+        />
       </div>
     );
   }
@@ -196,7 +219,7 @@ export function PlanPicker({
               const result = await startCheckoutAction(slug, {
                 package: pkg,
                 interval,
-                theme: resolvedTheme === "dark" ? "dark" : "light",
+                theme,
               });
               if (!result.ok) {
                 toast.error(result.message);
@@ -207,8 +230,9 @@ export function PlanPicker({
                 toast.success("You're on free invoicing.");
                 window.location.assign(`/o/${slug}`);
               } else if ("url" in result) window.location.assign(result.url);
-              else if (publishableKey) setClientSecret(result.clientSecret);
-              else toast.error("The card form isn't set up. Reload the page and try again.");
+              else if (publishableKey) {
+                setCheckout({ clientSecret: result.clientSecret, ui: result.ui });
+              } else toast.error("The card form isn't set up. Reload the page and try again.");
             })
           }
         >

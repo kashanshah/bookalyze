@@ -32,7 +32,8 @@ export type BillingResult = { ok: true; url: string } | { ok: false; message: st
 
 /** Checkout on our page (a client secret for Stripe's form) or on Stripe's (a URL). */
 export type CheckoutResult =
-  | { ok: true; clientSecret: string }
+  /** "form": Stripe's embedded form; "page": its full embedded page, when the form is refused. */
+  | { ok: true; clientSecret: string; ui: "form" | "page" }
   | { ok: true; url: string }
   /** Free invoicing: started straight away, with no payment page. */
   | { ok: true; started: true }
@@ -156,7 +157,9 @@ export async function startCheckoutAction(slug: string, input: unknown): Promise
       interval: choice.interval,
       fromFreeInvoicing: upgradingFromFree,
     });
-    if (embedded && session.client_secret) return { ok: true, clientSecret: session.client_secret };
+    if (session.ui !== "hosted" && session.client_secret) {
+      return { ok: true, clientSecret: session.client_secret, ui: session.ui };
+    }
     if (session.url) return { ok: true, url: session.url };
     return {
       ok: false,
