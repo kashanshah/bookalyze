@@ -19,7 +19,7 @@ import {
   TEMPLATES,
 } from "@/content/invoicing";
 import { formatMoney, paperTotals, sampleDocument } from "@/lib/invoice";
-import { INVOICING_SIGN_UP_URL } from "@/lib/site";
+import { INVOICING_SIGN_UP_URL, PRO_SIGN_UP_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Free invoicing software: invoices, quotes and every document",
@@ -506,9 +506,13 @@ export default function InvoicingPage() {
                   </li>
                 ))}
               </ul>
+              <ButtonLink href={PRO_SIGN_UP_URL} variant="inverse" size="lg" className="sm:w-fit">
+                Start with Invoicing Pro
+                <ArrowRight className="rtl:rotate-180" />
+              </ButtonLink>
               <p className="text-primary-foreground/85 text-sm leading-6">
-                With the accounting: Books + Invoicing Pro, {dollars(BOOKS_PRO.monthly)} a month.
-                Included in Seller Plus.{" "}
+                With the accounting: Books and Invoicing Pro, {dollars(BOOKS_PRO.monthly)} a month
+                together. Included when you take everything.{" "}
                 <Link href="/pricing" className="font-medium underline underline-offset-4">
                   Compare plans
                 </Link>

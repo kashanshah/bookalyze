@@ -376,7 +376,7 @@ export const FEATURES: readonly Feature[] = [
         body: "Stripe's own fees always apply. Bookalyze's share depends on your plan.",
         points: [
           "Free invoicing: a 1% platform fee on each card payment",
-          "Invoicing Pro, Books + Invoicing Pro and Seller Plus: no platform fee",
+          "With Invoicing Pro: no platform fee",
           "Recorded payments and bank transfers: never a fee",
         ],
       },
@@ -473,7 +473,7 @@ export const FEATURES: readonly Feature[] = [
       },
       {
         q: "Can I use it without the accounting?",
-        a: "Yes. Review requests only is its own plan: connect your Amazon store, its orders come in, and you ask for reviews. The books and settlements aren't included until you want them.",
+        a: "Yes. Tick only Review requests ($9 a month): connect your Amazon store, its orders come in, and you ask for reviews. The books and settlements aren't included until you tick them.",
       },
       {
         q: "Will a buyer who got a refund be asked?",
@@ -1143,7 +1143,7 @@ export const FEATURES: readonly Feature[] = [
     faq: [
       {
         q: "Is the price per company?",
-        a: "Yes. Each company has its own plan, so a side business can stay on Books while the main one is on Seller Plus.",
+        a: "Yes. Each company has its own plan, so a side business can have just Books while the main one has everything.",
       },
     ],
     guides: ["create-your-company", "invite-your-team", "compliance-calendar"],

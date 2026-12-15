@@ -88,11 +88,14 @@ export function OnboardingForm({
   countries,
   currencies,
   plan = null,
+  carry = "",
 }: {
   countries: CountryOption[];
   currencies: CurrencyOption[];
   /** "invoicing": the free invoicing sign-up, with fewer questions. */
   plan?: "invoicing" | null;
+  /** The plan from the website (`plan=…&billing=…`), for the plan picker after this. */
+  carry?: string;
 }) {
   const STEPS: readonly (typeof ALL_STEPS)[number][] = plan ? INVOICING_STEPS : ALL_STEPS;
   /** The step a field is on; a field on a skipped step (the financial year) goes to the first. */
@@ -254,6 +257,7 @@ export function OnboardingForm({
 
       <div className="min-w-0">
         {plan ? <input type="hidden" name="plan" value={plan} /> : null}
+        {carry ? <input type="hidden" name="carry" value={carry} /> : null}
         <div className="mb-6 flex items-center gap-3">
           <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <current.icon className="size-5" />

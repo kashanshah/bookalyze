@@ -17,7 +17,11 @@ Cursor, Copilot…).
     security@amazon.com within 24 hours): [`docs/SECURITY.md`](SECURITY.md).
   - The public site, pricing, billing and support tickets (in progress): [`docs/GROWTH-PLAN.md`](GROWTH-PLAN.md).
 
-_Last updated: 2026-12-13, Transactions' Status filter gained "Has a receipt" / "No receipt"
+_Last updated: 2026-12-15, the plan checklist (branch `plan-checklist`): the plan picker, `/start`
+and the site's Pricing page are one checklist (free invoicing always in; Books, Marketplaces, Stock
+and cost of goods, Review requests, Invoicing Pro) with a sticky "Your plan" summary, built on
+core `billing/plan.ts` (see "Plan checklist" below); plans change in the app, links tick parts with
+`?plan=`/`?billing=`, and the site's buttons use them. Before that, 2026-12-13, Transactions' Status filter gained "Has a receipt" / "No receipt"
 (branch `claude/transaction-receipt-filters`; a receipt is any ready file attached to the entry),
 and its choices are now grouped (`TRANSACTION_STATUS_GROUPS` in `packages/db/src/transactions.ts`:
 Review, Receipts, To sort out): any choice within a group, and every group with a choice, so
@@ -1286,6 +1290,45 @@ steps and its column names; adding software is a data change in `IMPORT_SOURCES`
   marketing `pricing.test.ts` checks every sold package is on the site; e2e
   "free invoicing: signs up with no card…" (the Stripe stand-in now has the invoicing prices,
   shows "No card needed" for `if_required` at $0, and cancels subscriptions).
+
+### Plan checklist (2026-12-15, branch `plan-checklist`)
+
+Replaces the nine package cards with one checklist, so nothing ticked is lost when you look at
+another option.
+
+- **Core** (`packages/core/src/billing/plan.ts`): `PlanPart` (books, marketplaces, stock, reviews,
+  invoicing_pro) with `PLAN_PART_INFO` (name, who it's for, what's included, what it needs,
+  modules). `togglePart` adds what a part needs and removes what needs it; `toggleNote` words it.
+  `planItems` maps a choice to Stripe items reusing today's prices: none → `invoicing_free`;
+  Books → `books`; + Marketplaces → `seller`; + Stock → `stock` add-on; + Reviews → `reviews`
+  add-on ($5), or `reviews_only` ($9) without Marketplaces; Marketplaces + Stock + Reviews →
+  `seller_plus` ($29, Invoicing Pro included); Invoicing Pro → `invoicing_pro_add_on` ($6/$60,
+  new) with Books, else `invoicing_pro` ($9). `planSummary` (lines, bundle saving, total) equals
+  the Stripe items' total for all 32 choices (tested). `partsFromModules` reads a plan back.
+- **Links:** `parsePlanParam`/`planParam` (`?plan=stock,reviews`, `invoicing-pro`, `seller`,
+  `invoicing` for free) and `parseBillingParam`. The plan rides through sign-up (chips "You're
+  starting with…"), sign-in, `/`, onboarding (hidden `carry`) and `/start`, or straight to Plan
+  and billing for a signed-in user. The site's `signUpUrl(parts)`: feature pages tick their part,
+  marketplace/seller/online-store pages Marketplaces, Invoicing Pro cards `invoicing-pro`, Pricing
+  whatever the visitor ticked.
+- **Checkout and changes** (`settings/billing/actions.ts`): Checkout takes several prices. A
+  company with a paid plan changes it in the app ("Change your plan"):
+  `changeSubscriptionPrices` keeps matching items, deletes the rest and adds new ones with
+  prorations. Stripe's portal can't switch a subscription with several items, so it's for the
+  card, invoices and cancelling now.
+- **Retired bundles:** `seller_reviews`, `seller_stock` and `books_invoicing_pro` aren't sold
+  any more (the checklist builds them from Seller/Books plus an add-on). They stay in
+  `BILLING_PACKAGES` so old subscriptions still read; their Stripe products and prices are
+  archived. Removed with them: `SOLD_PACKAGE_KEYS`, `INVOICING_PACKAGE_KEYS`, `selectionTotal`,
+  `suggestedSelection`, `LEGACY_ADD_ONS`; the site's `content/pricing.ts` is down to `PEGGED`,
+  and its structured-data offers and llms price list come from core's `PLAN_PART_INFO`.
+- **Stripe** (Bookalyze account `acct_1UT0H36Z4TTkZuGK`, live and test mode, 2026-12-15): the
+  18 active prices are exactly the lookup keys `planItems` can ask for (books, seller,
+  seller_plus, reviews_only, invoicing_free, invoicing_pro, and the add-ons stock $8/$80,
+  reviews $5/$50, invoicing_pro_add_on $6/$60; checked for all 32 choices). The three retired
+  bundles are archived in both. The old Kazomo-account sandbox isn't used.
+- **Tests:** core `billing-plan.test.ts`; e2e signup (bundle from a link, untick/retick notes) and
+  billing (change in the app, `?plan=reviews`); the Stripe stand-in updates subscription items.
 
 ### Invoicing, PR 7: Stripe Connect Pay now (2026-11-29)
 

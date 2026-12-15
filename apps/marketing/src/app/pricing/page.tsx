@@ -6,14 +6,14 @@ import { Faq, type Question } from "@/components/faq";
 import { JsonLd } from "@/components/json-ld";
 import { Checklist, Section, SectionHeading } from "@/components/section";
 import { publishedReviews } from "@/lib/reviews";
-import { CONTACT_EMAIL } from "@/lib/site";
+import { CONTACT_EMAIL, SELLER_SIGN_UP_URL } from "@/lib/site";
 import { breadcrumbs, softwareApplication } from "@/lib/structured-data";
 import { PricingTable } from "./pricing-table";
 
 export const metadata: Metadata = {
   title: "Pricing",
   description:
-    "Simple monthly packages per company: Books $9, Seller $19, Seller Plus $29, Amazon review requests on their own for $9, and invoicing free forever (Invoicing Pro $9). Unlimited users, orders and marketplaces. 30 days free; cancel any time.",
+    "Tick what each company uses: invoicing free forever, Books $9, Marketplaces +$10, Stock +$8, Review requests +$5 ($9 on their own) and Invoicing Pro +$6. Everything for $29. Unlimited users, orders and marketplaces. 30 days free; cancel any time.",
   alternates: { canonical: "/pricing" },
 };
 
@@ -41,7 +41,7 @@ const FAQ: Question[] = [
   },
   {
     q: "Is invoicing really free?",
-    a: "Yes. Invoicing on its own is $0 for good and needs no card: every kind of document, six templates, email, reminders, recurring invoices and Pay now (with a 1% platform fee on card payments). Every paid plan includes it too. Invoicing Pro ($9 a month, $15 with Books, included in Seller Plus) adds your own templates, no badge, no platform fee and the extras for sending a lot of invoices.",
+    a: "Yes. Invoicing on its own is $0 for good and needs no card: every kind of document, six templates, email, reminders, recurring invoices and Pay now (with a 1% platform fee on card payments). Every paid plan includes it too. Invoicing Pro ($9 a month on its own, $6 more with Books, and included when you tick Marketplaces, Stock and Review requests) adds your own templates, no badge, no platform fee and the extras for sending a lot of invoices.",
   },
   {
     q: "Can I invoice from ChatGPT or Claude on the free plan?",
@@ -58,15 +58,15 @@ const FAQ: Question[] = [
   },
   {
     q: "Can I buy only review requests?",
-    a: "Yes. Review requests only is $9 a month per company: connect your Amazon store, its orders come in, and you send Amazon's own review requests by hand, in bulk or automatically. It doesn't include the books or settlements. If you want those later, move to Seller + Reviews or Seller Plus, and your requests carry on.",
+    a: "Yes. Review requests only is $9 a month per company: connect your Amazon store, its orders come in, and you send Amazon's own review requests by hand, in bulk or automatically. It doesn't include the books or settlements. If you want those later, tick Books and Marketplaces, and your requests carry on (review requests then cost $5).",
   },
   {
-    q: "What happens if I move to a smaller package?",
-    a: "Only what the smaller package doesn't include stops: the rest keeps working exactly as before. You can switch plans any time in Plan and billing. What you drop becomes read-only, never deleted: its numbers stay in your reports and exports, and everything comes back as it was if you add it again.",
+    q: "What happens if I untick something later?",
+    a: "Only what you untick stops: the rest keeps working exactly as before. You can change what's ticked any time in Plan and billing, and Stripe charges or credits the difference. What you drop becomes read-only, never deleted: its numbers stay in your reports and exports, and everything comes back as it was if you add it again.",
   },
   {
     q: "Is the price per company?",
-    a: "Yes. Each company you run has its own plan, so a Canadian corporation can be on Seller Plus while a side business stays on Books.",
+    a: "Yes. Each company you run has its own plan, so a Canadian corporation can have everything ticked while a side business has just Books.",
   },
   {
     q: "Which currency am I charged in?",
@@ -109,8 +109,8 @@ export default async function PricingPage() {
           <SectionHeading
             as="h1"
             eyebrow="Pricing"
-            title="One simple price per company. 30 days free."
-            lead="Packages of modules that work together. Pay for what each business uses; move to a smaller package and the rest keeps working."
+            title="Tick what you use. 30 days free."
+            lead="Invoicing is free. Add the books, your marketplaces, stock and review requests as each business needs them, and untick any time: the rest keeps working."
           />
         </div>
         <div className="fade-in-0 slide-in-from-bottom-6 animate-in fill-mode-both delay-150 duration-700">
@@ -130,7 +130,7 @@ export default async function PricingPage() {
       </Section>
 
       <div className="pt-20 sm:pt-28">
-        <ClosingCta title="Start with your first company" />
+        <ClosingCta title="Start with your first company" href={SELLER_SIGN_UP_URL} />
       </div>
     </>
   );

@@ -10,7 +10,7 @@ import { PainsGrid } from "@/components/pains";
 import { Section, SectionHeading } from "@/components/section";
 import { COUNTRIES, country } from "@/content/countries";
 import { marketplace } from "@/content/marketplaces";
-import { SIGN_UP_URL } from "@/lib/site";
+import { SELLER_SIGN_UP_URL } from "@/lib/site";
 import { breadcrumbs } from "@/lib/structured-data";
 
 export function generateStaticParams() {
@@ -66,7 +66,7 @@ export default async function CountryPage({ params }: { params: Promise<{ countr
             Books in {c.currencyName} ({c.currency}), or in any main currency you choose.
           </p>
           <div className="flex flex-wrap gap-3">
-            <ButtonLink href={SIGN_UP_URL} size="lg">
+            <ButtonLink href={SELLER_SIGN_UP_URL} size="lg">
               Start free
               <ArrowRight className="rtl:rotate-180" />
             </ButtonLink>
@@ -143,7 +143,7 @@ export default async function CountryPage({ params }: { params: Promise<{ countr
       ) : null}
 
       <div className="pt-20 sm:pt-28">
-        <ClosingCta />
+        <ClosingCta href={SELLER_SIGN_UP_URL} />
       </div>
     </>
   );

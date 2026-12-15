@@ -1,4 +1,10 @@
-import { INVOICING_PACKAGE_KEYS, suggestedSelection } from "@bookalyze/core";
+import {
+  PLAN_PART_INFO,
+  parseBillingParam,
+  parsePlanParam,
+  partsFromModules,
+  planParam,
+} from "@bookalyze/core";
 import {
   ArrowRight,
   BadgeCheck,
@@ -23,18 +29,19 @@ export const metadata: Metadata = { title: "Choose your plan" };
 /**
  * The last step of setting up a company: choose a plan in Stripe Checkout. A paid plan takes a
  * card, and an owner's first company is free for 30 days; free invoicing takes none. The company
- * opens once Stripe confirms. `?plan=invoicing` (the free invoicing sign-up, or "Just invoicing")
- * starts on the free plan.
+ * opens once Stripe confirms. `?plan=` ticks the parts a link asked for (`?plan=reviews`, from the
+ * website through sign-up and onboarding); `?plan=invoicing` (the free invoicing sign-up, or
+ * "Just invoicing") ticks none.
  */
 export default async function StartPage({
   params,
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ checkout?: string; plan?: string }>;
+  searchParams: Promise<{ checkout?: string; plan?: string; billing?: string }>;
 }) {
   const { slug } = await params;
-  const { checkout, plan } = await searchParams;
+  const { checkout, plan, billing } = await searchParams;
   const ctx = await getOrgContext(slug);
   if (ctx.billing.entitlement.mode !== "needs_card") redirect(`/o/${slug}`);
   const owner = ctx.role === "owner";
@@ -44,9 +51,16 @@ export default async function StartPage({
   const chargeOn = day.format(new Date(Date.now() + days * 86_400_000));
   // The last free day, as Plan and billing shows it.
   const lastFreeDay = day.format(new Date(Date.now() + (days - 1) * 86_400_000));
-  const suggested =
-    plan === "invoicing" ? "invoicing_free" : suggestedSelection(ctx.enabledModules);
-  const invoicingFirst = INVOICING_PACKAGE_KEYS.includes(suggested);
+  const fromLink = parsePlanParam(plan);
+  const initialParts = fromLink ?? partsFromModules(ctx.enabledModules);
+  // Free invoicing, or Invoicing Pro on its own: the invoicing sign-up.
+  const invoicingFirst = initialParts.every((p) => p === "invoicing_pro");
+  // What the link ticked, by name ("Books, Marketplaces and Stock"), for the intro.
+  const askedNames = (fromLink ?? []).map((p) => PLAN_PART_INFO[p].name);
+  const asked =
+    askedNames.length > 1
+      ? `${askedNames.slice(0, -1).join(", ")} and ${askedNames.at(-1)}`
+      : (askedNames[0] ?? "");
   const points = invoicingFirst
     ? [
         {
@@ -116,11 +130,13 @@ export default async function StartPage({
             Choose a plan for {ctx.org.name}
           </h1>
           <p className="mt-2 max-w-2xl text-muted-foreground">
-            {invoicingFirst
-              ? "Start on free invoicing, or pick a plan with your books or your own templates."
-              : days
-                ? `Try everything free for ${days} days. Stripe keeps your card safe; we never see it.`
-                : "Stripe keeps your card safe; we never see it. People, orders and marketplaces are unlimited."}
+            {asked && !invoicingFirst
+              ? `We've ticked ${asked} for you. Add anything else you need, or untick what you don't.`
+              : invoicingFirst
+                ? "Start on free invoicing, or pick a plan with your books or your own templates."
+                : days
+                  ? `Try everything free for ${days} days. Stripe keeps your card safe; we never see it.`
+                  : "Stripe keeps your card safe; we never see it. People, orders and marketplaces are unlimited."}
           </p>
         </div>
 
@@ -168,9 +184,11 @@ export default async function StartPage({
         <section className="fade-in-0 grid animate-in gap-4 rounded-2xl border bg-card fill-mode-both p-5 shadow-xs delay-150 duration-500 sm:p-6">
           {owner ? (
             <PlanPicker
-              key={suggested}
+              key={planParam(initialParts)}
               slug={slug}
-              suggested={suggested}
+              initialParts={initialParts}
+              initialInterval={parseBillingParam(billing) ?? "month"}
+              chargeOn={days ? chargeOn : null}
               canBuy
               publishableKey={stripePublishableKey()}
               cta={days ? `Start ${days} days free` : "Continue to payment"}

@@ -24,6 +24,7 @@ const PRICES = Object.entries({
   books_invoicing_pro: [1500, 15000],
   stock: [800, 8000],
   reviews: [500, 5000],
+  invoicing_pro_add_on: [600, 6000],
 }).flatMap(([key, [month, year]]) => [
   { id: `price_${key}_month`, lookup_key: `${key}_month`, unit_amount: month, interval: "month" },
   { id: `price_${key}_year`, lookup_key: `${key}_year`, unit_amount: year, interval: "year" },
@@ -305,6 +306,28 @@ createServer(async (req, res) => {
     return sub
       ? json(res, 200, subscriptionObject(sub))
       : json(res, 404, { error: { message: "No such subscription" } });
+  }
+  // Changing a plan in the app: items removed (`deleted`) and prices added, in one call. The
+  // updated event follows the reply, as Stripe's does.
+  if (match && req.method === "POST") {
+    const sub = subscriptions.get(match[1]);
+    if (!sub) return json(res, 404, { error: { message: "No such subscription" } });
+    let items = sub.items;
+    for (const change of list(form.items)) {
+      if (change.deleted === "true") items = items.filter((i) => i.id !== change.id);
+      else {
+        const price = PRICES.find((p) => p.id === change.price);
+        if (!price) return json(res, 400, { error: { message: "No such price" } });
+        items = [...items, { id: next("si"), price }];
+      }
+    }
+    const intervals = new Set(items.map((i) => i.price.interval));
+    if (!items.length || intervals.size > 1) {
+      return json(res, 400, { error: { message: "Items must share one interval" } });
+    }
+    sub.items = items;
+    setTimeout(() => sendEvent("customer.subscription.updated", subscriptionObject(sub)), 50);
+    return json(res, 200, subscriptionObject(sub));
   }
   // Cancelling now (free invoicing replaced by a paid plan). The deleted event follows the reply,
   // as Stripe's does.

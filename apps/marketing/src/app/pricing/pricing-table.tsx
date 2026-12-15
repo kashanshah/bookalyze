@@ -1,242 +1,292 @@
 "use client";
 
-import { ArrowRight, ReceiptText, Star } from "lucide-react";
-import { useState } from "react";
-import { ButtonLink } from "@/components/button";
-import { Checklist } from "@/components/section";
 import {
-  BOOKS_INVOICING_PRO,
-  INVOICING_FREE,
-  INVOICING_PRO,
-  type Interval,
-  PACKAGES,
-  PEGGED,
-  REVIEWS_ONLY,
-  SELLER_EXTRAS,
-} from "@/content/pricing";
-import { cn, INVOICING_SIGN_UP_URL, SIGN_UP_URL } from "@/lib/site";
+  FREE_INVOICING_INFO,
+  isBundle,
+  normalizeParts,
+  PLAN_PART_INFO,
+  PLAN_PARTS,
+  type PlanPart,
+  partPrice,
+  planSummary,
+  toggleNote,
+  togglePart,
+} from "@bookalyze/core";
+import { ArrowRight, Check, CircleCheck, Info } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ButtonLink } from "@/components/button";
+import { type Interval, PEGGED } from "@/content/pricing";
+import { cn, signUpUrl } from "@/lib/site";
+
+const dollars = (amount: string) => `$${amount.replace(/\.00$/, "")}`;
+const list = (names: string[]) =>
+  names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+const names = (parts: PlanPart[]) => parts.map((p) => PLAN_PART_INFO[p].name);
 
 /**
- * The three main packages, Review requests on its own, Invoicing (free) and Invoicing Pro, and
- * the packages in between, monthly or yearly. Prices are per company.
+ * The plan builder, as the app has it: free invoicing always in, the rest ticked like a
+ * checklist, and a summary beside it. "Start" signs up with the same ticks
+ * (`/sign-up?plan=…`), so the app's plan picker opens on them. Prices and rules come from the
+ * app's own billing (`@bookalyze/core`), so the two can't drift apart.
  */
 export function PricingTable() {
+  const [parts, setParts] = useState<PlanPart[]>(() => normalizeParts(["marketplaces"]));
   const [interval, setInterval] = useState<Interval>("month");
-  const price = (p: { monthly: number; yearly: number }) =>
-    interval === "month" ? p.monthly : p.yearly;
+  const [note, setNote] = useState<string | null>(null);
+  const summary = useMemo(() => planSummary(parts, interval), [parts, interval]);
   const per = interval === "month" ? "a month" : "a year";
-  const local = (usd: number) =>
-    PEGGED.map((c) => `${c.code} ${Math.round(usd * c.perUsd).toLocaleString("en-US")}`).join(
-      " · ",
-    );
+  const free = summary.total === "0.00";
+  const local = (usd: string) =>
+    PEGGED.map(
+      (c) => `${c.code} ${Math.round(Number(usd) * c.perUsd).toLocaleString("en-US")}`,
+    ).join(" · ");
+
+  function toggle(part: PlanPart) {
+    const next = togglePart(parts, part);
+    setParts(next.parts);
+    setNote(toggleNote(part, next));
+  }
 
   return (
-    <div className="grid gap-10">
-      <div className="flex justify-center">
-        <fieldset className="inline-flex gap-1 rounded-xl border bg-card p-1 shadow-xs">
-          <legend className="sr-only">Billing period</legend>
-          {(
-            [
-              { id: "month", label: "Monthly" },
-              { id: "year", label: "Yearly · 2 months free" },
-            ] as const
-          ).map((o) => (
-            <label
-              key={o.id}
-              className={cn(
-                "cursor-pointer rounded-lg px-4 py-2 font-medium text-sm transition-colors has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-primary/30",
-                interval === o.id
-                  ? "bg-primary text-primary-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <input
-                type="radio"
-                name="interval"
-                value={o.id}
-                checked={interval === o.id}
-                onChange={() => setInterval(o.id)}
-                className="sr-only"
+    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid gap-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="grid gap-0.5">
+            <h2 className="font-semibold text-lg">Choose what your company uses</h2>
+            <p className="text-muted-foreground text-sm">
+              Per company. Unlimited users, orders and marketplaces.
+            </p>
+          </div>
+          <fieldset className="inline-flex gap-1 rounded-xl border bg-card p-1 shadow-xs">
+            <legend className="sr-only">Billing period</legend>
+            {(
+              [
+                { id: "month", label: "Monthly" },
+                { id: "year", label: "Yearly · 2 months free" },
+              ] as const
+            ).map((o) => (
+              <label
+                key={o.id}
+                className={cn(
+                  "cursor-pointer rounded-lg px-4 py-2 font-medium text-sm transition-colors has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-primary/30",
+                  interval === o.id
+                    ? "bg-primary text-primary-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <input
+                  type="radio"
+                  name="interval"
+                  value={o.id}
+                  checked={interval === o.id}
+                  onChange={() => setInterval(o.id)}
+                  className="sr-only"
+                />
+                {o.label}
+              </label>
+            ))}
+          </fieldset>
+        </div>
+
+        <ul className="divide-y overflow-hidden rounded-2xl border bg-card shadow-xs">
+          <Row
+            name={FREE_INVOICING_INFO.name}
+            forWhom={FREE_INVOICING_INFO.forWhom}
+            includes={FREE_INVOICING_INFO.includes}
+            on
+            locked
+            tag="Always included"
+            price={<span className="font-semibold text-success">Free</span>}
+          />
+          {PLAN_PARTS.map((part) => {
+            const info = PLAN_PART_INFO[part];
+            const inBundle = part === "invoicing_pro" && isBundle(parts);
+            const missing = info.needs.filter((n) => !parts.includes(n));
+            const hint = inBundle
+              ? "Included with Marketplaces, Stock and Review requests"
+              : part === "reviews"
+                ? parts.includes("marketplaces")
+                  ? "With Marketplaces"
+                  : `On its own, or ${dollars(partPrice("reviews", ["marketplaces"], interval))} with Marketplaces`
+                : part === "invoicing_pro"
+                  ? parts.includes("books")
+                    ? "With Books"
+                    : `On its own, or ${dollars(partPrice("invoicing_pro", ["books"], interval))} with Books`
+                  : missing.length
+                    ? `Adds ${list(names(missing))}`
+                    : null;
+            return (
+              <Row
+                key={part}
+                name={info.name}
+                forWhom={info.forWhom}
+                includes={info.includes}
+                on={parts.includes(part)}
+                locked={inBundle}
+                onToggle={() => toggle(part)}
+                hint={hint}
+                price={
+                  inBundle ? (
+                    <span className="font-semibold text-success">Included</span>
+                  ) : (
+                    <span className="font-semibold tabular-nums">
+                      +{dollars(partPrice(part, parts, interval))}
+                    </span>
+                  )
+                }
               />
-              {o.label}
-            </label>
-          ))}
-        </fieldset>
-      </div>
-
-      <div className="grid gap-5 lg:grid-cols-3">
-        {PACKAGES.map((p) => (
-          <article
-            key={p.id}
-            aria-label={p.name}
-            className={cn(
-              "relative flex flex-col gap-6 rounded-3xl border bg-card p-7 shadow-xs",
-              p.highlight && "border-primary shadow-primary/10 shadow-xl",
-            )}
-          >
-            {p.highlight ? (
-              <span className="absolute start-7 -top-3 rounded-full bg-primary px-3 py-1 font-medium text-primary-foreground text-xs">
-                Best value
-              </span>
-            ) : null}
-            <div className="grid gap-1.5">
-              <h2 className="font-semibold text-xl">{p.name}</h2>
-              <p className="text-muted-foreground text-sm">{p.forWhom}</p>
-            </div>
-            <div className="grid gap-1">
-              <p className="flex items-baseline gap-2">
-                <span className="font-semibold text-4xl tabular-nums tracking-tight">
-                  ${price(p)}
-                </span>
-                <span className="text-muted-foreground text-sm">{per}, per company</span>
-              </p>
-              <p className="text-muted-foreground text-xs">
-                US dollars{PEGGED.length ? ` · about ${local(price(p))}` : ""}
-              </p>
-              <p className="mt-2 inline-flex w-fit items-center gap-2 rounded-full bg-success/12 px-2.5 py-1 font-medium text-success text-xs">
-                <span className="size-1.5 rounded-full bg-success" />
-                30 days free, then billed monthly or yearly
-              </p>
-            </div>
-            <div className="grid gap-3">
-              {p.builds ? <p className="font-medium text-sm">{p.builds}</p> : null}
-              <Checklist items={p.includes} />
-            </div>
-            <ButtonLink
-              href={SIGN_UP_URL}
-              variant={p.highlight ? "primary" : "outline"}
-              className="mt-auto w-full"
-            >
-              Start free
-              <ArrowRight className="rtl:rotate-180" />
-            </ButtonLink>
-          </article>
-        ))}
-      </div>
-
-      <article
-        aria-label={REVIEWS_ONLY.name}
-        className="mx-auto grid w-full max-w-5xl gap-6 rounded-3xl border border-primary/30 bg-linear-to-br from-primary/[0.06] via-card to-card p-7 shadow-xs md:grid-cols-[1fr_1.15fr] md:items-center md:gap-10 md:p-9"
-      >
-        <div className="grid gap-4">
-          <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 font-medium text-primary text-xs">
-            <Star className="size-3.5" />
-            Only want review requests?
-          </span>
-          <div className="grid gap-1.5">
-            <h2 className="font-semibold text-2xl tracking-tight">{REVIEWS_ONLY.name}</h2>
-            <p className="text-muted-foreground text-sm">{REVIEWS_ONLY.forWhom}</p>
-          </div>
-          <div className="grid gap-1">
-            <p className="flex items-baseline gap-2">
-              <span className="font-semibold text-4xl tabular-nums tracking-tight">
-                ${price(REVIEWS_ONLY)}
-              </span>
-              <span className="text-muted-foreground text-sm">{per}, per company</span>
-            </p>
-            <p className="text-muted-foreground text-xs">
-              US dollars{PEGGED.length ? ` · about ${local(price(REVIEWS_ONLY))}` : ""}
-            </p>
-            <p className="mt-2 inline-flex w-fit items-center gap-2 rounded-full bg-success/12 px-2.5 py-1 font-medium text-success text-xs">
-              <span className="size-1.5 rounded-full bg-success" />
-              30 days free, then billed monthly or yearly
-            </p>
-          </div>
-          <ButtonLink href={SIGN_UP_URL} variant="outline" className="w-full sm:w-fit">
-            Start free
-            <ArrowRight className="rtl:rotate-180" />
-          </ButtonLink>
-        </div>
-        <Checklist items={REVIEWS_ONLY.includes} />
-      </article>
-
-      <div
-        id="invoicing"
-        className="mx-auto grid w-full max-w-5xl scroll-mt-24 gap-5 lg:grid-cols-[1.15fr_1fr]"
-      >
-        <article
-          aria-label={INVOICING_FREE.name}
-          className="grid content-start gap-6 rounded-3xl border border-primary/30 bg-linear-to-br from-primary/[0.06] via-card to-card p-7 shadow-xs md:p-9"
-        >
-          <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 font-medium text-primary text-xs">
-            <ReceiptText className="size-3.5" />
-            Only need invoicing?
-          </span>
-          <div className="grid gap-1.5">
-            <h2 className="font-semibold text-2xl tracking-tight">
-              {INVOICING_FREE.name}, free forever
-            </h2>
-            <p className="text-muted-foreground text-sm">{INVOICING_FREE.forWhom}</p>
-          </div>
-          <div className="grid gap-1">
-            <p className="flex items-baseline gap-2">
-              <span className="font-semibold text-4xl tabular-nums tracking-tight">$0</span>
-              <span className="text-muted-foreground text-sm">per company, for good</span>
-            </p>
-            <p className="mt-2 inline-flex w-fit items-center gap-2 rounded-full bg-success/12 px-2.5 py-1 font-medium text-success text-xs">
-              <span className="size-1.5 rounded-full bg-success" />
-              No card, no trial clock
-            </p>
-          </div>
-          <Checklist items={INVOICING_FREE.includes} />
-          <ButtonLink href={INVOICING_SIGN_UP_URL} className="w-full sm:w-fit">
-            Start invoicing free
-            <ArrowRight className="rtl:rotate-180" />
-          </ButtonLink>
-        </article>
-        <article
-          aria-label={INVOICING_PRO.name}
-          className="grid content-start gap-6 rounded-3xl border bg-card p-7 shadow-xs md:p-9"
-        >
-          <div className="grid gap-1.5">
-            <h2 className="font-semibold text-2xl tracking-tight">{INVOICING_PRO.name}</h2>
-            <p className="text-muted-foreground text-sm">{INVOICING_PRO.forWhom}</p>
-          </div>
-          <div className="grid gap-1">
-            <p className="flex items-baseline gap-2">
-              <span className="font-semibold text-4xl tabular-nums tracking-tight">
-                ${price(INVOICING_PRO)}
-              </span>
-              <span className="text-muted-foreground text-sm">{per}, per company</span>
-            </p>
-            <p className="text-muted-foreground text-xs">
-              US dollars{PEGGED.length ? ` · about ${local(price(INVOICING_PRO))}` : ""} · included
-              in Seller Plus
-            </p>
-          </div>
-          <div className="grid gap-3">
-            <p className="font-medium text-sm">Everything in Invoicing, plus</p>
-            <Checklist items={INVOICING_PRO.includes} />
-          </div>
-          <ButtonLink href={INVOICING_SIGN_UP_URL} variant="outline" className="mt-auto w-full">
-            Start free, upgrade any time
-            <ArrowRight className="rtl:rotate-180" />
-          </ButtonLink>
-        </article>
-      </div>
-
-      <div className="mx-auto grid w-full max-w-5xl gap-4 rounded-2xl border bg-card p-6 shadow-xs sm:p-7">
-        <div className="grid gap-1">
-          <h2 className="font-semibold text-lg">Packages in between</h2>
-          <p className="text-muted-foreground text-sm">
-            Need one part of a bigger package, but not all of it? These sit in between.
-          </p>
-        </div>
-        <ul className="grid gap-3 md:grid-cols-3">
-          {[...SELLER_EXTRAS, { id: "books-invoicing-pro", ...BOOKS_INVOICING_PRO }].map((a) => (
-            <li key={a.id} className="grid content-start gap-1.5 rounded-xl bg-accent/60 p-4">
-              <p className="flex items-baseline justify-between gap-3">
-                <span className="font-medium">{a.name}</span>
-                <span className="font-semibold tabular-nums">
-                  ${price(a)}
-                  <span className="font-normal text-muted-foreground text-xs"> {per}</span>
-                </span>
-              </p>
-              <p className="text-muted-foreground text-sm leading-6">{a.body}</p>
-            </li>
-          ))}
+            );
+          })}
         </ul>
       </div>
+
+      <aside
+        aria-live="polite"
+        className="grid gap-4 rounded-2xl border bg-card p-6 shadow-xs lg:sticky lg:top-24"
+      >
+        <h2 className="font-semibold">Your plan</h2>
+        <ul className="grid gap-2 text-sm">
+          <li className="flex justify-between gap-3">
+            <span>Invoicing</span>
+            <span className="text-success">Free</span>
+          </li>
+          {summary.lines.map((line) => (
+            <li
+              key={line.part}
+              className="fade-in-0 slide-in-from-top-1 flex animate-in justify-between gap-3 duration-200"
+            >
+              <span>{line.name}</span>
+              <span className="text-muted-foreground tabular-nums">{dollars(line.amount)}</span>
+            </li>
+          ))}
+          {summary.saving !== "0.00" ? (
+            <li className="flex justify-between gap-3 text-success">
+              <span>Bundle saving</span>
+              <span className="tabular-nums">−{dollars(summary.saving)}</span>
+            </li>
+          ) : null}
+        </ul>
+        <div className="grid gap-1 border-t pt-3">
+          <p className="flex items-baseline justify-between gap-3">
+            <span className="text-muted-foreground text-sm">Total</span>
+            <span className="font-semibold text-3xl tabular-nums">
+              {free ? "Free" : dollars(summary.total)}
+              {free ? null : (
+                <span className="font-normal text-muted-foreground text-sm"> {per}</span>
+              )}
+            </span>
+          </p>
+          {free ? null : (
+            <p className="text-end text-muted-foreground text-xs tabular-nums">
+              {local(summary.total)}
+            </p>
+          )}
+        </div>
+        <p className="text-muted-foreground text-sm">
+          {free
+            ? "Free for good. No card needed; add anything later."
+            : `30 days free with everything, then ${dollars(summary.total)} ${per}, in US dollars.`}
+        </p>
+        <ButtonLink href={signUpUrl(parts, interval)} className="w-full">
+          {free ? "Start free, no card" : "Start 30 days free"}
+          <ArrowRight className="rtl:rotate-180" />
+        </ButtonLink>
+        {free ? null : (
+          <p className="-mt-1 flex items-center justify-center gap-1.5 text-muted-foreground text-sm">
+            <CircleCheck className="size-4 text-success" />
+            Cancel anytime
+          </p>
+        )}
+        {note ? (
+          <p
+            key={note}
+            className="fade-in-0 flex animate-in items-start gap-2 rounded-lg bg-primary/5 px-3 py-2 text-primary text-sm"
+          >
+            <Info className="mt-0.5 size-4 shrink-0" />
+            {note}
+          </p>
+        ) : null}
+      </aside>
     </div>
+  );
+}
+
+function Row({
+  name,
+  forWhom,
+  includes,
+  on,
+  locked = false,
+  onToggle,
+  hint = null,
+  tag = null,
+  price,
+}: {
+  name: string;
+  forWhom: string;
+  includes: readonly string[];
+  on: boolean;
+  locked?: boolean;
+  onToggle?: () => void;
+  hint?: string | null;
+  tag?: string | null;
+  price: React.ReactNode;
+}) {
+  return (
+    <li>
+      <label
+        className={cn(
+          "flex gap-3 p-5 transition-colors has-[:focus-visible]:bg-accent/60",
+          locked ? "cursor-default" : "cursor-pointer hover:bg-accent/40",
+          on && !locked && "bg-primary/[0.03]",
+        )}
+      >
+        <input
+          type="checkbox"
+          className="sr-only"
+          checked={on}
+          disabled={locked}
+          onChange={onToggle}
+        />
+        <span
+          aria-hidden="true"
+          className={cn(
+            "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md border transition-colors",
+            on
+              ? locked
+                ? "bg-muted text-muted-foreground"
+                : "border-primary bg-primary text-primary-foreground"
+              : "bg-background",
+          )}
+        >
+          {on ? <Check className="size-3.5" strokeWidth={3} /> : null}
+        </span>
+        <span className="grid min-w-0 flex-1 gap-1">
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold">{name}</span>
+            {tag ? (
+              <span className="rounded-full bg-success/12 px-2 py-0.5 font-medium text-success text-xs">
+                {tag}
+              </span>
+            ) : null}
+          </span>
+          <span className="text-muted-foreground text-sm">{forWhom}</span>
+          <ul className="mt-1 grid gap-1">
+            {includes.map((point) => (
+              <li key={point} className="flex items-start gap-2 text-muted-foreground text-sm">
+                <Check className="mt-0.5 size-3.5 shrink-0 text-success" strokeWidth={2.5} />
+                <span>{point}</span>
+              </li>
+            ))}
+          </ul>
+        </span>
+        <span className="grid shrink-0 content-start justify-items-end gap-0.5 text-end text-sm">
+          {price}
+          {hint ? (
+            <span className="max-w-36 text-muted-foreground text-xs leading-snug">{hint}</span>
+          ) : null}
+        </span>
+      </label>
+    </li>
   );
 }

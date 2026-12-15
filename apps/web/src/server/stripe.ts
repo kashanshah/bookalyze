@@ -304,7 +304,7 @@ export async function getSubscription(id: string) {
 export async function createSubscription(input: {
   customerId: string;
   orgId: string;
-  priceId: string;
+  priceIds: readonly string[];
   idempotencyKey: string;
 }) {
   return call<StripeSubscription>(
@@ -312,8 +312,40 @@ export async function createSubscription(input: {
     "/v1/subscriptions",
     {
       customer: input.customerId,
-      items: [{ price: input.priceId, quantity: 1 }],
+      items: input.priceIds.map((price) => ({ price, quantity: 1 })),
       metadata: { organization_id: input.orgId },
+    },
+    undefined,
+    undefined,
+    input.idempotencyKey,
+  );
+}
+
+/**
+ * Changes a subscription's prices in place (the plan picker, once a company has a plan): items
+ * whose price stays are kept, the rest are removed and the new prices added, in one call. Stripe
+ * prorates the difference; a payment it can't take refuses the change rather than half-making it.
+ */
+export async function changeSubscriptionPrices(input: {
+  subscription: StripeSubscription;
+  priceIds: readonly string[];
+  idempotencyKey: string;
+}) {
+  const keep = new Set(input.priceIds);
+  const current = input.subscription.items.data;
+  const stays = new Set(current.filter((i) => keep.has(i.price.id)).map((i) => i.price.id));
+  const items = [
+    ...current.filter((i) => !keep.has(i.price.id)).map((i) => ({ id: i.id, deleted: true })),
+    ...input.priceIds.filter((id) => !stays.has(id)).map((price) => ({ price, quantity: 1 })),
+  ];
+  return call<StripeSubscription>(
+    "POST",
+    `/v1/subscriptions/${encodeURIComponent(input.subscription.id)}`,
+    {
+      items,
+      proration_behavior: "create_prorations",
+      payment_behavior: "error_if_incomplete",
+      cancel_at_period_end: false,
     },
     undefined,
     undefined,

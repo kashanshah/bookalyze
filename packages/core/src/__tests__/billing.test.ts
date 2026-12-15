@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  ADD_ONS,
   BILLING_PACKAGES,
   CONNECTION_AREA,
   catalogProblems,
@@ -8,18 +9,15 @@ import {
   effectiveEnabledModules,
   entitledModules,
   firstChargeOn,
-  INVOICING_PACKAGE_KEYS,
   isFreePlan,
-  LEGACY_ADD_ONS,
   mayChange,
+  PACKAGE_KEYS,
   parseLookupKey,
+  partsFromModules,
   priceLookupKey,
   readOnlyModules,
-  SOLD_PACKAGE_KEYS,
-  selectionTotal,
   signupTrialDays,
   stripeKeysPair,
-  suggestedSelection,
   supersededSubscription,
   TRIAL_DAYS,
   trialDaysLeft,
@@ -46,19 +44,14 @@ describe("billing catalogue", () => {
     }
   });
 
-  it("sells no add-ons, and keeps an old subscription's add-on modules", () => {
+  it("gives a package with add-ons the add-ons' modules", () => {
     expect(Object.values(BILLING_PACKAGES).every((p) => p.kind === "package")).toBe(true);
-    const old = entitledModules({ status: "active", items: ["seller", "stock"] }, billing);
-    expect(old.modules).toEqual(expect.arrayContaining([...LEGACY_ADD_ONS.stock.modules]));
+    const plan = entitledModules({ status: "active", items: ["seller", "stock"] }, billing);
+    expect(plan.modules).toEqual(expect.arrayContaining([...ADD_ONS.stock.modules]));
   });
 
   it("gives every module what it requires", () => {
     expect(catalogProblems()).toEqual([]);
-  });
-
-  it("prices a selection", () => {
-    expect(selectionTotal({ package: "seller_stock", interval: "month" })).toBe("27.00");
-    expect(selectionTotal({ package: "books", interval: "year" })).toBe("90.00");
   });
 
   it("names Stripe prices by lookup key", () => {
@@ -75,14 +68,19 @@ describe("billing catalogue", () => {
     expect(parseLookupKey("gold_month")).toBeNull();
   });
 
-  it("suggests a package from what's switched on", () => {
-    expect(suggestedSelection(["accounting", "banking"])).toBe("books");
-    expect(suggestedSelection(["accounting", "commerce"])).toBe("seller");
-    expect(suggestedSelection(["accounting", "commerce", "reviews"])).toBe("seller_reviews");
-    expect(suggestedSelection(["accounting", "commerce", "inventory"])).toBe("seller_stock");
-    expect(suggestedSelection(["accounting", "commerce", "inventory", "reviews"])).toBe(
-      "seller_plus",
-    );
+  it("ticks the plan's parts from what's switched on", () => {
+    expect(partsFromModules(["accounting", "banking"])).toEqual(["books"]);
+    expect(partsFromModules(["accounting", "commerce"])).toEqual(["books", "marketplaces"]);
+    expect(partsFromModules(["accounting", "commerce", "reviews"])).toEqual([
+      "books",
+      "marketplaces",
+      "reviews",
+    ]);
+    expect(partsFromModules(["accounting", "commerce", "inventory"])).toEqual([
+      "books",
+      "marketplaces",
+      "stock",
+    ]);
   });
 });
 
@@ -172,7 +170,7 @@ describe("review requests on their own", () => {
     const before = entitledModules({ status: "active", items: ["seller_reviews"] }, billing);
     expect(readOnlyModules(enabled, before)).toEqual([]);
     expect(only.modules).toContain("reviews");
-    expect(selectionTotal({ package: "reviews_only", interval: "year" })).toBe("90.00");
+    expect(BILLING_PACKAGES.reviews_only.yearly).toBe("90.00");
   });
 });
 
@@ -331,11 +329,6 @@ describe("days free for a plan chosen at sign-up", () => {
 });
 
 describe("free invoicing and Invoicing Pro on sale", () => {
-  it("sells every package, the invoicing ones included", () => {
-    expect([...SOLD_PACKAGE_KEYS].sort()).toEqual(Object.keys(BILLING_PACKAGES).sort());
-    for (const key of INVOICING_PACKAGE_KEYS) expect(SOLD_PACKAGE_KEYS).toContain(key);
-  });
-
   it("prices them as the plan says", () => {
     expect([
       BILLING_PACKAGES.invoicing_free.monthly,
@@ -348,11 +341,10 @@ describe("free invoicing and Invoicing Pro on sale", () => {
       BILLING_PACKAGES.books_invoicing_pro.monthly,
       BILLING_PACKAGES.books_invoicing_pro.yearly,
     ]).toEqual(["15.00", "150.00"]);
-    expect(selectionTotal({ package: "invoicing_free", interval: "year" })).toBe("0.00");
   });
 
-  it("reads back every sold package's lookup keys", () => {
-    for (const key of SOLD_PACKAGE_KEYS) {
+  it("reads back every package's lookup keys, retired ones included", () => {
+    for (const key of PACKAGE_KEYS) {
       for (const interval of ["month", "year"] as const) {
         expect(parseLookupKey(priceLookupKey(key, interval))).toEqual({ key, interval });
       }
@@ -399,9 +391,9 @@ describe("free invoicing and Invoicing Pro on sale", () => {
     expect(supersededSubscription(null, freeEnded)).toBe(false);
   });
 
-  it("suggests free invoicing for an invoicing-only sign-up", () => {
-    expect(suggestedSelection(INVOICING_ONLY_MODULES)).toBe("invoicing_free");
-    expect(suggestedSelection([])).toBe("invoicing_free");
+  it("ticks nothing (free invoicing) for an invoicing-only sign-up", () => {
+    expect(partsFromModules(INVOICING_ONLY_MODULES)).toEqual([]);
+    expect(partsFromModules([])).toEqual([]);
   });
 
   it("gives a free-plan company Invoicing only; its books open read-only", () => {

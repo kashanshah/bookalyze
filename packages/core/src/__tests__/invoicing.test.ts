@@ -6,7 +6,7 @@ import {
   entitledModules,
   isFreePackage,
   parseLookupKey,
-  suggestedSelection,
+  partsFromModules,
 } from "../billing";
 import {
   allocate,
@@ -338,13 +338,13 @@ describe("invoicing in the plans", () => {
     expect(parseLookupKey("books_month")).toEqual({ key: "books", interval: "month" });
   });
 
-  it("suggests the invoicing packages", () => {
-    expect(suggestedSelection(["invoicing"])).toBe("invoicing_free");
-    expect(suggestedSelection(["invoicing", "invoicing_pro"])).toBe("invoicing_pro");
-    expect(suggestedSelection(["accounting", "banking", "invoicing", "invoicing_pro"])).toBe(
-      "books_invoicing_pro",
-    );
-    expect(suggestedSelection(["accounting", "commerce", "invoicing_pro"])).toBe("seller");
+  it("ticks Invoicing Pro from what's switched on", () => {
+    expect(partsFromModules(["invoicing"])).toEqual([]);
+    expect(partsFromModules(["invoicing", "invoicing_pro"])).toEqual(["invoicing_pro"]);
+    expect(partsFromModules(["accounting", "banking", "invoicing", "invoicing_pro"])).toEqual([
+      "books",
+      "invoicing_pro",
+    ]);
   });
 
   it("needs Invoicing on before Invoicing Pro", () => {

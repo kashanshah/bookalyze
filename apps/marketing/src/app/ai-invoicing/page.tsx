@@ -25,7 +25,7 @@ import {
   PROMPTS,
   SETUP_STEPS,
 } from "@/content/ai-invoicing";
-import { APP_URL, INVOICING_SIGN_UP_URL, SITE_URL } from "@/lib/site";
+import { APP_URL, INVOICING_SIGN_UP_URL, PRO_SIGN_UP_URL, SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "AI invoicing: create and send invoices from Claude, ChatGPT or Cursor (MCP)",
@@ -368,6 +368,10 @@ export default function AiInvoicingPage() {
                 </li>
               ))}
             </ul>
+            <ButtonLink href={PRO_SIGN_UP_URL} variant="inverse" className="sm:w-fit">
+              Start with Invoicing Pro
+              <ArrowRight className="rtl:rotate-180" />
+            </ButtonLink>
             <Link
               href="/pricing"
               className="text-primary-foreground/85 text-sm underline underline-offset-4"

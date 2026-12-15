@@ -10,7 +10,7 @@ import { JsonLd } from "@/components/json-ld";
 import { Checklist, Section, SectionHeading } from "@/components/section";
 import { COUNTRIES } from "@/content/countries";
 import { MARKETPLACES, marketplace } from "@/content/marketplaces";
-import { SIGN_UP_URL } from "@/lib/site";
+import { SELLER_SIGN_UP_URL } from "@/lib/site";
 import { breadcrumbs } from "@/lib/structured-data";
 
 export function generateStaticParams() {
@@ -71,7 +71,7 @@ export default async function MarketplacePage({ params }: { params: Promise<{ sl
             <span className="text-muted-foreground">{m.where}</span>
           </p>
           <div className="flex flex-wrap gap-3">
-            <ButtonLink href={SIGN_UP_URL} size="lg">
+            <ButtonLink href={SELLER_SIGN_UP_URL} size="lg">
               Start free
               <ArrowRight className="rtl:rotate-180" />
             </ButtonLink>
@@ -148,7 +148,7 @@ export default async function MarketplacePage({ params }: { params: Promise<{ sl
       </Section>
 
       <div className="pt-20 sm:pt-28">
-        <ClosingCta title={`Connect ${m.name} today`} />
+        <ClosingCta href={SELLER_SIGN_UP_URL} title={`Connect ${m.name} today`} />
       </div>
     </>
   );
