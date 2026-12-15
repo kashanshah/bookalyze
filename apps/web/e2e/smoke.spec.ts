@@ -4818,6 +4818,8 @@ test("billing: the plan chosen at sign-up, its trial ending, a switch to a small
 
   // Review requests on its own: requests work, and so do Commerce's connections and orders.
   await sidebar.getByRole("link", { name: "Plan and billing", exact: true }).click();
+  // Wait for the billing page before reading its address (the click navigates asynchronously).
+  await expect(page).toHaveURL(/\/settings\/billing(\?|$)/);
   await page.goto(`${page.url().split("?")[0]}?plan=reviews`);
   await expect(
     page.getByText("Ticked from the link you followed.", { exact: false }),
@@ -4889,9 +4891,12 @@ test("free invoicing: signs up with no card, its books open read-only, then move
   await expect(page.getByRole("heading", { name: "Invoicing", exact: true })).toBeVisible();
   await expect(page.getByText("Free forever · no card on file needed")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Your books are already started" })).toBeVisible();
-  // The free plan isn't offered again; Invoicing Pro is suggested.
+  // The free plan isn't offered again; Invoicing Pro comes ticked, with what it adds.
   await expect(page.getByText("Start free, no card")).toHaveCount(0);
-  await expect(page.getByText("Your own invoice designs").first()).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /^Invoicing Pro/ })).toBeChecked();
+  await expect(
+    page.getByText("Your own templates: a visual designer, or your own HTML"),
+  ).toBeVisible();
   await expect(page.getByRole("complementary", { name: "Your plan" })).toContainText(
     /Total\s*\$9 \/ month/,
   );
