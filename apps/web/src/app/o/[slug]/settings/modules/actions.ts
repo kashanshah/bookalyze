@@ -25,7 +25,10 @@ export async function setModuleEnabledAction(
     };
   }
 
-  const result = toggleModule(ctx.enabledModules, key, enabled, ctx.plan.modules);
+  // Plan-only modules aren't counted as depending on what they add to: they have no switch, and
+  // they go off with it. Otherwise "Turn off Books Pro first" would ask for the impossible.
+  const switchable = ctx.enabledModules.filter((m) => !isPlanOnlyModule(m));
+  const result = toggleModule(switchable, key, enabled, ctx.plan.modules);
   if (!result.ok) return { ok: false, message: result.reason };
 
   await withOrg(getDb(), { orgId: ctx.org.id, userId: ctx.session.user.id }, async (tx) => {
