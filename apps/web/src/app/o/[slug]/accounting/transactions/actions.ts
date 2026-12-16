@@ -1,6 +1,7 @@
 "use server";
 
 import {
+  BOOKS_PRO_FEATURES,
   isMoneyAccountSubtype,
   minorUnits,
   parseDecimal,
@@ -29,6 +30,7 @@ import {
   mergeSelected,
   postJournalEntry,
   replaceJournalEntry,
+  ruleSuggestionForEntry,
   schema,
   setEntryContact,
   setTransactionNotes,
@@ -46,6 +48,7 @@ import {
   type AccountingContext,
   type AccountRow,
   getAccountingContext,
+  hasBooksPro,
   inOrg,
   listAccounts,
   toLedgerMap,
@@ -55,8 +58,11 @@ import { toTxRow } from "./row-shape";
 import type { TxRow } from "./types";
 
 export type TransactionErrors = Record<string, string>;
+/** On the free books: this payee has gone to the same category by hand enough times for a rule. */
+export type RulePrompt = { payee: string; count: number };
+
 export type SaveTransactionResult =
-  | { ok: true; data: { id: string; number: string } }
+  | { ok: true; data: { id: string; number: string; rulePrompt?: RulePrompt | null } }
   | { ok: false; message?: string; errors?: TransactionErrors };
 export type SimpleResult = { ok: true } | { ok: false; message: string };
 
@@ -335,7 +341,19 @@ export async function saveTransactionAction(
       return result;
     });
     revalidate(slug);
-    return { ok: true, data: { id: posted.id, number: formatEntryNumber(posted.entryNumber) } };
+    // Categorizing a bank transaction by hand on the free books: the third time the same payee
+    // goes to the same category, offer a rule (Books Pro). Never stops the save.
+    let rulePrompt: RulePrompt | null = null;
+    if (value.id && value.kind !== "transfer" && !hasBooksPro(ctx, BOOKS_PRO_FEATURES.rules)) {
+      const found = await inOrg(ctx, (tx) => ruleSuggestionForEntry(tx, posted.id)).catch(
+        () => null,
+      );
+      if (found) rulePrompt = { payee: found.matchText, count: found.count };
+    }
+    return {
+      ok: true,
+      data: { id: posted.id, number: formatEntryNumber(posted.entryNumber), rulePrompt },
+    };
   } catch (error) {
     if (error instanceof LedgerError && error.code === "period_locked" && error.lockedThrough) {
       return {

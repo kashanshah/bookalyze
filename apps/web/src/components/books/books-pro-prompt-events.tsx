@@ -1,24 +1,37 @@
 "use client";
 
-import type { BooksProFeature } from "@bookalyze/core";
+import type { UpgradePrompt } from "@bookalyze/core";
 import Link from "next/link";
 import { type ComponentProps, useEffect } from "react";
 import { captureProductEvent } from "@/components/growth/product-analytics";
 
-type Prompt = { feature: BooksProFeature; compact: boolean };
+/**
+ * Where an upgrade prompt appeared: a card on a page, one line in a list, a toast after an action,
+ * or a banner above a list.
+ */
+export type PromptPlacement = "card" | "inline" | "toast" | "banner";
 
-const properties = ({ feature, compact }: Prompt) => ({
-  plan: "books_pro",
+type Prompt = { feature: UpgradePrompt; placement: PromptPlacement };
+
+const properties = ({ feature, placement }: Prompt) => ({
+  plan: feature.startsWith("marketplaces.") ? "marketplaces" : "books_pro",
   feature,
-  placement: compact ? "inline" : "card",
+  placement,
 });
 
-/** Records that a Books Pro prompt was shown (once each time it appears). Renders nothing. */
-export function BooksProPromptSeen(prompt: Prompt) {
-  const { feature, compact } = prompt;
+/** Records an upgrade prompt shown or clicked: the prompt and its placement, nothing else. */
+export function recordUpgradePrompt(event: "viewed" | "clicked", prompt: Prompt) {
+  captureProductEvent(
+    event === "viewed" ? "upgrade_prompt_viewed" : "upgrade_prompt_clicked",
+    properties(prompt),
+  );
+}
+
+/** Records that an upgrade prompt was shown (once each time it appears). Renders nothing. */
+export function BooksProPromptSeen({ feature, placement }: Prompt) {
   useEffect(() => {
-    captureProductEvent("upgrade_prompt_viewed", properties({ feature, compact }));
-  }, [feature, compact]);
+    recordUpgradePrompt("viewed", { feature, placement });
+  }, [feature, placement]);
   return null;
 }
 
@@ -32,7 +45,7 @@ export function BooksProPromptLink({
     <Link
       {...props}
       onClick={(event) => {
-        captureProductEvent("upgrade_prompt_clicked", properties(prompt));
+        recordUpgradePrompt("clicked", prompt);
         onClick?.(event);
       }}
     />

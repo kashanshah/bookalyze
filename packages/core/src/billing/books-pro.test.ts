@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { BOOKS_PRO_FEATURES, booksProUpgradePath, upgradeSource } from "./books-pro";
+import {
+  BOOKS_PRO_FEATURES,
+  booksProUpgradePath,
+  marketplacesUpgradePath,
+  UPGRADE_MOMENTS,
+  upgradeSource,
+} from "./books-pro";
 
 describe("Books Pro upgrade links", () => {
   it("ticks Books Pro, and names the prompt when given", () => {
@@ -9,8 +15,17 @@ describe("Books Pro upgrade links", () => {
     );
   });
 
-  it("reads back only Books Pro features as the source", () => {
-    for (const feature of Object.values(BOOKS_PRO_FEATURES)) {
+  it("sends the marketplace payout prompt to Marketplaces", () => {
+    expect(marketplacesUpgradePath("acme", UPGRADE_MOMENTS.marketplacePayout)).toBe(
+      "/o/acme/settings/billing?upgrade=marketplaces&from=marketplaces.payout",
+    );
+  });
+
+  it("reads back only known prompts as the source", () => {
+    for (const feature of [
+      ...Object.values(BOOKS_PRO_FEATURES),
+      ...Object.values(UPGRADE_MOMENTS),
+    ]) {
       expect(upgradeSource(feature)).toBe(feature);
     }
     expect(upgradeSource("books.anything")).toBeNull();

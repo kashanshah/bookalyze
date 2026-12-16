@@ -10,6 +10,7 @@ import {
   parseBillingParam,
   parsePlanParam,
   partsFromModules,
+  planSummary,
   TRIAL_DAYS,
   trialDaysLeft,
   upgradeSource,
@@ -98,9 +99,18 @@ export default async function BillingPage({
   const hasPro = can(ctx.plan, ctx.enabledModules, "invoicing.custom_templates");
   const wantsBooksPro = upgrade === "books_pro";
   const hasBooksPro = can(ctx.plan, ctx.enabledModules, BOOKS_PRO_FEATURES.bankSync);
-  const upgradePart: PlanPart | null = wantsPro ? "invoicing_pro" : wantsBooksPro ? "books" : null;
-  // Which Books Pro prompt sent them (`&from=`), carried to the plan it leads to.
-  const upgradeFrom = wantsBooksPro ? upgradeSource(from) : null;
+  // The marketplace payout prompt on Transactions links with `?upgrade=marketplaces`.
+  const wantsMarketplaces = upgrade === "marketplaces";
+  const hasMarketplaces = can(ctx.plan, ctx.enabledModules, "commerce.settlements");
+  const upgradePart: PlanPart | null = wantsPro
+    ? "invoicing_pro"
+    : wantsBooksPro
+      ? "books"
+      : wantsMarketplaces
+        ? "marketplaces"
+        : null;
+  // Which prompt sent them (`&from=`), carried to the plan it leads to.
+  const upgradeFrom = wantsBooksPro || wantsMarketplaces ? upgradeSource(from) : null;
   const itemKeys = state.items.map((i) => i.itemKey);
   const currentParts: PlanPart[] | null =
     current && !onFree
@@ -151,6 +161,29 @@ export default async function BillingPage({
                 <span className="font-medium">Invoicing Pro, $9/month.</span> Your own templates and
                 fields, no Bookalyze badge, no card fee from us, bulk invoicing, a customer portal
                 and payment schedules. If you stop, everything you made stays.
+              </>
+            )}
+          </span>
+        </p>
+      ) : null}
+      {wantsMarketplaces ? (
+        <p className="fade-in-0 flex animate-in items-start gap-2.5 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm">
+          <Gift className="mt-0.5 size-4 shrink-0 text-primary" />
+          <span>
+            {hasMarketplaces ? (
+              <>
+                <span className="font-medium">Marketplaces is already on.</span> Connect your
+                channels in Sales channels to bring your payouts in.
+              </>
+            ) : (
+              <>
+                <span className="font-medium">
+                  {PLAN_PART_INFO.marketplaces.name}, $
+                  {planSummary(["marketplaces"], "month").total.replace(/\.00$/, "")}/month with{" "}
+                  {PLAN_PART_INFO.books.name}.
+                </span>{" "}
+                Amazon, Walmart, Noon and eBay orders brought in on their own, and each payout split
+                into sales, fees and tax and matched to your bank.
               </>
             )}
           </span>

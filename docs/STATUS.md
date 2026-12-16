@@ -2268,6 +2268,9 @@ segments lowercase-with-hyphens, or switching will treat them as IDs.
     (`booksProUpgradePath(slug, feature)`); Plan and billing passes it (checked by
     `upgradeSource`) to `startCheckoutAction`, which puts it on the events above and on the Stripe
     subscription's metadata as `upgrade_from`, so `plan_upgraded` names the prompt that sold it.
+    The moment prompts (core `UPGRADE_MOMENTS`) use the same events with placement toast/banner:
+    `books.statement_again`, `books.repeat_payee`, and `marketplaces.payout` (plan
+    `marketplaces`, linking `?upgrade=marketplaces`).
 - **Google Analytics 4** on the site only (`apps/marketing/src/lib/ga.ts`, started from
   `growth.tsx`): property "bookalyze.com" (measurement ID `G-VJR5Q5V9QW`, override with
   `NEXT_PUBLIC_GA_ID`) under bookalyze.com@gmail.com, kashan0094@gmail.com also Administrator.
@@ -4710,7 +4713,18 @@ Pick from the top. Each item is roughly one PR. Tick items here as they land.
 - [x] The free-versus-paid blog post: `/blog/free-bookkeeping-software`. The blog's sidebar card
   now offers the free books and invoicing (plain sign-up) instead of invoicing only.
 - [x] The prompt analytics events (§7): `upgrade_prompt_viewed`/`_clicked` and
-  `plan_upgraded` with `upgradeFrom` (see "PostHog" above). Branch `claude/books-pro-prompt-analytics`.
+  `plan_upgraded` with `upgradeFrom` (see "PostHog" above). PR #303.
+- [x] The moment prompts (§5), branch `claude/books-pro-moment-prompts`, free books only:
+  - A repeat statement upload on an account (it has saved column settings) ends with a toast,
+    "Bank with Wise? Books Pro brings these in every day." (`bankSyncPrompt` on
+    `StatementUploadButton`).
+  - Saving a transaction by hand returns `rulePrompt` when its payee has now gone to that
+    category `RULE_SUGGESTION_MIN` (3) times, as the Rules page's suggestions count it
+    (`ruleSuggestionForEntry` in db): a toast "Make this a rule with Books Pro" (`offerRule`).
+  - Transactions shows a banner when money in from the last 180 days names Amazon, Walmart, Noon
+    or eBay (`recentMarketplaceDeposits` in db, `payoutMarketplaces` in core), linking Plan and
+    billing with Marketplaces ticked. Closing it hides it in that browser (localStorage).
+  - Toasts show once per page for the same account or payee (`upgradeToast`).
 - [ ] Owner: tell existing $9 Books customers they're now on Books Pro.
 
 ### Invoicing (docs/INVOICING.md §8)

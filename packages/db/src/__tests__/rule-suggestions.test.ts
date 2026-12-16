@@ -2,7 +2,13 @@ import { prepareJournalEntry, type TransactionInput, transactionLines } from "@b
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb, type Transaction, withOrg } from "../client";
 import { createDefaultChart, postJournalEntry } from "../ledger";
-import { createRule, dismissRuleSuggestion, suggestedRules } from "../rules";
+import {
+  createRule,
+  dismissRuleSuggestion,
+  recentMarketplaceDeposits,
+  ruleSuggestionForEntry,
+  suggestedRules,
+} from "../rules";
 import * as schema from "../schema";
 
 const ownerUrl =
@@ -158,5 +164,47 @@ describe("rule suggestions", () => {
       }),
     );
     expect(await scoped((tx) => suggestedRules(tx))).toEqual([]);
+  });
+
+  it("says when a transaction just categorized makes its payee a rule (the free books' prompt)", async () => {
+    const entries: string[] = [];
+    for (const [i, date] of [daysAgo(70), daysAgo(40), daysAgo(10)].entries()) {
+      const { posted } = await post(
+        {
+          kind: "withdrawal",
+          moneyAccountId: id("1000"),
+          splits: [{ accountId: id("6100"), amount: "42" }],
+        },
+        date,
+        `ROGERS WIRELESS 77${i}`,
+      );
+      entries.push(posted.id);
+    }
+    // Three by hand: any of them, once saved, offers the rule.
+    expect(await scoped((tx) => ruleSuggestionForEntry(tx, entries[1] as string))).toEqual({
+      matchText: "rogers wireless",
+      count: 3,
+    });
+    // A payee turned down isn't offered.
+    await scoped((tx) => dismissRuleSuggestion(tx, { orgId, matchText: "rogers wireless" }));
+    expect(await scoped((tx) => ruleSuggestionForEntry(tx, entries[2] as string))).toBeNull();
+    // Still uncategorized: nothing to offer.
+    const waiting = await bank("withdrawal", id("1000"), "42", daysAgo(1), "ROGERS WIRELESS 779");
+    expect(await scoped((tx) => ruleSuggestionForEntry(tx, waiting))).toBeNull();
+  });
+});
+
+describe("marketplace deposits", () => {
+  it("finds money in that names a marketplace, never money out or other words", async () => {
+    await bank("deposit", id("1000"), "1840.22", daysAgo(5), "AMAZON.COM.CA ULC DEPOSIT");
+    await bank("deposit", id("1000"), "310", daysAgo(4), "eBay Commerce payout");
+    await bank("withdrawal", id("1000"), "64.10", daysAgo(3), "AMZN Mktp CA purchase");
+    await bank("deposit", id("1000"), "95", daysAgo(2), "Afternoon catering INV-88");
+    await bank("deposit", id("1000"), "500", daysAgo(400), "AMAZON old payout");
+    const found = await scoped((tx) => recentMarketplaceDeposits(tx));
+    expect(found.map((t) => t.trim())).toEqual([
+      expect.stringContaining("eBay Commerce payout"),
+      expect.stringContaining("AMAZON.COM.CA ULC DEPOSIT"),
+    ]);
   });
 });

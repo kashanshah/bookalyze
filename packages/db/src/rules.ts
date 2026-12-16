@@ -3,8 +3,10 @@ import {
   type CategorizedTransaction,
   formatDecimal,
   MONEY_ACCOUNT_SUBTYPES,
+  PAYOUT_TEXT_PATTERN,
   type PreparedEntry,
   parseDecimal,
+  payeeKey,
   type RuleDirection,
   type RuleSuggestion,
   ruleMatches,
@@ -303,15 +305,19 @@ function isRefusedByDatabase(error: unknown): boolean {
  * bank, card or cash account and one category that isn't Uncategorized. What rule suggestions
  * learn from. Newest first, at most `limit`.
  */
-async function handCategorized(tx: Transaction, limit = 5000): Promise<CategorizedTransaction[]> {
+async function handCategorized(
+  tx: Transaction,
+  limit = 5000,
+): Promise<(CategorizedTransaction & { entryId: string })[]> {
   const money = sql.raw(MONEY_ACCOUNT_SUBTYPES.map((s) => `'${s}'`).join(", "));
   const rows = await tx.execute<{
+    entry_id: string;
     text: string;
     amount: string;
     account_id: string;
     category_id: string;
   }>(sql`
-    select concat_ws(' ', e.memo, string_agg(coalesce(l.description, ''), ' ')) as text,
+    select e.id as entry_id, concat_ws(' ', e.memo, string_agg(coalesce(l.description, ''), ' ')) as text,
       max(case when a.subtype in (${money}) then l.amount end)::text as amount,
       max(case when a.subtype in (${money}) then l.account_id::text end) as account_id,
       max(case when a.subtype not in (${money}) then l.account_id::text end) as category_id
@@ -328,11 +334,60 @@ async function handCategorized(tx: Transaction, limit = 5000): Promise<Categoriz
     order by max(e.date) desc
     limit ${limit}`);
   return rows.rows.map((r) => ({
+    entryId: r.entry_id,
     text: r.text,
     amount: r.amount,
     accountId: r.account_id,
     categoryAccountId: r.category_id,
   }));
+}
+
+/**
+ * Whether a transaction someone just categorized by hand makes its payee worth a rule: the same
+ * payee in the same category at least `RULE_SUGGESTION_MIN` times, as on the Rules page. The
+ * payee (as a rule would match it) and how many times, or null. For the free books' "make this a
+ * rule" prompt.
+ */
+export async function ruleSuggestionForEntry(
+  tx: Transaction,
+  entryId: string,
+): Promise<{ matchText: string; count: number } | null> {
+  const history = await handCategorized(tx);
+  const entry = history.find((h) => h.entryId === entryId);
+  if (!entry) return null;
+  const key = payeeKey(entry.text);
+  if (!key) return null;
+  const [rules, dismissed] = await Promise.all([
+    activeRules(tx),
+    tx.select({ matchText: ruleSuggestionDismissals.matchText }).from(ruleSuggestionDismissals),
+  ]);
+  const suggestion = suggestRules(
+    history.filter((h) => payeeKey(h.text) === key),
+    rules,
+    new Set(dismissed.map((d) => d.matchText)),
+  ).find((s) => s.categoryAccountId === entry.categoryAccountId);
+  return suggestion ? { matchText: suggestion.matchText, count: suggestion.count } : null;
+}
+
+/**
+ * Recent money in whose description names Amazon, Walmart, Noon or eBay (`PAYOUT_TEXT_PATTERN`):
+ * marketplace payouts on the free books. What each said, newest first, at most `limit`.
+ */
+export async function recentMarketplaceDeposits(tx: Transaction, limit = 20): Promise<string[]> {
+  const money = sql.raw(MONEY_ACCOUNT_SUBTYPES.map((s) => `'${s}'`).join(", "));
+  const rows = await tx.execute<{ text: string }>(sql`
+    select concat_ws(' ', e.memo, string_agg(coalesce(l.description, ''), ' ')) as text
+    from journal_entries e
+    join journal_lines l on l.journal_entry_id = e.id
+    join accounts a on a.id = l.account_id
+    where e.reversed_by_entry_id is null and e.reverses_entry_id is null
+      and e.date >= current_date - 180
+    group by e.id
+    having sum(l.amount) filter (where a.subtype in (${money})) > 0
+      and concat_ws(' ', e.memo, string_agg(coalesce(l.description, ''), ' ')) ~* ${PAYOUT_TEXT_PATTERN}
+    order by max(e.date) desc
+    limit ${limit}`);
+  return rows.rows.map((r) => r.text);
 }
 
 /**
