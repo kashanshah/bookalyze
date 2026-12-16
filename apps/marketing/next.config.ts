@@ -44,6 +44,7 @@ const nextConfig: NextConfig = {
         { source: "/guides/:slug.md", destination: "/guides-md/:slug" },
         { source: "/features/:slug.md", destination: "/features-md/:slug" },
         { source: "/compare/:slug.md", destination: "/compare-md/:slug" },
+        { source: "/developers/orders-api.md", destination: "/developers-md/orders-api" },
       ],
       fallback: [],
     };

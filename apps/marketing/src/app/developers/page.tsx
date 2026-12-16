@@ -274,6 +274,30 @@ export default function DevelopersPage() {
         </div>
       </Section>
 
+      <Section tint className="grid items-center gap-10 lg:grid-cols-[1.1fr_1fr]">
+        <div className="grid gap-6">
+          <SectionHeading
+            align="start"
+            eyebrow="Orders API"
+            title="Send your website's orders"
+            lead="A site built for you sends each order to Bookalyze when it's placed, paid, shipped, refunded or cancelled, with a site key made on the channel's page. One PUT per order, safe to repeat."
+          />
+          <div className="flex flex-wrap gap-3">
+            <ButtonLink href="/developers/orders-api">
+              Read the Orders API guide
+              <ArrowRight className="rtl:rotate-180" />
+            </ButtonLink>
+            <ButtonLink href="/developers/orders-api.md" variant="outline">
+              <FileText />
+              As Markdown
+            </ButtonLink>
+          </div>
+        </div>
+        <Code label="Send an order">
+          {`curl -X PUT "$BOOKALYZE_CHANNEL_URL/orders/1042" \\\n  -H "Authorization: Bearer $BOOKALYZE_SITE_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d @order-1042.json`}
+        </Code>
+      </Section>
+
       <div className="pt-4 sm:pt-8">
         <ClosingCta
           title="Put an agent on your bookkeeping"

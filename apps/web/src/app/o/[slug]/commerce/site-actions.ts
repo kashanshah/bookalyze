@@ -25,7 +25,7 @@ import { isOrgAdmin } from "@/server/org";
 import type { CommerceResult } from "./actions";
 
 /**
- * A custom-built site's connection to the Orders API (docs/ORDERS-API.md): its start date, its
+ * A custom-built site's connection to the Orders API (apps/marketing/src/content/developers/orders-api.md): its start date, its
  * site keys, disconnecting it and deleting the orders it sent while testing. Owners and admins,
  * on a plan that allows changing connections.
  */

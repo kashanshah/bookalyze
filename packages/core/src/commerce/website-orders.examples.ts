@@ -1,5 +1,5 @@
 /**
- * The orders the Orders API docs walk through (docs/ORDERS-API.md, "An order's life"), shared by
+ * The orders the Orders API docs walk through (apps/marketing/src/content/developers/orders-api.md, "An order's life"), shared by
  * the tests and the API's published examples so the two can't drift apart.
  */
 

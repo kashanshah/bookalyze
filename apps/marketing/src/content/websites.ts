@@ -21,6 +21,8 @@ export type Website = {
   connect: string;
   /** Orders come in on their own today. False: the channel can be added, orders come next. */
   connected: boolean;
+  /** Orders come from the site itself, through the Orders API a developer connects. */
+  api?: boolean;
   brings: readonly string[];
   /** The page's opening paragraph. */
   intro: string;
@@ -259,54 +261,59 @@ export const WEBSITES: readonly Website[] = [
     name: "Custom-built sites",
     headline: "A site built for you, as a channel",
     seoTitle: "Bookalyze for custom-built online stores",
-    tagline: "Add any online store as a channel today. Its orders, by API or file, come next.",
+    tagline:
+      "Your own site sends each order to Bookalyze as it happens, beside Amazon, Walmart, Noon and eBay.",
     where: "A store built for you, or a platform not listed here",
     connect:
-      "Add the site as a channel now. Sending its orders to Bookalyze by API, or uploading an orders file, is being built.",
-    connected: false,
+      "Your developer adds one request to the site: when an order is placed, paid, shipped, refunded or cancelled, it sends the whole order to Bookalyze with a key you make.",
+    connected: true,
+    api: true,
     brings: [
-      "Your site as a channel, in its own currency",
-      "Its SKUs linked to your products",
-      "Your own costs counted against it",
-      "Ready for orders the day the Orders API arrives",
+      "Orders, with their lines, fees, taxes, payments and refunds",
+      "Each order's latest state, however often the site resends it",
+      "Its SKUs linked to your products, for stock and cost of goods sold",
+      "A start date, so the site can send its whole history safely",
     ],
     intro:
-      "Not every store runs on Shopify or WooCommerce. If your site was built for you, add it as a channel today so its name, currency and SKU links are in place. Orders come next: your site will send each one to Bookalyze's API with a key you make, or you'll upload an orders file.",
+      "Not every store runs on Shopify or WooCommerce. If your site was built for you, add it as a channel, make a site key on its page, and hand the key to your developer. The site then sends each order to Bookalyze's Orders API whenever it changes, and it shows in Orders beside your marketplaces.",
     steps: [
       {
         title: "Add your site as a channel",
         body: "In Commerce → Channels → Add a channel → Website, type the site's address, choose Custom-built or something else, and the currency its prices are in.",
       },
       {
-        title: "Link its SKUs to your products",
-        body: "On Inventory → Products, link the SKUs your site sells to the products you already keep stock for.",
+        title: "Make a site key",
+        body: "On the site's channel page, choose the date its orders start from and make a key. It's shown once, with the address to send orders to.",
       },
       {
-        title: "Count your own costs against it",
-        body: "Hosting, ads and payment fees can be counted against the site, so its costs are in one place when its orders arrive.",
+        title: "Your developer connects the site",
+        body: "They follow the Orders API guide: one request per order, with examples in cURL, TypeScript, PHP and Python. Test orders can be deleted before you go live.",
       },
     ],
     sections: [
       {
-        title: "What works today",
-        body: "The channel itself, ready for its orders.",
+        title: "Every order, kept up to date",
+        body: "Each order as your site knows it, replaced every time it changes.",
         points: [
-          "One channel per site, known by its address",
-          "Its own currency and name, as it will show in Orders",
-          "SKU links to your products",
-          "If the site later moves to Shopify or WooCommerce, change what runs it and connect",
+          "Orders in Commerce → Orders, with the site's name and currency",
+          "Lines, discounts, shipping, taxes, fees, payments and refunds",
+          "A clear reason, on the channel page, for any order Bookalyze refuses",
+          "Keys you can name, revoke or replace, up to five per site",
         ],
       },
     ],
     notYet: [
-      "An Orders API your site calls when an order is paid, changed, refunded or cancelled",
-      "Uploading an orders file (a spreadsheet with our columns)",
+      "Uploading an orders file (a spreadsheet with our columns), for sites without a developer",
       "Sales posted to your books, and payouts matched to your bank",
     ],
     faq: [
       {
-        q: "When will custom sites send orders?",
-        a: "It's the next thing being built for websites. We don't give dates we can't keep; write to us if you'd like to be told when it's ready, or to try it first.",
+        q: "Do I need a developer?",
+        a: "Today, yes: someone who can change your site's code adds the request that sends each order. The Orders API guide has everything they need. Uploading an orders file, with no code, is being built next.",
+      },
+      {
+        q: "Can we test it without making a mess?",
+        a: "Yes. Send test orders, check them in Bookalyze, then delete them from the channel's page before you go live. The site's key and start date stay.",
       },
       {
         q: "My store runs on BigCommerce, Wix, Squarespace or Magento.",
@@ -316,6 +323,9 @@ export const WEBSITES: readonly Website[] = [
     guides: ["add-your-website", "products-and-skus", "channels"],
   },
 ];
+
+/** The developer guide for sites whose orders come through the Orders API. */
+export const ORDERS_API_GUIDE = "/developers/orders-api";
 
 export function website(slug: string) {
   return WEBSITES.find((w) => w.slug === slug);

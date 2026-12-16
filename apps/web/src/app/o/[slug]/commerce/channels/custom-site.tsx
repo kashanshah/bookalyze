@@ -18,6 +18,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { formatDate } from "@/lib/dates";
+import { SITE_URL } from "@/lib/site";
 import {
   createSiteKeyAction,
   deleteSiteOrdersAction,
@@ -26,11 +27,8 @@ import {
   setSiteStartDateAction,
 } from "../site-actions";
 
-/**
- * Where the developer guide for the Orders API lives (docs/ORDERS-API.md). Null until it's
- * published on bookalyze.com; the screen then links to it.
- */
-const ORDERS_API_DOCS_URL: string | null = null;
+/** The developer guide for the Orders API, on bookalyze.com (apps/marketing). */
+const ORDERS_API_DOCS_URL = `${SITE_URL}/developers/orders-api`;
 
 /** Live site keys a channel can have at once (db MAX_CHANNEL_KEYS). */
 const MAX_KEYS = 5;
@@ -421,7 +419,7 @@ function Notice({ children }: { children: React.ReactNode }) {
 }
 
 function DocsLine() {
-  return ORDERS_API_DOCS_URL ? (
+  return (
     <p className="text-muted-foreground text-sm">
       What to send, with examples:{" "}
       <a
@@ -434,7 +432,7 @@ function DocsLine() {
       </a>
       .
     </p>
-  ) : null;
+  );
 }
 
 function Step({

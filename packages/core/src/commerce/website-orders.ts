@@ -4,7 +4,7 @@ import type { AmazonOrder, AmazonOrderItem } from "./orders";
 import type { AmazonRefund } from "./refunds";
 
 /**
- * Orders a custom-built website sends to Bookalyze (the Orders API, docs/ORDERS-API.md). The site
+ * Orders a custom-built website sends to Bookalyze (the Orders API, apps/marketing/src/content/developers/orders-api.md). The site
  * sends the whole order each time it changes; this file is the pure part: checking an order the
  * way the docs promise (same fields, same messages), and turning it into the shapes every channel
  * already keeps (`orders`, `order_items`, `order_refunds`). No customer details are accepted:

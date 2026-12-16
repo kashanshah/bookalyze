@@ -647,7 +647,7 @@ export const FEATURES: readonly Feature[] = [
     name: "Online stores",
     tagline: "Shopify and WooCommerce orders and refunds, in the same place as your marketplaces.",
     intro:
-      "Your own store is a channel like any marketplace. Connect Shopify or WooCommerce with a read-only key you make yourself, and its orders and refunds come in a few times a day, linked to the same products and the same stock as Amazon, Walmart, Noon and eBay. A custom-built site can be added as a channel today; its orders come next.",
+      "Your own store is a channel like any marketplace. Connect Shopify or WooCommerce with a read-only key you make yourself, and its orders and refunds come in a few times a day, linked to the same products and the same stock as Amazon, Walmart, Noon and eBay. A custom-built site sends its orders through the Orders API.",
     module: "commerce",
     picture: "store-orders",
     sections: [
@@ -690,7 +690,7 @@ export const FEATURES: readonly Feature[] = [
           "Not yet: store sales posted to your books month by month",
           "Not yet: Shopify Payments, Stripe and PayPal payouts matched to your bank",
           "Not yet: your store as a column in Channel profit",
-          "Not yet: orders by API or file for custom-built sites",
+          "Not yet: uploading an orders file for custom-built sites",
         ],
       },
     ],
@@ -711,7 +711,7 @@ export const FEATURES: readonly Feature[] = [
     faq: [
       {
         q: "Which stores can I connect?",
-        a: "Shopify and WooCommerce (WordPress). A custom-built site, or one on another platform, can be added as a channel now so its SKUs and costs are in place; sending its orders by API or file is being built.",
+        a: "Shopify and WooCommerce (WordPress). A custom-built site, or one on another platform, sends its orders through the Orders API, with a key you make on its channel page; your developer adds one request per order.",
       },
       {
         q: "Can Bookalyze change anything on my store?",

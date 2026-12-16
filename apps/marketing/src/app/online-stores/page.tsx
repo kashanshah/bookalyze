@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 const FAQ = [
   {
     q: "Which online stores does Bookalyze connect?",
-    a: "Shopify and WooCommerce (WordPress) today: their orders and refunds come in on their own. A custom-built site, or one on another platform, can be added as a channel now, and will send its orders by API or file next.",
+    a: "Shopify and WooCommerce (WordPress) today: their orders and refunds come in on their own. A custom-built site, or one on another platform, sends its orders through the Orders API: your developer adds one request per order.",
   },
   {
     q: "What does connecting my store do for my books?",
@@ -135,7 +135,7 @@ export default function OnlineStoresPage() {
               "Store sales posted to your books month by month, with sales tax by rate",
               "Shopify Payments, Stripe and PayPal payouts and fees matched to your bank",
               "Your store as a column in Channel profit",
-              "Orders by API or file for custom-built sites",
+              "Uploading an orders file for custom-built sites",
             ]}
           />
           <p className="text-muted-foreground text-sm leading-6">

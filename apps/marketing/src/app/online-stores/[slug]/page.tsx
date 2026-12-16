@@ -10,7 +10,7 @@ import { JsonLd } from "@/components/json-ld";
 import { StoreOrdersPreview } from "@/components/previews";
 import { Checklist, Section, SectionHeading } from "@/components/section";
 import { NotYet } from "@/components/websites";
-import { WEBSITES, website } from "@/content/websites";
+import { ORDERS_API_GUIDE, WEBSITES, website } from "@/content/websites";
 import { SELLER_SIGN_UP_URL } from "@/lib/site";
 import { breadcrumbs } from "@/lib/structured-data";
 
@@ -73,7 +73,11 @@ export default async function OnlineStorePage({ params }: { params: Promise<{ sl
               Start free
               <ArrowRight className="rtl:rotate-180" />
             </ButtonLink>
-            {howTo ? (
+            {w.api ? (
+              <ButtonLink href={ORDERS_API_GUIDE} variant="outline" size="lg">
+                Read the Orders API guide
+              </ButtonLink>
+            ) : howTo ? (
               <ButtonLink href={`/guides/${howTo}`} variant="outline" size="lg">
                 {w.connected ? `How to connect ${w.name}` : "How to add your site"}
               </ButtonLink>
@@ -92,11 +96,19 @@ export default async function OnlineStorePage({ params }: { params: Promise<{ sl
       <Section tint className="grid gap-12">
         <SectionHeading
           eyebrow={w.connected ? "Connecting" : "Getting started"}
-          title={w.connected ? `Connect ${w.name} in three steps` : "Add your site in three steps"}
+          title={
+            w.api
+              ? "Connect your site in three steps"
+              : w.connected
+                ? `Connect ${w.name} in three steps`
+                : "Add your site in three steps"
+          }
           lead={
-            w.connected
-              ? "About ten minutes, with no developer and nothing to get approved."
-              : undefined
+            w.api
+              ? "One request per order from your site, and nothing to get approved."
+              : w.connected
+                ? "About ten minutes, with no developer and nothing to get approved."
+                : undefined
           }
         />
         <ol className="grid gap-6 md:grid-cols-3">
@@ -178,11 +190,19 @@ export default async function OnlineStorePage({ params }: { params: Promise<{ sl
       <div className="pt-20 sm:pt-28">
         <ClosingCta
           href={SELLER_SIGN_UP_URL}
-          title={w.connected ? `Connect ${w.name} today` : "Add your site today"}
+          title={
+            w.api
+              ? "Connect your site today"
+              : w.connected
+                ? `Connect ${w.name} today`
+                : "Add your site today"
+          }
           lead={
-            w.connected
-              ? `Try everything free for 30 days. Set up a company, connect ${w.name}, and see your store's orders beside your marketplaces.`
-              : "Try everything free for 30 days. Set up a company, add your site, and connect the marketplaces you sell on."
+            w.api
+              ? "Try everything free for 30 days. Set up a company, add your site, send it a test order, and see it beside your marketplaces."
+              : w.connected
+                ? `Try everything free for 30 days. Set up a company, connect ${w.name}, and see your store's orders beside your marketplaces.`
+                : "Try everything free for 30 days. Set up a company, add your site, and connect the marketplaces you sell on."
           }
         />
       </div>
