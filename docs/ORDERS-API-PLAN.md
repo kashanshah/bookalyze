@@ -191,7 +191,7 @@ In the `kazomo` repository (Next.js, Prisma, Stripe).
 
 ### PR 5: Publish the documentation
 
-**Built (2026-12-17), not merged.** Done before Kazomo's site (see PR 4). As below, except:
+**Merged (kashanshah/bookalyze#310).** Done before Kazomo's site (see PR 4). As below, except:
 
 - The guide moved into the marketing app (`src/content/developers/orders-api.md`) and is the page's
   only source; `docs/ORDERS-API.md` is now a pointer.
@@ -210,6 +210,12 @@ Planned:
 - `docs/API.md`: site keys, the new routes, and a pointer to this document
 
 ### PR 6: Upload an orders file
+
+**Built (2026-12-17), not merged.** As below, except that Shopify's and WooCommerce's own exports
+aren't read: those stores connect. A file takes one fee, one payment and one refund per order;
+anything more needs the API. Details in `docs/STATUS.md`, "Orders API PR 6".
+
+Planned:
 
 - "Upload an orders file" on the channel's page, for shops whose developer isn't available, with a
   template to download

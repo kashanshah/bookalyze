@@ -135,7 +135,6 @@ export default function OnlineStoresPage() {
               "Store sales posted to your books month by month, with sales tax by rate",
               "Shopify Payments, Stripe and PayPal payouts and fees matched to your bank",
               "Your store as a column in Channel profit",
-              "Uploading an orders file for custom-built sites",
             ]}
           />
           <p className="text-muted-foreground text-sm leading-6">

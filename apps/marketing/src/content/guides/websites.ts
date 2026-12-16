@@ -26,7 +26,7 @@ export const WEBSITE_GUIDES: readonly Guide[] = [
                 ["WooCommerce (WordPress)", "A read-only key from your WordPress admin. No plugin"],
                 [
                   "Custom-built or something else",
-                  "Your site sends each order to Bookalyze's [Orders API](https://bookalyze.com/developers/orders-api) with a site key you make",
+                  "Your site sends each order to Bookalyze's [Orders API](https://bookalyze.com/developers/orders-api) with a site key you make, or you upload them as a spreadsheet",
                 ],
               ],
             },
@@ -96,7 +96,6 @@ export const WEBSITE_GUIDES: readonly Guide[] = [
         blocks: [
           {
             list: [
-              "Uploading an orders file for a custom-built site, with no code. Today its orders come through the Orders API.",
               "Posting a website's sales to your books, and matching Shopify Payments, Stripe or PayPal payouts to your bank.",
               "Other platforms (BigCommerce, Wix, Squarespace, Magento) with their own connection. Add them as a custom site for now.",
             ],

@@ -77,7 +77,7 @@ Claude and Gemini in one click._
 | 4c. Noon | **In progress.** Built as a product: UAE, KSA and Egypt, FBN and FBP. Slices 1 (Noon channels, added by hand, with who ships the orders), 2 (connect Noon's API with the service-account key file) 3a (Noon's reports by API, with a check of the payouts report's columns) 3b (Noon transactions: the transaction view kept row by row, a year back by API or by upload, with monthly totals) 4 (Noon in the books: each country's month as one entry to a Noon balance, payouts matched to their bank deposits, a balance check) 5 (Noon in the daily job, with automatic posting, and in Channel profit) 6 (Noon orders, made from the transaction view; they feed cost of goods sold once their SKUs are linked) 7 (every report the key can download, each with a check of its columns) and 8 (FBN stock: Noon's FBN inventory ledger, returns back into stock and losses written off; what Noon holds beside your lots, and Noon's summary checking its ledger day by day) done. Kazomo's Noon months from March are posted and its payouts matched; the books agree with Noon. Next: Kazomo's FBN transaction types checked against what Stock movements lists as not counted, then FBP stock (the seller's own warehouses). Kazomo isn't VAT-registered, so VAT inside Noon's fees is a cost, as posted. See §3 "Phase 4c" |
 | 4d. eBay | **In progress.** Built as a product: any eBay site (US, Canada, UK, Australia, Germany, France, Italy, Spain), the seller ships. Slices 1 (eBay sites added by hand as channels, SKUs linkable), 2 (Connect eBay: consent through Bookalyze's one eBay app, tokens in the vault, account-deletion notices), 3 (eBay orders from the Fulfillment API, in cost of goods sold), 4 (eBay money: the Finances API's rows by month, in Channel profit) 5 (payouts and posting: each site's month as one entry to an eBay balance account, payouts matched to bank deposits, in the daily job) and 6 (Seller Hub's transaction report upload, with the API's rows winning on days it has) done. Next: eBay's digital signatures for EU and UK sellers. See §3 "Phase 4d" |
 | 4e. Walmart | **In progress.** Built as a product: the US, Canada and Mexico, shipped by the seller, by WFS or both. Slices 1 (Walmart channels, added by hand, with who ships the orders) 2 (connect Walmart: each country's seller account with its own API key) 3 (orders from the Orders API, the seller's and WFS's) 4a (settlement reports listed, one checked without keeping anything) 4b-1 (settlements brought in and kept row by row) 4b-2 (each settlement read into the books, its payout matched to the bank deposit, the daily job) 4c (in Channel profit), 4d (Seller Center's report uploaded), 5 (WFS stock) and 6 (WFS returns and losses) done, and Walmart Connect's ad spend per item (advertising slice 3). Next: confirm the reading on a live account's reports and WFS log. See §3 "Phase 4e" |
-| 4f. Websites | **In progress.** The company's own online store as a channel, whatever runs it: Shopify, WooCommerce (WordPress) or a custom-built site, each site its own channel in its currency, shipped by the company. Slice 1 (website channels) and slice 2 (WooCommerce and Shopify connected with the owner's own key; orders and refunds come in) done. Orders API for custom-built sites: PRs 1 (order rules, site keys, storage) and 2 (the endpoints, site-key sign-in, OpenAPI) merged; PR 3 (the channel page's screens) merged; PR 5 (the guide published on bookalyze.com) built, not merged. Next: the orders file (PR 6), then a co-worker connects Kazomo's site from the public docs alone (PR 4; `docs/ORDERS-API-PLAN.md`). Then the money (payment processors as balance accounts). See §3 "Phase 4f" |
+| 4f. Websites | **In progress.** The company's own online store as a channel, whatever runs it: Shopify, WooCommerce (WordPress) or a custom-built site, each site its own channel in its currency, shipped by the company. Slice 1 (website channels) and slice 2 (WooCommerce and Shopify connected with the owner's own key; orders and refunds come in) done. Orders API for custom-built sites: PRs 1 (order rules, site keys, storage) and 2 (the endpoints, site-key sign-in, OpenAPI) merged; PRs 3 (the channel page's screens) and 5 (the guide on bookalyze.com) merged; PR 6 (uploading an orders file) built, not merged. Next: a co-worker connects Kazomo's site from the public docs alone (PR 4; `docs/ORDERS-API-PLAN.md`). Then the money (payment processors as balance accounts). See §3 "Phase 4f" |
 
 **Live:** https://app.bookalyze.com (Vercel, `main` branch) on Neon Postgres. Public pages: sign-in and sign-up,
 `/privacy-policy` (`apps/web/src/app/privacy-policy`; contact info@bookalyze.com; linked from the
@@ -3113,6 +3113,39 @@ line** (`/commerce/profit/products/pnl`; one SKU at `…/pnl/[sku]`).
   the check on the days both cover); e2e "noon: connect…" brings the ledger and its summary in
   from the mock (`fbn_inventoryv2_ledgerdetailedview`, inputs described as a JSON schema; the
   summary disagrees on one day last month), then uploads a summary file.
+
+### Phase 4f, Orders API PR 6: uploading an orders file (2026-12-17)
+
+A custom site's channel page takes a spreadsheet of orders (CSV), for a site with no developer to
+connect the API, or for its older orders. Each order goes through the API's own checks
+(`checkWebsiteOrder`) and is saved like one the site sent (`saveWebsiteOrder`), so the file and the
+API accept the same orders and replace each other's copies.
+
+- **The file** (core `commerce/website-orders-file.ts`): one row per order line, the API's field
+  names as headers (`ORDERS_FILE_COLUMNS`, with a description and example each; any case, spaces
+  and underscores ignored; other columns ignored and never saved). The order's own columns go on
+  its first row; later rows repeat them or leave them empty, and a clash refuses the file. Dates
+  without an offset (`2026-12-01`, `2026-12-01 14:30`) are read in the company's time zone
+  (`zonedInstant`); amounts may have a sign or thousands commas; statuses and payment methods may
+  use spaces. One fee (`fee`), one payment (`paymentMethod`, for the whole total) and one refund
+  (`refunded`, id `refund`) per order. No `updatedAt`: each upload is the newest copy. Limits:
+  5,000 rows, 1,000 orders, 4 MB. `fileProblem` points an API field's problem at the file's row
+  and column. `ordersFileTemplate()` is the downloadable template (one order of two lines).
+- **The action** (`ordersFileAction` in `commerce/site-actions.ts`): owners and admins; the browser
+  sends the file gzipped (900 KB, like Walmart's settlement upload); needs the start date. Without
+  `save` it's a dry run: new / already in / left out / refused for each order. With `save` all
+  orders are written in one transaction and the upload is audited (`orders.imported`, with the
+  counts). It takes form data, so it isn't in the API's action catalog.
+- **The screen** (`channels/orders-file.tsx`): on the custom site's page whether or not it's
+  connected: Template, Choose a file, then the preview (counts, the first note, refused orders with
+  row and column) and "Bring in N orders".
+- **Docs:** the guide's "Upload an orders file" section (the column table is tested against
+  `ORDERS_FILE_COLUMNS`), and the site's "Not yet" lists no longer mention it.
+- Tests: core `website-orders-file.test.ts` (the template is an order the API accepts, headers,
+  grouping and clashes, times and amounts, problems mapped to rows). Checked in the app on a
+  scratch database: a file of four orders (two new, one before the start date, one refused with
+  its row), then a second file (one new, one updated, one unchanged), the Orders page and the audit
+  log, at 1100 px light and 390 px dark.
 
 ### Phase 4f, Orders API PR 5: the guide on bookalyze.com (2026-12-17)
 

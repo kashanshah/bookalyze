@@ -1,6 +1,13 @@
 "use server";
 
-import { CONNECTION_AREA } from "@bookalyze/core";
+import { gunzipSync } from "node:zlib";
+import {
+  CONNECTION_AREA,
+  checkWebsiteOrder,
+  fileProblem,
+  ORDERS_FILE_LIMITS,
+  readOrdersFile,
+} from "@bookalyze/core";
 import {
   ChannelKeyError,
   createChannelKey,
@@ -9,6 +16,7 @@ import {
   ensureOrdersApiConnection,
   getChannel,
   revokeChannelKey,
+  saveWebsiteOrder,
   schema,
   type Transaction,
   WebsiteOrderDeletionError,
@@ -275,4 +283,140 @@ export async function deleteSiteOrdersAction(
     if (error instanceof WebsiteOrderDeletionError) return { ok: false, message: error.message };
     throw error;
   }
+}
+
+/** What became of one order in an uploaded file. */
+export type FileOrderResult = {
+  orderId: string;
+  /** The file's row of the order's first line. */
+  row: number;
+  /**
+   * new / existing: what saving would do (checking only). created / updated / unchanged /
+   * skipped: what saving did. refused: it isn't saved, and `problem` says why.
+   */
+  result: "new" | "existing" | "created" | "updated" | "unchanged" | "skipped" | "refused";
+  problem: string | null;
+  warnings: string[];
+};
+
+export type OrdersFileSummary = {
+  orders: FileOrderResult[];
+  ignoredColumns: string[];
+  saved: boolean;
+};
+
+/**
+ * Checks, or saves, an orders file for a custom site (core `readOrdersFile`): each order goes
+ * through the API's own checks and is kept like one the site sent. The browser sends the file
+ * gzipped, with `save` "1" to keep the orders (otherwise nothing is written). Orders placed before
+ * the channel's start date are skipped, as by the API.
+ */
+export async function ordersFileAction(
+  slug: string,
+  form: FormData,
+): Promise<CommerceResult<OrdersFileSummary>> {
+  const { ctx, denied } = await adminContext(slug);
+  if (denied) return denied;
+  const channelId = form.get("channelId");
+  const fileName = String(form.get("fileName") ?? "").slice(0, 200);
+  const save = form.get("save") === "1";
+  const packed = form.get("file");
+  if (!ids.safeParse({ channelId }).success || !(packed instanceof Blob)) {
+    return { ok: false, message: "Choose a file to upload." };
+  }
+  let text: string;
+  try {
+    text = gunzipSync(Buffer.from(await packed.arrayBuffer()), {
+      maxOutputLength: ORDERS_FILE_LIMITS.bytes,
+    }).toString("utf-8");
+  } catch {
+    return {
+      ok: false,
+      message: `This file couldn't be read, or is over ${ORDERS_FILE_LIMITS.bytes / 1024 / 1024} MB. Save it as CSV and try again.`,
+    };
+  }
+
+  const result = await inOrg(ctx, async (tx) => {
+    const site = await customSite(tx, String(channelId));
+    if (!site.ok) return site;
+    const { channel } = site;
+    if (!channel.ordersFrom) {
+      return { ok: false as const, message: "Choose the date orders start from first." };
+    }
+    const file = readOrdersFile(text, {
+      timeZone: ctx.profile.timezone,
+      channelCurrency: channel.currency,
+    });
+    if (!file.ok) return file;
+
+    const now = new Date();
+    const orders: FileOrderResult[] = [];
+    for (const entry of file.orders) {
+      const row = entry.rows[0] ?? 0;
+      const check = checkWebsiteOrder(entry.order, { now, channelCurrency: channel.currency });
+      if (!check.ok) {
+        const [field, message] = Object.entries(check.fields)[0] ?? ["", "Check the order."];
+        const at = fileProblem(field, entry);
+        orders.push({
+          orderId: entry.orderId,
+          row,
+          result: "refused",
+          problem: `Row ${at.row}${at.column ? `, ${at.column}` : ""}: ${message}`,
+          warnings: [],
+        });
+        continue;
+      }
+      const saved = await saveWebsiteOrder(tx, {
+        orgId: ctx.org.id,
+        channelId: channel.id,
+        ordersFrom: channel.ordersFrom,
+        order: check.order,
+        dryRun: !save,
+      });
+      const warnings = [
+        ...check.warnings.map((w) => w.message),
+        ...saved.removedRefunds.map(
+          (id) => `Refund ${id} was in an earlier copy and isn't in this one, so it's removed.`,
+        ),
+      ];
+      orders.push({
+        orderId: entry.orderId,
+        row,
+        result: saved.result === "valid" ? (saved.id ? "existing" : "new") : saved.result,
+        problem:
+          saved.reason === "before_start_date"
+            ? "Placed before the date orders start from."
+            : saved.reason === "older_copy"
+              ? "Bookalyze has a newer copy of this order (its updatedAt is later)."
+              : null,
+        warnings,
+      });
+    }
+    if (save) {
+      const count = (r: FileOrderResult["result"]) => orders.filter((o) => o.result === r).length;
+      await audit(tx, {
+        orgId: ctx.org.id,
+        actorUserId: ctx.session.user.id,
+        action: "orders.imported",
+        entityType: "sales_channel",
+        entityId: channel.id,
+        after: {
+          fileName,
+          created: count("created"),
+          updated: count("updated"),
+          unchanged: count("unchanged"),
+          skipped: count("skipped"),
+          refused: count("refused"),
+        },
+      });
+    }
+    return {
+      ok: true as const,
+      orders,
+      ignoredColumns: file.ignoredColumns,
+      saved: save,
+    };
+  });
+  if (result.ok && save) revalidate(slug);
+  return result;
 }

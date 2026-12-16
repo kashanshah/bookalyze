@@ -26,6 +26,7 @@ import {
   revokeSiteKeyAction,
   setSiteStartDateAction,
 } from "../site-actions";
+import { OrdersFile } from "./orders-file";
 
 /** The developer guide for the Orders API, on bookalyze.com (apps/marketing). */
 const ORDERS_API_DOCS_URL = `${SITE_URL}/developers/orders-api`;
@@ -161,9 +162,9 @@ export function CustomSite({
         <div className="min-w-0 flex-1 basis-56">
           <p className="font-medium text-sm">Testing your site?</p>
           <p className="text-muted-foreground text-xs leading-relaxed">
-            Delete the {site.orders} {site.orders === 1 ? "order" : "orders"} it sent before you go
-            live. The channel and its start date stay, and its keys too if it's connected. This
-            can't be undone.
+            Delete its {site.orders} {site.orders === 1 ? "order" : "orders"} before you go live,
+            whether the site sent them or a file brought them in. The channel and its start date
+            stay, and its keys too if it's connected. This can't be undone.
           </p>
         </div>
         <Button
@@ -179,6 +180,16 @@ export function CustomSite({
         </Button>
       </div>
     ) : null;
+
+  // Uploading a file of orders: with or without the API, once the start date is chosen.
+  const fileBox = canManage ? (
+    <OrdersFile
+      slug={slug}
+      channelId={channel.id}
+      ready={Boolean(site.ordersFrom) && !editingDate}
+      docsUrl={ORDERS_API_DOCS_URL}
+    />
+  ) : null;
 
   if (!canManage && !site.connected) {
     return (
@@ -239,6 +250,7 @@ export function CustomSite({
           </Step>
         </ol>
         <DocsLine />
+        {fileBox}
         {deleteBox}
       </div>
     );
@@ -392,6 +404,7 @@ export function CustomSite({
         ) : null}
       </section>
 
+      {fileBox}
       {deleteBox}
     </div>
   );

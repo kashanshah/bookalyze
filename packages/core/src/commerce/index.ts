@@ -42,4 +42,5 @@ export * from "./walmart-settlement-file";
 export * from "./website";
 export * from "./website-orders";
 export * from "./website-orders.examples";
+export * from "./website-orders-file";
 export * from "./woocommerce";
