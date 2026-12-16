@@ -81,7 +81,7 @@ export const INVOICING_WITH_CLAUDE: Post = {
       heading: "What it costs",
       blocks: [
         {
-          p: "Nothing to start. AI invoicing is part of Bookalyze's free invoicing, with no card. Claude's own plan applies on Claude's side; custom connectors work on every Claude plan, and Claude's Free plan includes one. Invoicing Pro adds bulk invoicing, your own templates and custom fields, and no platform fee on card payments.",
+          p: "Nothing to start. AI invoicing is part of Bookalyze's free invoicing, no card required. Claude's own plan applies on Claude's side; custom connectors work on every Claude plan, and Claude's Free plan includes one. Invoicing Pro adds bulk invoicing, your own templates and custom fields, and no platform fee on card payments.",
         },
       ],
     },

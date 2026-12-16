@@ -4,7 +4,7 @@ export const INTRODUCING_INVOICING: Post = {
   slug: "introducing-invoicing",
   title: "Introducing Bookalyze Invoicing, free forever",
   summary:
-    "Every document you send a customer, from quotes to export invoices, with your brand, online payment and real books behind it. Basic invoicing is free for good, with no card at sign-up.",
+    "Every document you send a customer, from quotes to export invoices, with your brand, online payment and real books behind it. Basic invoicing is free for good, no card required at sign-up.",
   date: "2026-11-29",
   topic: "Product",
   sections: [
@@ -139,7 +139,7 @@ export const INTRODUCING_INVOICING: Post = {
       heading: "Start",
       blocks: [
         {
-          p: "Sign up for free invoicing at bookalyze.com, no card needed. If you only need a quick one-off PDF, Bookalyze's free invoice generator (bookalyze.com/tools/invoice-generator) makes one without an account.",
+          p: "Sign up for free invoicing at bookalyze.com, no card required. If you only need a quick one-off PDF, Bookalyze's free invoice generator (bookalyze.com/tools/invoice-generator) makes one without an account.",
         },
         {
           p: "The guides below walk through your first invoice, templates and online payments.",

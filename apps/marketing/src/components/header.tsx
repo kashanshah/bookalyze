@@ -49,7 +49,7 @@ export function Header() {
         <Link href="/" aria-label="Bookalyze home" className="shrink-0">
           <Brand className="h-7" />
         </Link>
-        <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
+        <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
           {NAV.map((item) =>
             item.menu ? (
               <NavMenu
@@ -94,7 +94,7 @@ export function Header() {
             aria-expanded={open}
             aria-controls="mobile-menu"
             onClick={() => setOpen((v) => !v)}
-            className="-me-2 inline-flex size-10 items-center justify-center rounded-lg hover:bg-accent md:hidden"
+            className="-me-2 inline-flex size-10 items-center justify-center rounded-lg hover:bg-accent lg:hidden"
           >
             {open ? <X className="size-5" /> : <Menu className="size-5" />}
           </button>
@@ -104,7 +104,7 @@ export function Header() {
         <nav
           id="mobile-menu"
           aria-label="Main"
-          className="fade-in-0 slide-in-from-top-1 grid animate-in gap-1 border-t px-4 py-3 duration-200 md:hidden"
+          className="fade-in-0 slide-in-from-top-1 grid animate-in gap-1 border-t px-4 py-3 duration-200 lg:hidden"
         >
           {NAV.map((item) =>
             item.menu ? (

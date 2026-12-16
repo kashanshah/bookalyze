@@ -12,12 +12,12 @@ import { JsonLd } from "@/components/json-ld";
 import { organization, website } from "@/lib/structured-data";
 
 const DESCRIPTION =
-  "Accounting built for Amazon, Walmart, Noon and eBay sellers, dropshippers included: every settlement posted, every payout matched to your bank, cost of goods and profit per channel, for every company you run. Free for 30 days.";
+  "Accounting built for Amazon, Walmart, Noon and eBay sellers, dropshippers included: every settlement posted, every payout matched to your bank, cost of goods and profit per channel, for every company you run. Bookkeeping and invoicing free, no card required.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Bookalyze · Accounting for Amazon, Walmart, Noon and eBay sellers",
+    default: "Bookalyze · Free accounting and invoicing, no card required",
     template: "%s · Bookalyze",
   },
   description: DESCRIPTION,
@@ -29,7 +29,7 @@ export const metadata: Metadata = {
     type: "website",
     siteName: "Bookalyze",
     url: "/",
-    title: "Bookalyze · Accounting built for Amazon, Walmart, Noon and eBay sellers",
+    title: "Bookalyze · Free accounting and invoicing, no card required",
     description: DESCRIPTION,
   },
   twitter: { card: "summary_large_image" },

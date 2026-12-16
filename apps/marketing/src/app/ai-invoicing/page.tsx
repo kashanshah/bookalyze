@@ -30,7 +30,7 @@ import { APP_URL, INVOICING_SIGN_UP_URL, PRO_SIGN_UP_URL, SITE_URL } from "@/lib
 export const metadata: Metadata = {
   title: "AI invoicing: create and send invoices from Claude, ChatGPT or Cursor (MCP)",
   description:
-    "Invoice a client in one sentence from Claude, ChatGPT, Gemini, Cursor or any MCP client. Bookalyze finds or adds the customer, adds your tax, shows you the draft, then sends a real invoice with a Pay now link. Free, no card.",
+    "Invoice a client in one sentence from Claude, ChatGPT, Gemini, Cursor or any MCP client. Bookalyze finds or adds the customer, adds your tax, shows you the draft, then sends a real invoice with a Pay now link. Free, no card required.",
   alternates: { canonical: "/ai-invoicing" },
 };
 
@@ -96,7 +96,8 @@ export default function AiInvoicingPage() {
             </ButtonLink>
           </div>
           <p className="text-muted-foreground text-sm">
-            Works with {ASSISTANTS.map((a) => a.name).join(", ")} and any MCP client. Free, no card.
+            Works with {ASSISTANTS.map((a) => a.name).join(", ")} and any MCP client. Free, no card
+            required.
           </p>
         </div>
         <div className="fade-in-0 slide-in-from-bottom-6 min-w-0 animate-in fill-mode-both delay-150 duration-700">
@@ -336,7 +337,7 @@ export default function AiInvoicingPage() {
               <h3 className="font-semibold text-xl tracking-tight">Invoicing</h3>
               <p className="flex items-baseline gap-2">
                 <span className="font-semibold text-4xl tracking-tight">$0</span>
-                <span className="text-muted-foreground">for good, no card</span>
+                <span className="text-muted-foreground">for good, no card required</span>
               </p>
             </div>
             <Checklist items={FREE_FOR_AGENTS} />
@@ -404,7 +405,7 @@ export default function AiInvoicingPage() {
 
       <ClosingCta
         title="Send your next invoice from a sentence"
-        lead="Free for good, no card. Set up your company, connect your assistant, and ask it to invoice your next client."
+        lead="Free for good, no card required. Set up your company, connect your assistant, and ask it to invoice your next client."
         href={INVOICING_SIGN_UP_URL}
         action="Start invoicing free"
       />

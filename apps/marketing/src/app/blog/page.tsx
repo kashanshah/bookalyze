@@ -69,7 +69,7 @@ export default function BlogPage() {
       <div className="pt-8 sm:pt-12">
         <ClosingCta
           title="Invoicing, free for good"
-          lead="Every document, your brand, Pay now and reminders, with real books behind it. No card needed."
+          lead="Every document, your brand, Pay now and reminders, with real books behind it. No card required."
           href={INVOICING_SIGN_UP_URL}
           action="Start invoicing free"
         />

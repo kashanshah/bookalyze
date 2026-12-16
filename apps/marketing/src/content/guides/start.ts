@@ -162,6 +162,10 @@ export const START_GUIDES: readonly Guide[] = [
         heading: "Roles",
         blocks: [
           {
+            note: "The free plan is for one person. Any paid plan, from **Books Pro** at $9 a month, lets you invite as many people as you need.",
+            tone: "tip",
+          },
+          {
             table: {
               head: ["Role", "What they can do"],
               rows: [

@@ -76,6 +76,10 @@ export const BANKING_GUIDES: readonly Guide[] = [
       {
         heading: "Make a rule",
         blocks: [
+          {
+            note: "Rules come with **Books Pro** ($9 a month per company). On the free plan you categorise each line yourself; rules you made before are kept if you stop.",
+            tone: "tip",
+          },
           { where: "Banking → Rules" },
           {
             list: [

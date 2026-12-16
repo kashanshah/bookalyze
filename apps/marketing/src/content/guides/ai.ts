@@ -66,7 +66,7 @@ const CHECK: Block = {
 /** Invoicing guides: what to have before the first prompt. */
 const INVOICE_BEFORE: Block = {
   list: [
-    "A Bookalyze company with Invoicing. Free invoicing is enough: no card.",
+    "A Bookalyze company with Invoicing. Free invoicing is enough: no card required.",
     "Your company's registered address (Entity & compliance → Profile) and, if you like, your logo and colour (Entity & compliance → Brand), so the invoice looks like yours.",
     "Your assistant connected with **read and write** for that company (below).",
   ],

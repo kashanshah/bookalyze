@@ -98,8 +98,8 @@ export const COMPARISONS: readonly Comparison[] = [
             them: "Bought separately",
           },
           {
-            feature: "Free trial",
-            us: "30 days free on the first company; card needed at sign-up",
+            feature: "Free plan or trial",
+            us: "Invoicing and books free for good, no card required; paid plans 30 days free on the first company",
             them: "No time limit, but only 3 summaries can be posted",
           },
         ],
@@ -184,7 +184,7 @@ export const COMPARISONS: readonly Comparison[] = [
         title: "A price that doesn't grow with your orders",
         body: "A2X's plans go up with orders a month and with each extra channel. Bookalyze charges per company, with unlimited orders and marketplaces, so a busy month costs the same as a quiet one.",
         points: [
-          "Books: $9 a month for bookkeeping and banking",
+          "Invoicing and books free for one person; Books Pro $9 a month adds Wise sync, rules, receipts and a team",
           "Seller: $19 a month for Amazon, Walmart, Noon and eBay",
           "Everything for $29 a month: books, marketplaces, stock, cost of goods and review requests",
           "Yearly billing gives two months free",

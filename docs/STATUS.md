@@ -4674,9 +4674,17 @@ Pick from the top. Each item is roughly one PR. Tick items here as they land.
 
 ### Free books (docs/FREE-BOOKS.md §8)
 
-- [x] Steps 1–4: the bug fix (PR #298), core, gates and the app (branch `claude/free-books`).
-- [ ] Step 5: the public site (pricing, home, features, FAQ, a free bookkeeping page) and the
-  prompt analytics events (§7). Tell existing $9 Books customers they're now on Books Pro.
+- [x] Steps 1–4: the bug fix (PR #298), core, gates and the app (PR #300).
+- [x] Step 5: the public site (branch `claude/free-books-site`): `/free-bookkeeping`, Pricing,
+  Home, the Bookkeeping and Banking feature pages (`free` + `pro` on a feature), Books Pro notes on
+  the Wise, rules, receipts and team guides, structured data and llms.txt.
+  "Free, no card required" leads everywhere: the site title, home hero pill, Pricing, closing
+  banners and every "no card" line. The header has a "Free bookkeeping" link (Guides moved to the
+  footer) and shows the full bar from 1024px (`lg:`), in the site and the app's copy.
+- [x] The free-versus-paid blog post: `/blog/free-bookkeeping-software`. The blog's sidebar card
+  now offers the free books and invoicing (plain sign-up) instead of invoicing only.
+- [ ] The prompt analytics events (§7).
+- [ ] Owner: tell existing $9 Books customers they're now on Books Pro.
 
 ### Invoicing (docs/INVOICING.md §8)
 

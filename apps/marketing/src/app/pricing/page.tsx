@@ -13,14 +13,15 @@ import { PricingTable } from "./pricing-table";
 export const metadata: Metadata = {
   title: "Pricing",
   description:
-    "Tick what each company uses: invoicing free forever, Books $9, Marketplaces +$10, Stock +$8, Review requests +$5 ($9 on their own) and Invoicing Pro +$6. Everything for $29. Unlimited users, orders and marketplaces. 30 days free; cancel any time.",
+    "Bookkeeping and invoicing free for good for one person, no card required. Then tick what each company uses: Books Pro $9, Marketplaces +$10, Stock +$8, Review requests +$5 ($9 on their own) and Invoicing Pro +$6. Everything for $29. Unlimited orders and marketplaces. Paid plans: 30 days free, cancel any time.",
   alternates: { canonical: "/pricing" },
 };
 
 const EVERY_PLAN = [
   "Invoicing: every document, templates, reminders and Pay now",
+  "Your books: transactions, statement uploads, reconciliation and reports",
   "ChatGPT, Claude and Gemini connected, and the API + MCP server for agents",
-  "As many teammates as you need",
+  "As many teammates as you need, on any paid plan",
   "No limits on orders, marketplaces or bank accounts",
   "No order-volume tiers: the price doesn't grow with your sales",
   "Every report downloads as a spreadsheet, any time",
@@ -28,8 +29,12 @@ const EVERY_PLAN = [
 
 const FAQ: Question[] = [
   {
+    q: "What's free, and what does Books Pro add?",
+    a: "Your books and invoicing are free for good, for one person, no card required: every kind of document, your transactions, bank statement uploads from any bank, reconciliation, profit and loss, balance sheet and sales tax reports, export, and your AI assistant. Books Pro ($9 a month per company) does the routine for you: Wise synced every day, rules that sort transactions as they arrive, receipts and bills on their transactions (uploaded or emailed in), and your team and accountant. Stop Books Pro and your books, rules and files stay.",
+  },
+  {
     q: "How does the free trial work?",
-    a: "Your first company gets 30 days of everything, with nothing held back, whichever plan you choose. You choose a plan and give a card when you sign up; it's charged on day 31, then every month or year. Change plan any time before then.",
+    a: "On a paid plan, your first company gets 30 days of everything, with nothing held back. You choose what to tick and give a card when you sign up; it's charged on day 31, then every month or year. Change plan any time before then. The free plan needs no trial, and no card required is required.",
   },
   {
     q: "Can I cancel before I'm charged?",
@@ -41,7 +46,7 @@ const FAQ: Question[] = [
   },
   {
     q: "Is invoicing really free?",
-    a: "Yes. Invoicing on its own is $0 for good and needs no card: every kind of document, six templates, email, reminders, recurring invoices and Pay now (with a 1% platform fee on card payments). Every paid plan includes it too. Invoicing Pro ($9 a month on its own, $6 more with Books, and included when you tick Marketplaces, Stock and Review requests) adds your own templates, no badge, no platform fee and the extras for sending a lot of invoices.",
+    a: "Yes. Invoicing is $0 for good, no card required, and so are your books: every kind of document, six templates, email, reminders, recurring invoices and Pay now (with a 1% platform fee on card payments). Every paid plan includes it too. Invoicing Pro ($9 a month on its own, $6 more with Books Pro, and included when you tick Marketplaces, Stock and Review requests) adds your own templates, no badge, no platform fee and the extras for sending a lot of invoices.",
   },
   {
     q: "Can I invoice from ChatGPT or Claude on the free plan?",
@@ -58,7 +63,7 @@ const FAQ: Question[] = [
   },
   {
     q: "Can I buy only review requests?",
-    a: "Yes. Review requests only is $9 a month per company: connect your Amazon store, its orders come in, and you send Amazon's own review requests by hand, in bulk or automatically. It doesn't include the books or settlements. If you want those later, tick Books and Marketplaces, and your requests carry on (review requests then cost $5).",
+    a: "Yes. Review requests only is $9 a month per company: connect your Amazon store, its orders come in, and you send Amazon's own review requests by hand, in bulk or automatically. It includes the free books, but not Books Pro or settlements. If you want those later, tick Books Pro and Marketplaces, and your requests carry on (review requests then cost $5).",
   },
   {
     q: "What happens if I untick something later?",
@@ -66,7 +71,7 @@ const FAQ: Question[] = [
   },
   {
     q: "Is the price per company?",
-    a: "Yes. Each company you run has its own plan, so a Canadian corporation can have everything ticked while a side business has just Books.",
+    a: "Yes. Each company you run has its own plan, so a Canadian corporation can have everything ticked while a side business stays on the free plan.",
   },
   {
     q: "Which currency am I charged in?",
@@ -109,8 +114,8 @@ export default async function PricingPage() {
           <SectionHeading
             as="h1"
             eyebrow="Pricing"
-            title="Tick what you use. 30 days free."
-            lead="Invoicing is free. Add the books, your marketplaces, stock and review requests as each business needs them, and untick any time: the rest keeps working."
+            title="Free to start. No card required."
+            lead="Your books and invoicing are free for good. Add Books Pro, your marketplaces, stock and review requests as each business needs them, with 30 days free, and untick any time: the rest keeps working."
           />
         </div>
         <div className="fade-in-0 slide-in-from-bottom-6 animate-in fill-mode-both delay-150 duration-700">

@@ -60,7 +60,7 @@ export const CHATGPT_INVOICE_GENERATOR_VS_REAL_INVOICING: Post = {
           steps: [
             {
               title: "Start free invoicing in Bookalyze",
-              body: "No card. Add your address and your logo.",
+              body: "No card required. Add your address and your logo.",
             },
             {
               title: "Add Bookalyze to ChatGPT",

@@ -60,7 +60,7 @@ const CONNECTS = [
 /** The things the owner wants every visitor to see, in the hero and in their own sections. */
 const HIGHLIGHTS = [
   { icon: Sparkles, label: "In ChatGPT, Claude and Gemini", href: "#ai" },
-  { icon: ReceiptText, label: "Free invoicing", href: "#invoicing" },
+  { icon: ReceiptText, label: "Free books and invoicing", href: "#invoicing" },
   { icon: Star, label: "Automatic reviews", href: "#reviews" },
   { icon: Truck, label: "Dropshipping on eBay", href: "#dropshipping" },
   { icon: Landmark, label: "Wise bank sync", href: "#wise" },
@@ -88,8 +88,8 @@ const ASSISTANT_NAMES = [
 const FEATURES = [
   {
     icon: ReceiptText,
-    title: "Free invoicing",
-    body: "Invoices, quotes, credit notes and every other document, with your brand, Pay now and reminders. Free for good, with the books done for you.",
+    title: "Free invoicing and books",
+    body: "Invoices, quotes, credit notes and every other document, with your brand, Pay now and reminders, and the books behind them. Free for good, for one person.",
   },
   {
     icon: Sparkles,
@@ -99,12 +99,12 @@ const FEATURES = [
   {
     icon: BookOpenCheck,
     title: "Proper bookkeeping",
-    body: "Double-entry books behind a simple Transactions screen, receipts on every line, and profit and loss, balance sheet and sales tax reports.",
+    body: "Double-entry books behind a simple Transactions screen, with profit and loss, balance sheet and sales tax reports. Free to start; Books Pro adds receipts on every line.",
   },
   {
     icon: Landmark,
     title: "Banks that reconcile",
-    body: "Wise syncs on its own; any other bank by statement upload. Rules sort the routine, and transfers between your own accounts are matched.",
+    body: "Upload any bank's statement free and reconcile it. Books Pro syncs Wise on its own and lets rules sort the routine; transfers between your own accounts are matched.",
   },
   {
     icon: Boxes,
@@ -135,7 +135,7 @@ const FAQ: Question[] = [
   },
   {
     q: "What does it cost?",
-    a: "Invoicing is free for good, with no card. Accounting plans start at $9 a month per company; see Pricing. Your first company gets 30 days free with every feature included. We take a card when you sign up and charge it on day 31; cancel any time before then and nothing is charged.",
+    a: "Bookkeeping and invoicing are free for good, for one person, no card required. Books Pro, with Wise sync, rules, receipts and your team, is $9 a month per company, and the marketplace plans build on it; see Pricing. On a paid plan your first company gets 30 days free with every feature included: we take a card when you sign up and charge it on day 31, and if you cancel before then nothing is charged.",
   },
   {
     q: "Which marketplaces can I connect?",
@@ -180,14 +180,14 @@ export default async function HomePage() {
         <div className="relative mx-auto grid max-w-6xl gap-14 px-4 pt-16 pb-24 sm:px-6 sm:pt-24 sm:pb-28">
           <div className="fade-in-0 slide-in-from-bottom-3 mx-auto grid max-w-3xl animate-in justify-items-center gap-6 text-center duration-700">
             <Link
-              href="/ai-invoicing"
+              href="/free-bookkeeping"
               className="inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1 font-medium text-sm shadow-xs transition-colors hover:border-primary/40"
             >
               <span className="relative flex size-2">
                 <span className="anim-ping absolute inline-flex size-full rounded-full bg-primary/60" />
                 <span className="relative inline-flex size-2 rounded-full bg-primary" />
               </span>
-              New: invoice clients from ChatGPT or Claude
+              Free bookkeeping, no card required
               <ArrowRight className="size-3.5 text-muted-foreground rtl:rotate-180" />
             </Link>
             <h1 className="text-balance font-semibold text-4xl tracking-tight sm:text-5xl lg:text-6xl">
@@ -207,7 +207,7 @@ export default async function HomePage() {
               </ButtonLink>
             </div>
             <p className="text-muted-foreground text-sm">
-              30 days free, then from $9 a month. Cancel any time.
+              Free for good, no card required. Paid plans from $9 a month.
             </p>
           </div>
           <div className="fade-in-0 slide-in-from-bottom-6 mx-auto grid w-full max-w-5xl animate-in gap-6 fill-mode-both delay-150 duration-700 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start">
@@ -292,18 +292,18 @@ export default async function HomePage() {
         id="invoicing"
         tint
         reverse
-        eyebrow="New: Invoicing"
-        title="Invoicing, free for good"
-        lead="Invoices, quotes and every other document your business sends, in your brand and your customer's currency, with the tax right for your country. No card, no time limit."
+        eyebrow="Free, no card required"
+        title="Bookkeeping and invoicing, free for good"
+        lead="Invoices, quotes and every other document your business sends, in your brand and your customer's currency, with the tax right for your country, and real books behind them. No card required, no time limit."
         points={[
           "Invoices and tax invoices, quotes accepted online, credit notes, receipts, export and recurring invoices",
           "Six templates with your logo and colours, English and Arabic included",
           "Email with the PDF, a page your customer can pay from, and reminders that chase for you",
-          "Every document posted to real books, ready when you want the accounting",
+          "Your books free too: every invoice posted, bank statements uploaded and reconciled, profit and loss and sales tax reports",
         ]}
         guide="invoicing-first-invoice"
         picture={<InvoiceLivePreview />}
-        more={{ href: "/invoicing", label: "About Invoicing" }}
+        more={{ href: "/free-bookkeeping", label: "About the free books" }}
       />
 
       {/* The losing-money message */}

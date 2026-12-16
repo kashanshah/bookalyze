@@ -168,11 +168,12 @@ export const SITE_CHANNELS: readonly SiteMenuLink[] = [
 /** The site's top navigation. */
 export const SITE_NAV: readonly SiteNavItem[] = [
   { label: "AI assistants", on: "site", path: "/features/ai-assistants" },
+  { label: "Free bookkeeping", on: "site", path: "/free-bookkeeping" },
   { label: "Invoicing", on: "site", path: "/invoicing" },
   { label: "Sales channels", on: "site", path: "/marketplaces", menu: SITE_CHANNELS },
   { label: "Features", on: "site", path: "/features", menu: SITE_FEATURES },
   { label: "Pricing", on: "site", path: "/pricing" },
-  { label: "Guides", on: "site", path: "/guides" },
+  // Guides are in the footer and on Help: the free page takes their place up here.
   { label: "Help", on: "site", path: "/help" },
 ];
 
@@ -203,6 +204,7 @@ export const SITE_FOOTER_COLUMNS: readonly { title: string; links: readonly Site
       { label: "WooCommerce", on: "site", path: "/online-stores/woocommerce" },
       { label: "Features", on: "site", path: "/features" },
       { label: "Invoicing", on: "site", path: "/invoicing" },
+      { label: "Free bookkeeping", on: "site", path: "/free-bookkeeping" },
       { label: "AI invoicing (MCP)", on: "site", path: "/ai-invoicing" },
       { label: "Free invoice generator", on: "site", path: "/tools/invoice-generator" },
       { label: "Review requests", on: "site", path: "/features/review-requests" },

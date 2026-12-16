@@ -24,7 +24,7 @@ const list = (names: string[]) =>
 const names = (parts: PlanPart[]) => parts.map((p) => PLAN_PART_INFO[p].name);
 
 /**
- * The plan builder, as the app has it: free invoicing always in, the rest ticked like a
+ * The plan builder, as the app has it: the free plan (invoicing and books) always in, the rest ticked like a
  * checklist, and a summary beside it. "Start" signs up with the same ticks
  * (`/sign-up?plan=…`), so the app's plan picker opens on them. Prices and rules come from the
  * app's own billing (`@bookalyze/core`), so the two can't drift apart.
@@ -54,7 +54,7 @@ export function PricingTable() {
           <div className="grid gap-0.5">
             <h2 className="font-semibold text-lg">Choose what your company uses</h2>
             <p className="text-muted-foreground text-sm">
-              Per company. Unlimited users, orders and marketplaces.
+              Per company. Unlimited orders and marketplaces, and users on any paid plan.
             </p>
           </div>
           <fieldset className="inline-flex gap-1 rounded-xl border bg-card p-1 shadow-xs">
@@ -110,8 +110,8 @@ export function PricingTable() {
                   : `On its own, or ${dollars(partPrice("reviews", ["marketplaces"], interval))} with Marketplaces`
                 : part === "invoicing_pro"
                   ? parts.includes("books")
-                    ? "With Books"
-                    : `On its own, or ${dollars(partPrice("invoicing_pro", ["books"], interval))} with Books`
+                    ? `With ${PLAN_PART_INFO.books.name}`
+                    : `On its own, or ${dollars(partPrice("invoicing_pro", ["books"], interval))} with ${PLAN_PART_INFO.books.name}`
                   : missing.length
                     ? `Adds ${list(names(missing))}`
                     : null;
@@ -184,11 +184,11 @@ export function PricingTable() {
         </div>
         <p className="text-muted-foreground text-sm">
           {free
-            ? "Free for good. No card needed; add anything later."
+            ? "Free for good, no card required. Add anything later."
             : `30 days free with everything, then ${dollars(summary.total)} ${per}, in US dollars.`}
         </p>
         <ButtonLink href={signUpUrl(parts, interval)} className="w-full">
-          {free ? "Start free, no card" : "Start 30 days free"}
+          {free ? "Start free, no card required" : "Start 30 days free"}
           <ArrowRight className="rtl:rotate-180" />
         </ButtonLink>
         {free ? null : (

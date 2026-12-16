@@ -1,4 +1,11 @@
-import { partForModule, partPrice, planSummary, TRIAL_DAYS } from "@bookalyze/core";
+import {
+  FREE_INVOICING_INFO,
+  PLAN_PART_INFO,
+  partForModule,
+  partPrice,
+  planSummary,
+  TRIAL_DAYS,
+} from "@bookalyze/core";
 import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -78,12 +85,15 @@ const dollars = (amount: string) => `$${amount.replace(/\.00$/, "")}`;
 export default async function FeaturePage({ params }: { params: Promise<{ slug: string }> }) {
   const f = feature((await params).slug);
   if (!f) notFound();
-  // Sign-up with this feature's part ticked in the app's plan picker; free ones start on free
-  // invoicing.
+  // Sign-up with this feature's part ticked in the app's plan picker; free ones start on the free
+  // plan.
   const startHref = f.free ? INVOICING_SIGN_UP_URL : moduleSignUpUrl(f.module);
   // What to tick for it in the plan picker, and what that costs, from the app's own plan rules.
   const part = f.free ? null : partForModule(f.module);
   const starting = part ? planSummary([part], "month") : null;
+  // For a free feature, the paid part that adds to it, and what it costs.
+  const pro =
+    f.free && f.pro ? { name: PLAN_PART_INFO[f.pro].name, ...planSummary([f.pro], "month") } : null;
   const Picture = f.picture ? PICTURES[f.picture] : null;
   const howTo = f.guides[0];
 
@@ -142,10 +152,24 @@ export default async function FeaturePage({ params }: { params: Promise<{ slug: 
                 </li>
               ))
             ) : (
-              <li className="flex items-baseline justify-between gap-3 rounded-xl bg-accent/60 px-4 py-3 text-sm">
-                <span className="font-medium">Invoicing</span>
-                <span className="font-semibold">Free</span>
-              </li>
+              <>
+                <li className="flex items-baseline justify-between gap-3 rounded-xl bg-accent/60 px-4 py-3 text-sm">
+                  <span className="font-medium">{FREE_INVOICING_INFO.name}</span>
+                  <span className="font-semibold">Free</span>
+                </li>
+                {pro ? (
+                  <li className="flex items-baseline justify-between gap-3 rounded-xl border px-4 py-3 text-sm">
+                    <span>
+                      <span className="font-medium">{pro.name}</span>
+                      <span className="text-muted-foreground"> for the extras</span>
+                    </span>
+                    <span className="tabular-nums">
+                      <span className="font-semibold">{dollars(pro.total)}</span>
+                      <span className="text-muted-foreground text-xs"> a month</span>
+                    </span>
+                  </li>
+                ) : null}
+              </>
             )}
           </ul>
           {starting && starting.lines.length > 1 ? (
@@ -165,7 +189,7 @@ export default async function FeaturePage({ params }: { params: Promise<{ slug: 
           ) : null}
           <p className="text-muted-foreground text-sm leading-6">
             {f.free
-              ? "Per company, in US dollars. Free invoicing needs no card and never ends; every other plan includes it too."
+              ? "Per company, in US dollars. The free plan never ends, no card required; every other plan includes it too."
               : `Per company, in US dollars. ${TRIAL_DAYS} days free with everything included; cancel any time.`}{" "}
             <Link
               href="/pricing"

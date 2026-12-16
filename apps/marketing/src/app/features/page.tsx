@@ -35,7 +35,7 @@ import { cn } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Features",
   description:
-    "Free invoicing with every document kind, templates and Pay now. Use your books from ChatGPT, Claude and Gemini. Amazon, Walmart, Noon and eBay connections, Shopify and WooCommerce orders, double-entry bookkeeping, Wise sync and bank reconciliation, buyer invoices, stock and cost of goods sold, reorder planning, automatic review requests and multi-company accounting.",
+    "Free invoicing and books: every document kind, templates, Pay now, statement uploads, reconciliation and reports. Use your books from ChatGPT, Claude and Gemini. Amazon, Walmart, Noon and eBay connections, Shopify and WooCommerce orders, double-entry bookkeeping, Wise sync and bank reconciliation, buyer invoices, stock and cost of goods sold, reorder planning, automatic review requests and multi-company accounting.",
   alternates: { canonical: "/features" },
 };
 

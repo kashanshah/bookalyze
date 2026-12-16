@@ -1,6 +1,7 @@
 import { AMAZON_BUYER_INVOICES } from "./amazon-buyer-invoices";
 import { CANADA_GST_HST_INVOICE_REQUIREMENTS } from "./canada-gst-hst-invoice-requirements";
 import { CHATGPT_INVOICE_GENERATOR_VS_REAL_INVOICING } from "./chatgpt-invoice-generator-vs-real-invoicing";
+import { FREE_BOOKKEEPING_SOFTWARE } from "./free-bookkeeping-software";
 import { FREE_VS_PAID_INVOICING_SOFTWARE } from "./free-vs-paid-invoicing-software";
 import { GET_PAID_FASTER } from "./get-paid-faster";
 import { HOW_TO_CREATE_INVOICES_WITH_AI_AGENTS } from "./how-to-create-invoices-with-ai-agents";
@@ -15,6 +16,7 @@ export type { Post } from "./types";
 
 /** Every post, newest first. */
 export const POSTS: readonly Post[] = [
+  FREE_BOOKKEEPING_SOFTWARE,
   SHOPIFY_AND_WOOCOMMERCE_ORDERS,
   KAZOMO_CUSTOMER_STORY,
   HOW_TO_CREATE_INVOICES_WITH_AI_AGENTS,
