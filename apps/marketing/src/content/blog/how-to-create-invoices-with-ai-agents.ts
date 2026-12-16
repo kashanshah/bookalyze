@@ -55,7 +55,7 @@ export const HOW_TO_CREATE_INVOICES_WITH_AI_AGENTS: Post = {
           steps: [
             {
               title: "Sign up for free invoicing",
-              body: "No card. Add your company's address and, if you like, your logo and colour.",
+              body: "No card required. Add your company's address and, if you like, your logo and colour.",
             },
             {
               title: "Connect your assistant",

@@ -4,7 +4,7 @@ import type { Block, Guide } from "./types";
 
 /** How to get Invoicing Pro, said the same way on every guide that mentions it. */
 const PRO: Block = {
-  note: "**Invoicing Pro** is $9 a month ($90 a year) on its own, or $6 more with Books ($15 a month for both). It's included when you take everything. Free invoicing stays free on every plan, with no card.",
+  note: "**Invoicing Pro** is $9 a month ($90 a year) on its own, or $6 more with Books Pro ($15 a month for both). It's included when you take everything. Free invoicing and books stay free on every plan, no card required.",
   tone: "tip",
 };
 
@@ -51,7 +51,7 @@ export const INVOICING_GUIDES: readonly Guide[] = [
     category: "invoicing",
     title: "Create and send your first invoice",
     summary:
-      "Add your company's details, pick a customer, add the lines and send. The customer gets the PDF by email and a link to view and pay it, and the invoice posts to your books on its own. Free, with no card.",
+      "Add your company's details, pick a customer, add the lines and send. The customer gets the PDF by email and a link to view and pay it, and the invoice posts to your books on its own. Free, no card required.",
     sections: [
       {
         heading: "Before you start",
@@ -117,7 +117,7 @@ export const INVOICING_GUIDES: readonly Guide[] = [
           },
           IN_THE_BOOKS,
           {
-            note: "A company on free invoicing still posts, so its books are ready when it wants them. Accounting stays read-only until the company moves to a plan with Books.",
+            note: "Every invoice posts to the company's books, and the books are free too: switch them on from Home or Settings → Features to add your other income and spending, upload bank statements and reconcile. Books Pro adds Wise sync, rules, receipts and a team.",
           },
         ],
       },

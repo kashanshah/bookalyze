@@ -82,6 +82,10 @@ export const ACCOUNTING_GUIDES: readonly Guide[] = [
       {
         heading: "Get receipts in",
         blocks: [
+          {
+            note: "Receipts and files come with **Books Pro** ($9 a month per company). Files already uploaded stay, and can still be matched, if you stop.",
+            tone: "tip",
+          },
           { where: "Accounting → Receipts" },
           {
             list: [

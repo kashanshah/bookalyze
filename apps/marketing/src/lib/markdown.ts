@@ -179,7 +179,7 @@ export function postMarkdown(p: Post, base = SITE_URL): string {
 const ABOUT = [
   "# Bookalyze",
   "",
-  "> Free invoicing for any business, also from AI assistants (Claude, ChatGPT, Gemini, Cursor and any MCP client), and accounting and back office for marketplace sellers: Amazon, Walmart, Noon and eBay settlements in the books, payouts matched to bank deposits, stock and landed cost, cost of goods sold, channel profit and each product's profit after ads, review requests and buyer invoices, for several companies in several countries.",
+  "> Free invoicing and bookkeeping for any business, also from AI assistants (Claude, ChatGPT, Gemini, Cursor and any MCP client), and accounting and back office for marketplace sellers: Amazon, Walmart, Noon and eBay settlements in the books, payouts matched to bank deposits, stock and landed cost, cost of goods sold, channel profit and each product's profit after ads, review requests and buyer invoices, for several companies in several countries.",
   "",
   'These are Bookalyze\'s own guides and feature pages, in Markdown. They describe the app as it is: screens are named the way the app names them ("Commerce → Channel profit → By product"). Anything not built yet is said so. Numbers in examples are made up.',
   "",
@@ -190,7 +190,7 @@ export function aiInvoicingMarkdown(base = SITE_URL): string {
   return [
     "# AI invoicing: create and send invoices from Claude, ChatGPT or Cursor (MCP)",
     "",
-    "> Invoice a client in one sentence from an AI assistant. Bookalyze finds or adds the customer, adds your tax, shows you the draft, then issues a real invoice (your numbering, posted to your books) and emails it with a link to pay. Free, no card.",
+    "> Invoice a client in one sentence from an AI assistant. Bookalyze finds or adds the customer, adds your tax, shows you the draft, then issues a real invoice (your numbering, posted to your books) and emails it with a link to pay. Free, no card required.",
     "",
     `Web page: ${base}/ai-invoicing · MCP server: ${MCP_LINK}`,
     "",
@@ -210,7 +210,7 @@ export function aiInvoicingMarkdown(base = SITE_URL): string {
     "",
     "## Free and Pro",
     "",
-    "Free invoicing ($0, no card):",
+    "Free invoicing ($0, no card required):",
     ...FREE_FOR_AGENTS.map((p) => `- ${p}`),
     "",
     "Invoicing Pro adds:",
@@ -242,7 +242,7 @@ export function keyFacts(base = SITE_URL): string[] {
     "",
     `### Prices (${base}/pricing)`,
     "",
-    "Each company ticks what it uses; invoicing is always included and free. Prices are per company per month in US dollars (yearly is ten months).",
+    "Each company ticks what it uses; invoicing and the books are always included and free. Prices are per company per month in US dollars (yearly is ten months).",
     "",
     `- ${FREE_INVOICING_INFO.name}: free. ${FREE_INVOICING_INFO.forWhom}`,
     ...PLAN_PARTS.map((part) => {
@@ -255,12 +255,12 @@ export function keyFacts(base = SITE_URL): string[] {
         part === "reviews"
           ? ` ${usd(Number(partPrice("reviews", ["marketplaces"], "month")))} with Marketplaces.`
           : part === "invoicing_pro"
-            ? ` ${usd(Number(partPrice("invoicing_pro", ["books"], "month")))} with Books.`
+            ? ` ${usd(Number(partPrice("invoicing_pro", ["books"], "month")))} with Books Pro.`
             : "";
       return `- ${info.name}: ${part === "reviews" || part === "invoicing_pro" ? `${usd(Number(own))} on its own` : `+${usd(Number(own))}`}.${extra}${needs} ${info.forWhom}`;
     }),
-    `- Everything (Books, Marketplaces, Stock, Review requests and Invoicing Pro): ${usd(Number(planSummary(["stock", "reviews"], "month").total))} per company per month`,
-    `- Start with items ticked: ${SIGN_UP_URL}?plan=marketplaces,stock (names: books, marketplaces, stock, reviews, invoicing-pro; plan=invoicing for free invoicing)`,
+    `- Everything (Books Pro, Marketplaces, Stock, Review requests and Invoicing Pro): ${usd(Number(planSummary(["stock", "reviews"], "month").total))} per company per month`,
+    `- Start with items ticked: ${SIGN_UP_URL}?plan=marketplaces,stock (names: books, marketplaces, stock, reviews, invoicing-pro; plan=invoicing for the free plan)`,
     "",
   ];
 }
@@ -304,6 +304,7 @@ export function llmsTxt(base = SITE_URL): string {
     "## Optional",
     "",
     `- [Invoicing](${base}/invoicing): free invoicing, every document kind, templates, Pay now, and Invoicing Pro`,
+    `- [Free bookkeeping](${base}/free-bookkeeping): the free books (transactions, statement uploads, reconciliation, reports) and what Books Pro adds`,
     `- [Online stores](${base}/online-stores): Shopify, WooCommerce and custom-built sites as channels`,
     `- [Shopify](${base}/online-stores/shopify): what comes in from a Shopify store, how to connect, what isn't built yet`,
     `- [WooCommerce](${base}/online-stores/woocommerce): what comes in from a WooCommerce (WordPress) store, how to connect, what isn't built yet`,

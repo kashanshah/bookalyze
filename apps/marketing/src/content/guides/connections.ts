@@ -412,6 +412,10 @@ export const CONNECTION_GUIDES: readonly Guide[] = [
         heading: "Why Wise",
         blocks: [
           {
+            note: "The Wise sync comes with **Books Pro** ($9 a month per company). On the free plan, download a statement from Wise and upload it instead: see Upload bank statements.",
+            tone: "tip",
+          },
+          {
             p: "Most marketplace sellers get paid in several currencies. Wise holds them all, and with the sync, every Wise transaction lands in your books on its own: categorised by your rules, conversions between your balances recorded as one transfer, and Wise's fees as their own line.",
           },
         ],

@@ -436,7 +436,7 @@ export function InvoiceGenerator({
           <a href={INVOICING_SIGN_UP_URL} className="font-medium text-primary hover:underline">
             create a free account
           </a>
-          . No card needed. Your draft stays in this browser only.
+          . No card required. Your draft stays in this browser only.
         </p>
       </div>
     </div>

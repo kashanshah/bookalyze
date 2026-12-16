@@ -37,7 +37,7 @@ const UAE = SAMPLES.find((s) => s.id === "uae") ?? SAMPLES[0];
 const FAQ: Question[] = [
   {
     q: "Is it really free?",
-    a: "Yes. Basic invoicing is free for good, with no card and no trial clock: every kind of document, the six built-in templates, email, reminders, recurring invoices and the books behind them. Invoicing Pro is for making your documents your own.",
+    a: "Yes. Basic invoicing is free for good, no card required, and no trial clock: every kind of document, the six built-in templates, email, reminders, recurring invoices and the books behind them, which are free too. Invoicing Pro is for making your documents your own.",
   },
   {
     q: "What's the catch with Pay now?",
@@ -49,7 +49,7 @@ const FAQ: Question[] = [
   },
   {
     q: "Do I need the accounting too?",
-    a: "No. Invoicing works on its own. Every document still posts to real double-entry books in the background, so the day you want the accounting, your receivables, sales and tax are already there.",
+    a: "No. Invoicing works on its own. Every document still posts to real double-entry books in the background, and those books are free too: switch them on when you want the accounting, and your receivables, sales and tax are already there.",
   },
   {
     q: "Can I use my own invoice design?",
@@ -101,8 +101,8 @@ export default function InvoicingPage() {
             </ButtonLink>
           </div>
           <p className="text-muted-foreground text-sm">
-            No card, no time limit. Invoicing Pro is {dollars(PRO.monthly)} a month when you want
-            your own designs.
+            No card required, no time limit. Invoicing Pro is {dollars(PRO.monthly)} a month when
+            you want your own designs.
           </p>
         </div>
         <div className="fade-in-0 slide-in-from-bottom-6 animate-in fill-mode-both delay-150 duration-700">
@@ -473,7 +473,7 @@ export default function InvoicingPage() {
                 <h3 className="font-semibold text-2xl tracking-tight">Invoicing</h3>
                 <p className="flex items-baseline gap-2">
                   <span className="font-semibold text-5xl tracking-tight">$0</span>
-                  <span className="text-muted-foreground">for good, no card</span>
+                  <span className="text-muted-foreground">for good, no card required</span>
                 </p>
               </div>
               <Checklist items={FREE_POINTS} />
@@ -511,8 +511,8 @@ export default function InvoicingPage() {
                 <ArrowRight className="rtl:rotate-180" />
               </ButtonLink>
               <p className="text-primary-foreground/85 text-sm leading-6">
-                With the accounting: Books and Invoicing Pro, {dollars(BOOKS_PRO.monthly)} a month
-                together. Included when you take everything.{" "}
+                With Books Pro (bank sync, rules, receipts and a team): both for{" "}
+                {dollars(BOOKS_PRO.monthly)} a month. Included when you take everything.{" "}
                 <Link href="/pricing" className="font-medium underline underline-offset-4">
                   Compare plans
                 </Link>
@@ -541,7 +541,7 @@ export default function InvoicingPage() {
 
       <ClosingCta
         title="Send your first invoice today"
-        lead="Free for good, no card. Set up your company, add your logo, and your first invoice is a minute away."
+        lead="Free for good, no card required. Set up your company, add your logo, and your first invoice is a minute away."
         href={INVOICING_SIGN_UP_URL}
         action="Start invoicing free"
       />

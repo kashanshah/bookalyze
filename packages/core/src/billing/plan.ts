@@ -46,7 +46,7 @@ export type PlanPartInfo = {
 /** The free plan, in every plan: invoicing and the books, for one person. */
 export const FREE_INVOICING_INFO = {
   name: "Invoicing and books",
-  forWhom: "Free for good, no card. For one person.",
+  forWhom: "Free for good, no card required. For one person.",
   includes: [
     "Invoices, quotes, credit notes, receipts and every other document, with reminders and Pay now by card (1% platform fee)",
     "Six built-in templates with your logo and colours, English and Arabic",

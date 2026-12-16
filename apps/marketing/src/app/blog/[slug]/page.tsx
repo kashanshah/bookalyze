@@ -9,7 +9,7 @@ import { JsonLd } from "@/components/json-ld";
 import { Section } from "@/components/section";
 import { POSTS, post, readingMinutes } from "@/content/blog";
 import { formatDate } from "@/lib/invoice";
-import { INVOICING_SIGN_UP_URL, OG_ALT } from "@/lib/site";
+import { OG_ALT, SIGN_UP_URL } from "@/lib/site";
 import { blogPosting, breadcrumbs } from "@/lib/structured-data";
 
 export function generateStaticParams() {
@@ -146,12 +146,12 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
           </ul>
         </nav>
         <div className="grid gap-3 rounded-2xl bg-sidebar p-5">
-          <p className="font-medium text-sm">Invoicing, free for good</p>
+          <p className="font-medium text-sm">Books and invoicing, free for good</p>
           <p className="text-muted-foreground text-sm leading-6">
-            Every document, your brand and Pay now. No card.
+            Your books, every report and every invoice. No card required, no time limit.
           </p>
-          <ButtonLink href={INVOICING_SIGN_UP_URL} size="sm">
-            Start invoicing free
+          <ButtonLink href={SIGN_UP_URL} size="sm">
+            Start free
           </ButtonLink>
           <Link
             href="/tools/invoice-generator"

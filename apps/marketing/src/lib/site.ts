@@ -15,7 +15,7 @@ export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://bookalyze.c
 export const LINK_URLS = { site: SITE_URL, app: APP_URL };
 
 export const SIGN_UP_URL = `${APP_URL}/sign-up`;
-/** Sign-up for Invoicing on its own: the free plan, no card (the app reads `plan`, PR 6). */
+/** Sign-up for Invoicing on its own: the free plan, no card required (the app reads `plan`, PR 6). */
 export const INVOICING_SIGN_UP_URL = `${APP_URL}/sign-up?plan=invoicing`;
 
 /**

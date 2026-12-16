@@ -1,7 +1,8 @@
 # Free Books: plan
 
-Status: steps 1–4 built, 2026-12-16 (step 1 in PR #298; steps 2–4 on branch `claude/free-books`).
-Step 5, the public site, is next. Decisions in §10 taken as recommended.
+Status: built, 2026-12-16. Step 1 in PR #298, steps 2–4 in PR #300, step 5 (the site) on branch
+`claude/free-books-site`. Decisions in §10 taken as recommended. Left: prompt analytics (§7) and
+telling existing $9 Books customers.
 
 ## 1. What we're doing
 
@@ -131,7 +132,7 @@ several limits at once.
    give Wise sync and receipts away.
 4. [x] **App:** checklist, `/start`, onboarding, prompts, analytics events. Existing free companies
    have only Invoicing switched on, so show them a "Turn on your free books" card.
-5. [ ] **Site:** pricing, home, features, FAQ, the free-versus-paid blog post, and a "free
+5. [x] **Site:** pricing, home, features, FAQ, the free-versus-paid blog post, and a "free
    bookkeeping software" page.
 
 The e2e test "free plan: signs up with no card, turns on its free books…" now covers the free books

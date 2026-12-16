@@ -4,7 +4,7 @@
  * true to the app: the guides in content/guides are the detail; docs/STATUS.md says what's done.
  */
 
-import type { ModuleKey, PackageKey } from "@bookalyze/core";
+import type { ModuleKey, PackageKey, PlanPart } from "@bookalyze/core";
 
 export type FeatureSlug =
   | "ai-assistants"
@@ -59,6 +59,8 @@ export type Feature = {
   plans?: readonly PackageKey[];
   /** Free for good on the $0 plan: says so instead of the 30-day trial. */
   free?: boolean;
+  /** For a free feature, the paid part that adds to it (Books Pro for the books), shown beside it. */
+  pro?: PlanPart;
   picture?: FeaturePicture;
   /** What it does, in a few groups. */
   sections: readonly { title: string; body: string; points: readonly string[] }[];
@@ -173,7 +175,7 @@ export const FEATURES: readonly Feature[] = [
     tagline:
       "Invoices, quotes and every other document, free for good, with the books done for you.",
     intro:
-      "Send invoices, tax invoices, quotes, credit notes, receipts and export invoices from one place, in any currency, with the tax right for your country. Each one goes by email with its PDF and a page your customer can pay from, reminders follow up for you, and every document posts to real double-entry books. Basic invoicing is free for good, with no card.",
+      "Send invoices, tax invoices, quotes, credit notes, receipts and export invoices from one place, in any currency, with the tax right for your country. Each one goes by email with its PDF and a page your customer can pay from, reminders follow up for you, and every document posts to real double-entry books. Basic invoicing is free for good, no card required.",
     module: "invoicing",
     plans: ["invoicing_free", "invoicing_pro", "books_invoicing_pro", "seller_plus"],
     free: true,
@@ -224,7 +226,7 @@ export const FEATURES: readonly Feature[] = [
     steps: [
       {
         title: "Sign up free",
-        body: "No card. Add your company's name, address, tax number and logo.",
+        body: "No card required. Add your company's name, address, tax number and logo.",
       },
       {
         title: "Create the invoice",
@@ -238,7 +240,7 @@ export const FEATURES: readonly Feature[] = [
     faq: [
       {
         q: "Is it really free?",
-        a: "Yes: every document kind, the six built-in templates, email, reminders, recurring invoices and the books behind them, with no card and no time limit. Invoicing Pro ($9 a month) adds your own designs and extras for sending a lot of invoices.",
+        a: "Yes: every document kind, the six built-in templates, email, reminders, recurring invoices and the books behind them, no card required, and no time limit. Invoicing Pro ($9 a month) adds your own designs and extras for sending a lot of invoices.",
       },
       {
         q: "Do I need the accounting?",
@@ -737,18 +739,20 @@ export const FEATURES: readonly Feature[] = [
     name: "Banking and reconciliation",
     tagline: "Every bank account in one place, agreeing with its statement.",
     intro:
-      "Wise syncs on its own, in every currency you hold; any other bank comes in from its statement file. Rules sort the routine, duplicates are flagged before they reach your books, transfers between your own accounts are matched, and each account is reconciled against its statement.",
+      "Any bank comes in from its statement file, duplicates are flagged before they reach your books, transfers between your own accounts are matched, and each account is reconciled against its statement, free. With Books Pro, Wise syncs on its own in every currency you hold, and rules sort the routine.",
     module: "banking",
+    free: true,
+    pro: "books",
     picture: "bank",
     sections: [
       {
         title: "Bank lines in, sorted",
         body: "Every line that moves money in or out, in one list, ready to categorise and tick reviewed.",
         points: [
-          "Wise synced daily with a read-only token, fees split out",
+          "Wise synced daily with a read-only token, fees split out (Books Pro)",
           "Statement uploads from any bank: match the columns once, reused every time",
           "The same file twice adds nothing twice",
-          "Rules that categorise the routine, and suggest new rules",
+          "Rules that categorise the routine, and suggest new rules (Books Pro)",
           "Possible duplicates flagged, never merged on their own",
           "Transfers between your own accounts suggested",
         ],
@@ -776,7 +780,11 @@ export const FEATURES: readonly Feature[] = [
     faq: [
       {
         q: "Which banks connect live?",
-        a: "Wise, today. Any other bank comes in from the statement file you download from it.",
+        a: "Wise, today, with Books Pro. Any other bank comes in from the statement file you download from it, on every plan including the free one.",
+      },
+      {
+        q: "Is banking free?",
+        a: "Yes. Statement uploads from any bank, duplicate checks, transfers and reconciliation are free for good, no card required. Books Pro ($9 a month per company) adds the daily Wise sync and rules that sort transactions as they arrive.",
       },
     ],
     guides: ["connect-wise", "upload-bank-statements", "bank-rules", "reconcile"],
@@ -1065,8 +1073,10 @@ export const FEATURES: readonly Feature[] = [
     name: "Bookkeeping",
     tagline: "Real double-entry books, without having to think in debits and credits.",
     intro:
-      "A Transactions screen to review and categorise in seconds, your own chart of accounts, receipts on every transaction, sales tax, any currency at each day's rate, and the standard reports ready for your accountant. Move your history in from Wave, QuickBooks, Xero, Zoho Books or Sage.",
+      "A Transactions screen to review and categorise in seconds, your own chart of accounts, sales tax, any currency at each day's rate, and the standard reports ready for your accountant, free for good. Books Pro adds receipts on every transaction and your team. Move your history in from Wave, QuickBooks, Xero, Zoho Books or Sage.",
     module: "accounting",
+    free: true,
+    pro: "books",
     picture: "transactions",
     sections: [
       {
@@ -1074,7 +1084,7 @@ export const FEATURES: readonly Feature[] = [
         body: "Everything that moves money, in one list.",
         points: [
           "Categorise on the list, split across categories, copy one that repeats",
-          "Receipts uploaded or emailed in, attached to their transactions",
+          "Receipts uploaded or emailed in, attached to their transactions (Books Pro)",
           "Customers and vendors, with what you've received from or paid to each",
           "Journal entries for depreciation, accruals and corrections",
         ],
@@ -1100,8 +1110,12 @@ export const FEATURES: readonly Feature[] = [
     ],
     faq: [
       {
+        q: "Is the bookkeeping free?",
+        a: "Yes, for one person, no card required, and no time limit: transactions, journal entries, sales tax, reconciliation and every report. Books Pro ($9 a month per company) adds Wise sync, rules, receipts and your team.",
+      },
+      {
         q: "Can my accountant use it?",
-        a: "Yes. Invite them to one company; they see only that company, and every report downloads as a spreadsheet.",
+        a: "Yes, with Books Pro. Invite them to one company; they see only that company. On the free plan, every report downloads as a spreadsheet to send them.",
       },
     ],
     guides: ["transactions", "sales-tax", "financial-reports", "move-from-wave"],
@@ -1143,7 +1157,7 @@ export const FEATURES: readonly Feature[] = [
     faq: [
       {
         q: "Is the price per company?",
-        a: "Yes. Each company has its own plan, so a side business can have just Books while the main one has everything.",
+        a: "Yes. Each company has its own plan, so a side business can stay on the free plan while the main one has everything.",
       },
     ],
     guides: ["create-your-company", "invite-your-team", "compliance-calendar"],

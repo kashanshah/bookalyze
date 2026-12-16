@@ -89,7 +89,7 @@ export function GeneratorScreen({ page }: { page?: GeneratorPage }) {
             href={INVOICING_SIGN_UP_URL}
             className="inline-flex w-fit items-center gap-1.5 font-medium text-primary underline-offset-4 hover:underline"
           >
-            Create a free account, no card
+            Create a free account, no card required
             <ArrowRight className="size-4 rtl:rotate-180" />
           </a>
         </div>
@@ -132,7 +132,7 @@ export function GeneratorScreen({ page }: { page?: GeneratorPage }) {
 
       <ClosingCta
         title="Invoicing, free for good"
-        lead="Email with the PDF, a Pay now button, reminders and real books behind every invoice. No card needed."
+        lead="Email with the PDF, a Pay now button, reminders and real books behind every invoice. No card required."
         href={INVOICING_SIGN_UP_URL}
         action="Start invoicing free"
       />

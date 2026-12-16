@@ -70,7 +70,7 @@ export const PROMPTS: readonly { ask: string; tool: string }[] = [
 export const SETUP_STEPS: readonly { title: string; body: string }[] = [
   {
     title: "Start invoicing free",
-    body: "Sign up, add your company and your logo. No card.",
+    body: "Sign up, add your company and your logo. No card required.",
   },
   {
     title: "Connect your assistant",
@@ -121,7 +121,7 @@ export const AI_INVOICING_FAQ: readonly { q: string; a: string }[] = [
   },
   {
     q: "Is it free?",
-    a: `Yes. AI invoicing is part of free invoicing, with no card: create, send, record payments, recurring invoices and statements. Invoicing Pro (${dollars(PRO.monthly)} a month) adds bulk invoicing, your own templates and custom fields, and no platform fee on card payments.`,
+    a: `Yes. AI invoicing is part of free invoicing, no card required: create, send, record payments, recurring invoices and statements. Invoicing Pro (${dollars(PRO.monthly)} a month) adds bulk invoicing, your own templates and custom fields, and no platform fee on card payments.`,
   },
   {
     q: "Which assistants does it work with?",

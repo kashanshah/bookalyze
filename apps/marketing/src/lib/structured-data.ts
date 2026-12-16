@@ -46,7 +46,7 @@ export const FOUNDER = {
 } as const;
 
 export const DESCRIPTION =
-  "Free invoicing for any business, and accounting for Amazon, Walmart, Noon and eBay sellers: settlements posted to the books, payouts matched to bank deposits, stock and FIFO cost of goods sold, profit per channel and per product after ads, for several companies in several countries.";
+  "Free invoicing and bookkeeping for any business, and accounting for Amazon, Walmart, Noon and eBay sellers: settlements posted to the books, payouts matched to bank deposits, stock and FIFO cost of goods sold, profit per channel and per product after ads, for several companies in several countries.";
 
 /** The company behind the product. On every page, through the root layout. */
 export function organization(base = SITE_URL): JsonLdObject {
@@ -143,6 +143,8 @@ export function softwareApplication(
     publisher: { "@id": id("organization", base) },
     featureList: [
       "Free invoicing: invoices, tax invoices, quotes, credit notes, receipts and recurring invoices",
+      "Free double-entry bookkeeping: transactions, bank statement uploads, reconciliation and reports",
+      "Books Pro: Wise bank sync, bank rules, receipts and a team",
       "Amazon, Walmart, Noon and eBay settlements posted to the books",
       "Marketplace payouts matched to bank deposits",
       "Bank reconciliation, sales tax and multi-currency",
@@ -153,7 +155,7 @@ export function softwareApplication(
       "Use your books from ChatGPT, Claude or Gemini (MCP)",
     ],
     offers: [
-      // Free invoicing, then each item with what it needs (the least it costs), then everything.
+      // The free plan, then each item with what it needs (the least it costs), then everything.
       monthly(FREE_INVOICING_INFO.name, "0.00", FREE_INVOICING_INFO.forWhom),
       ...PLAN_PARTS.map((part) =>
         monthly(
@@ -165,7 +167,7 @@ export function softwareApplication(
       monthly(
         "Everything",
         planSummary(PLAN_PARTS, "month").total,
-        "Books, Marketplaces, Stock and cost of goods, Review requests and Invoicing Pro.",
+        "Books Pro, Marketplaces, Stock and cost of goods, Review requests and Invoicing Pro.",
       ),
     ],
     ...ratings(reviews),
