@@ -20,7 +20,8 @@ jobs:
     timeout-minutes: 35
     services:
       postgres:
-        image: postgres:16
+        # The same official image from AWS: Docker Hub at times refuses GitHub runners' anonymous pulls.
+        image: public.ecr.aws/docker/library/postgres:16
         env:
           POSTGRES_PASSWORD: postgres
         ports:
