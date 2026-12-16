@@ -17,23 +17,24 @@ import * as m12 from "@/app/o/[slug]/commerce/noon/actions";
 import * as m13 from "@/app/o/[slug]/commerce/orders/[id]/invoice-actions";
 import * as m14 from "@/app/o/[slug]/commerce/profit/actions";
 import * as m15 from "@/app/o/[slug]/commerce/settlements/actions";
-import * as m16 from "@/app/o/[slug]/commerce/walmart/actions";
-import * as m17 from "@/app/o/[slug]/commerce/watch/actions";
-import * as m18 from "@/app/o/[slug]/company/actions";
-import * as m19 from "@/app/o/[slug]/inventory/cogs/actions";
-import * as m20 from "@/app/o/[slug]/inventory/movements/actions";
-import * as m21 from "@/app/o/[slug]/inventory/prices/actions";
-import * as m22 from "@/app/o/[slug]/inventory/products/actions";
-import * as m23 from "@/app/o/[slug]/inventory/purchase-orders/actions";
-import * as m24 from "@/app/o/[slug]/inventory/reorder/actions";
-import * as m25 from "@/app/o/[slug]/inventory/stock/actions";
-import * as m26 from "@/app/o/[slug]/invoicing/actions";
-import * as m27 from "@/app/o/[slug]/invoicing/bulk/actions";
-import * as m28 from "@/app/o/[slug]/invoicing/customers/[id]/actions";
-import * as m29 from "@/app/o/[slug]/invoicing/money-actions";
-import * as m30 from "@/app/o/[slug]/invoicing/settings/payment-actions";
-import * as m31 from "@/app/o/[slug]/invoicing/templates/actions";
-import * as m32 from "@/app/o/[slug]/reviews/actions";
+import * as m16 from "@/app/o/[slug]/commerce/site-actions";
+import * as m17 from "@/app/o/[slug]/commerce/walmart/actions";
+import * as m18 from "@/app/o/[slug]/commerce/watch/actions";
+import * as m19 from "@/app/o/[slug]/company/actions";
+import * as m20 from "@/app/o/[slug]/inventory/cogs/actions";
+import * as m21 from "@/app/o/[slug]/inventory/movements/actions";
+import * as m22 from "@/app/o/[slug]/inventory/prices/actions";
+import * as m23 from "@/app/o/[slug]/inventory/products/actions";
+import * as m24 from "@/app/o/[slug]/inventory/purchase-orders/actions";
+import * as m25 from "@/app/o/[slug]/inventory/reorder/actions";
+import * as m26 from "@/app/o/[slug]/inventory/stock/actions";
+import * as m27 from "@/app/o/[slug]/invoicing/actions";
+import * as m28 from "@/app/o/[slug]/invoicing/bulk/actions";
+import * as m29 from "@/app/o/[slug]/invoicing/customers/[id]/actions";
+import * as m30 from "@/app/o/[slug]/invoicing/money-actions";
+import * as m31 from "@/app/o/[slug]/invoicing/settings/payment-actions";
+import * as m32 from "@/app/o/[slug]/invoicing/templates/actions";
+import * as m33 from "@/app/o/[slug]/reviews/actions";
 
 export type ActionFn = (slug: string, ...args: unknown[]) => Promise<unknown>;
 
@@ -1162,12 +1163,52 @@ export const ACTION_CATALOG: CatalogAction[] = [
     fn: m15.matchFoundDepositsAction as unknown as ActionFn,
   },
   {
+    name: "setSiteStartDateAction",
+    area: "commerce",
+    module: "commerce",
+    params: ["channelId: string","from: string"],
+    doc: "The first day whose orders the site's channel takes. Orders placed before it are answered `skipped`, so a site can send its whole history and Bookalyze keeps what's wanted.",
+    fn: m16.setSiteStartDateAction as unknown as ActionFn,
+  },
+  {
+    name: "createSiteKeyAction",
+    area: "commerce",
+    module: "commerce",
+    params: ["channelId: string","name: string"],
+    doc: "Makes a site key and connects the site (its Orders API connection). The secret is returned once, with the channel URL; Bookalyze keeps only its hash.",
+    fn: m16.createSiteKeyAction as unknown as ActionFn,
+  },
+  {
+    name: "revokeSiteKeyAction",
+    area: "commerce",
+    module: "commerce",
+    params: ["channelId: string","keyId: string"],
+    doc: "Revokes a site key: the site's next request with it is refused.",
+    fn: m16.revokeSiteKeyAction as unknown as ActionFn,
+  },
+  {
+    name: "disconnectSiteAction",
+    area: "commerce",
+    module: "commerce",
+    params: ["channelId: string"],
+    doc: "Disconnects a custom site: every key is revoked and what runs the site can change again. Its orders stay.",
+    fn: m16.disconnectSiteAction as unknown as ActionFn,
+  },
+  {
+    name: "deleteSiteOrdersAction",
+    area: "commerce",
+    module: "commerce",
+    params: ["channelId: string"],
+    doc: "Deletes every order the site sent, keeping the channel, its keys and its start date: for clearing test orders before going live. Refused once a cost of goods sold month counts them.",
+    fn: m16.deleteSiteOrdersAction as unknown as ActionFn,
+  },
+  {
     name: "saveWalmartSetupAction",
     area: "commerce/walmart",
     module: "commerce",
     params: ["input: z.input<typeof setupSchema>"],
     doc: "Saves the account for each kind of Walmart amount, the Walmart balance and the start day.",
-    fn: m16.saveWalmartSetupAction as unknown as ActionFn,
+    fn: m17.saveWalmartSetupAction as unknown as ActionFn,
   },
   {
     name: "postWalmartSettlementsAction",
@@ -1175,7 +1216,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "commerce",
     params: ["input: z.input<typeof settlementSchema> | { all: true }"],
     doc: "Posts Walmart settlements to the books: one, or (`all`) every settlement ready from the start day on (and ones changed since posted), each in its own transaction, oldest first.",
-    fn: m16.postWalmartSettlementsAction as unknown as ActionFn,
+    fn: m17.postWalmartSettlementsAction as unknown as ActionFn,
   },
   {
     name: "unpostWalmartSettlementAction",
@@ -1183,7 +1224,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "commerce",
     params: ["input: z.input<typeof settlementSchema>"],
     doc: "Takes a Walmart settlement out of the books (its entry is reversed).",
-    fn: m16.unpostWalmartSettlementAction as unknown as ActionFn,
+    fn: m17.unpostWalmartSettlementAction as unknown as ActionFn,
   },
   {
     name: "matchWalmartPayoutAction",
@@ -1191,7 +1232,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "commerce",
     params: ["input: z.input<typeof payoutSchema>"],
     doc: "Matches a settlement's payout to its bank deposit (moving the deposit to the Walmart balance).",
-    fn: m16.matchWalmartPayoutAction as unknown as ActionFn,
+    fn: m17.matchWalmartPayoutAction as unknown as ActionFn,
   },
   {
     name: "unmatchWalmartPayoutAction",
@@ -1199,7 +1240,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "commerce",
     params: ["settlementId: string"],
     doc: "Undoes a match: the deposit goes back to how it was.",
-    fn: m16.unmatchWalmartPayoutAction as unknown as ActionFn,
+    fn: m17.unmatchWalmartPayoutAction as unknown as ActionFn,
   },
   {
     name: "dismissWalmartPayoutAction",
@@ -1207,7 +1248,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "commerce",
     params: ["input: z.input<typeof payoutSchema>"],
     doc: "\"Not this one\": the deposit isn't suggested for the payout again.",
-    fn: m16.dismissWalmartPayoutAction as unknown as ActionFn,
+    fn: m17.dismissWalmartPayoutAction as unknown as ActionFn,
   },
   {
     name: "matchWalmartPayoutsAction",
@@ -1215,7 +1256,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "commerce",
     params: [],
     doc: "Matches every payout that has exactly one deposit of its amount (up to 50 per click).",
-    fn: m16.matchWalmartPayoutsAction as unknown as ActionFn,
+    fn: m17.matchWalmartPayoutsAction as unknown as ActionFn,
   },
   {
     name: "saveListingWatchAction",
@@ -1223,7 +1264,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "commerce",
     params: ["input: unknown","id?: string"],
     doc: "",
-    fn: m17.saveListingWatchAction as unknown as ActionFn,
+    fn: m18.saveListingWatchAction as unknown as ActionFn,
   },
   {
     name: "checkListingWatchAction",
@@ -1231,7 +1272,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "commerce",
     params: ["id: string"],
     doc: "",
-    fn: m17.checkListingWatchAction as unknown as ActionFn,
+    fn: m18.checkListingWatchAction as unknown as ActionFn,
   },
   {
     name: "pauseListingWatchAction",
@@ -1239,7 +1280,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "commerce",
     params: ["id: string","paused: boolean"],
     doc: "",
-    fn: m17.pauseListingWatchAction as unknown as ActionFn,
+    fn: m18.pauseListingWatchAction as unknown as ActionFn,
   },
   {
     name: "deleteListingWatchAction",
@@ -1247,7 +1288,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "commerce",
     params: ["id: string"],
     doc: "",
-    fn: m17.deleteListingWatchAction as unknown as ActionFn,
+    fn: m18.deleteListingWatchAction as unknown as ActionFn,
   },
   {
     name: "saveDetailsAction",
@@ -1255,7 +1296,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "entity",
     params: ["input: z.input<typeof detailsSchema>"],
     doc: "Where the company is incorporated, when, and its registered address. Owners and admins.",
-    fn: m18.saveDetailsAction as unknown as ActionFn,
+    fn: m19.saveDetailsAction as unknown as ActionFn,
   },
   {
     name: "saveIdentifierAction",
@@ -1263,7 +1304,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "entity",
     params: ["input: z.input<typeof identifierSchema>"],
     doc: "",
-    fn: m18.saveIdentifierAction as unknown as ActionFn,
+    fn: m19.saveIdentifierAction as unknown as ActionFn,
   },
   {
     name: "deleteIdentifierAction",
@@ -1271,7 +1312,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "entity",
     params: ["identifierId: string"],
     doc: "",
-    fn: m18.deleteIdentifierAction as unknown as ActionFn,
+    fn: m19.deleteIdentifierAction as unknown as ActionFn,
   },
   {
     name: "savePersonAction",
@@ -1279,7 +1320,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "entity",
     params: ["input: z.input<typeof personSchema>"],
     doc: "",
-    fn: m18.savePersonAction as unknown as ActionFn,
+    fn: m19.savePersonAction as unknown as ActionFn,
   },
   {
     name: "deletePersonAction",
@@ -1287,7 +1328,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "entity",
     params: ["personId: string"],
     doc: "",
-    fn: m18.deletePersonAction as unknown as ActionFn,
+    fn: m19.deletePersonAction as unknown as ActionFn,
   },
   {
     name: "createDocumentAction",
@@ -1295,7 +1336,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "entity",
     params: ["input: z.input<typeof newDocumentSchema>"],
     doc: "Files an uploaded file in the vault.",
-    fn: m18.createDocumentAction as unknown as ActionFn,
+    fn: m19.createDocumentAction as unknown as ActionFn,
   },
   {
     name: "updateDocumentAction",
@@ -1303,7 +1344,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "entity",
     params: ["input: z.input<typeof documentSchema>"],
     doc: "",
-    fn: m18.updateDocumentAction as unknown as ActionFn,
+    fn: m19.updateDocumentAction as unknown as ActionFn,
   },
   {
     name: "deleteDocumentAction",
@@ -1311,7 +1352,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "entity",
     params: ["documentId: string"],
     doc: "Deletes a document and its file.",
-    fn: m18.deleteDocumentAction as unknown as ActionFn,
+    fn: m19.deleteDocumentAction as unknown as ActionFn,
   },
   {
     name: "saveComplianceItemAction",
@@ -1319,7 +1360,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "entity",
     params: ["input: z.input<typeof itemSchema>"],
     doc: "",
-    fn: m18.saveComplianceItemAction as unknown as ActionFn,
+    fn: m19.saveComplianceItemAction as unknown as ActionFn,
   },
   {
     name: "deleteComplianceItemAction",
@@ -1327,7 +1368,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "entity",
     params: ["itemId: string"],
     doc: "",
-    fn: m18.deleteComplianceItemAction as unknown as ActionFn,
+    fn: m19.deleteComplianceItemAction as unknown as ActionFn,
   },
   {
     name: "setDoneAction",
@@ -1335,7 +1376,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "entity",
     params: ["input: z.input<typeof doneSchema>"],
     doc: "Ticks one occurrence as done (or undoes it); done items get no more reminders.",
-    fn: m18.setDoneAction as unknown as ActionFn,
+    fn: m19.setDoneAction as unknown as ActionFn,
   },
   {
     name: "saveBrandAction",
@@ -1343,7 +1384,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "entity",
     params: ["input: BrandInput"],
     doc: "Logo, colour, footer, Arabic name and letterhead for the company's documents. Owners and admins.",
-    fn: m18.saveBrandAction as unknown as ActionFn,
+    fn: m19.saveBrandAction as unknown as ActionFn,
   },
   {
     name: "postCogsAction",
@@ -1351,7 +1392,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["input: unknown"],
     doc: "Posts a marketplace's month of cost of goods sold.",
-    fn: m19.postCogsAction as unknown as ActionFn,
+    fn: m20.postCogsAction as unknown as ActionFn,
   },
   {
     name: "undoCogsAction",
@@ -1359,7 +1400,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["periodId: string"],
     doc: "Undoes the latest posted month.",
-    fn: m19.undoCogsAction as unknown as ActionFn,
+    fn: m20.undoCogsAction as unknown as ActionFn,
   },
   {
     name: "addOpeningStockAction",
@@ -1367,7 +1408,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["input: unknown"],
     doc: "Stock on hand before Bookalyze, as a lot at its cost.",
-    fn: m19.addOpeningStockAction as unknown as ActionFn,
+    fn: m20.addOpeningStockAction as unknown as ActionFn,
   },
   {
     name: "removeOpeningStockAction",
@@ -1375,7 +1416,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["lotId: string"],
     doc: "",
-    fn: m19.removeOpeningStockAction as unknown as ActionFn,
+    fn: m20.removeOpeningStockAction as unknown as ActionFn,
   },
   {
     name: "takeOutOfStockAction",
@@ -1383,7 +1424,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["input: unknown"],
     doc: "Takes units out of a stock lot by hand (sold outside the marketplaces, taken, lost…).",
-    fn: m19.takeOutOfStockAction as unknown as ActionFn,
+    fn: m20.takeOutOfStockAction as unknown as ActionFn,
   },
   {
     name: "putBackInStockAction",
@@ -1391,7 +1432,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["removalId: string"],
     doc: "Puts units taken out by hand back into their lot.",
-    fn: m19.putBackInStockAction as unknown as ActionFn,
+    fn: m20.putBackInStockAction as unknown as ActionFn,
   },
   {
     name: "moveStockAction",
@@ -1399,7 +1440,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["input: unknown"],
     doc: "Moves units from a lot to the product they really are (a label or listing mix-up).",
-    fn: m19.moveStockAction as unknown as ActionFn,
+    fn: m20.moveStockAction as unknown as ActionFn,
   },
   {
     name: "syncLedgerAction",
@@ -1407,7 +1448,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: [],
     doc: "Brings in each active Amazon marketplace's FBA inventory ledger from Amazon, Noon's FBN ledger (all its countries at once) from Noon, and each WFS country's inventory log from Walmart, up to yesterday.",
-    fn: m20.syncLedgerAction as unknown as ActionFn,
+    fn: m21.syncLedgerAction as unknown as ActionFn,
   },
   {
     name: "uploadLedgerAction",
@@ -1415,7 +1456,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["input: unknown"],
     doc: "One part (up to 2,000 rows) of a ledger file read in the browser.",
-    fn: m20.uploadLedgerAction as unknown as ActionFn,
+    fn: m21.uploadLedgerAction as unknown as ActionFn,
   },
   {
     name: "uploadNoonSummaryAction",
@@ -1423,7 +1464,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["input: unknown"],
     doc: "One part (up to 2,000 rows) of Noon's FBN ledger summary read in the browser.",
-    fn: m20.uploadNoonSummaryAction as unknown as ActionFn,
+    fn: m21.uploadNoonSummaryAction as unknown as ActionFn,
   },
   {
     name: "removeNoonSummaryAction",
@@ -1431,7 +1472,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["input: unknown"],
     doc: "Removes one day's Noon summary, or one period report's (it can be uploaded again).",
-    fn: m20.removeNoonSummaryAction as unknown as ActionFn,
+    fn: m21.removeNoonSummaryAction as unknown as ActionFn,
   },
   {
     name: "refreshPricesAction",
@@ -1439,7 +1480,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: [],
     doc: "Reads every linked SKU's price from Amazon (as many as fit in about 50 seconds).",
-    fn: m21.refreshPricesAction as unknown as ActionFn,
+    fn: m22.refreshPricesAction as unknown as ActionFn,
   },
   {
     name: "estimatePriceAction",
@@ -1447,7 +1488,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["input: unknown"],
     doc: "Fees, cost and profit at the listing's price now and at the one typed.",
-    fn: m21.estimatePriceAction as unknown as ActionFn,
+    fn: m22.estimatePriceAction as unknown as ActionFn,
   },
   {
     name: "changePriceAction",
@@ -1455,7 +1496,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["input: unknown"],
     doc: "Sends a new price to Amazon (owners and admins).",
-    fn: m21.changePriceAction as unknown as ActionFn,
+    fn: m22.changePriceAction as unknown as ActionFn,
   },
   {
     name: "saveSellerIdAction",
@@ -1463,7 +1504,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["input: unknown"],
     doc: "Saves the seller ID (merchant token) of an Amazon account, when Amazon didn't tell us.",
-    fn: m21.saveSellerIdAction as unknown as ActionFn,
+    fn: m22.saveSellerIdAction as unknown as ActionFn,
   },
   {
     name: "saveProductAction",
@@ -1471,7 +1512,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["input: unknown","id?: string"],
     doc: "Adds a product, or saves changes to one (`id`).",
-    fn: m22.saveProductAction as unknown as ActionFn,
+    fn: m23.saveProductAction as unknown as ActionFn,
   },
   {
     name: "setProductArchivedAction",
@@ -1479,7 +1520,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["id: string","archived: boolean"],
     doc: "",
-    fn: m22.setProductArchivedAction as unknown as ActionFn,
+    fn: m23.setProductArchivedAction as unknown as ActionFn,
   },
   {
     name: "linkSkuAction",
@@ -1487,7 +1528,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["input: unknown"],
     doc: "Links a marketplace SKU to a product (or changes its units if it's linked there already).",
-    fn: m22.linkSkuAction as unknown as ActionFn,
+    fn: m23.linkSkuAction as unknown as ActionFn,
   },
   {
     name: "linkSkuFromOrdersAction",
@@ -1495,7 +1536,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["input: unknown","productId: string"],
     doc: "Links a SKU from the \"not linked yet\" list to an existing product, as one unit.",
-    fn: m22.linkSkuFromOrdersAction as unknown as ActionFn,
+    fn: m23.linkSkuFromOrdersAction as unknown as ActionFn,
   },
   {
     name: "unlinkSkuAction",
@@ -1503,7 +1544,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["id: string"],
     doc: "",
-    fn: m22.unlinkSkuAction as unknown as ActionFn,
+    fn: m23.unlinkSkuAction as unknown as ActionFn,
   },
   {
     name: "createProductFromSkuAction",
@@ -1511,7 +1552,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["input: unknown"],
     doc: "Creates a product from a SKU seen on orders and links the SKU to it.",
-    fn: m22.createProductFromSkuAction as unknown as ActionFn,
+    fn: m23.createProductFromSkuAction as unknown as ActionFn,
   },
   {
     name: "setSkuDropshipAction",
@@ -1519,7 +1560,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["input: unknown","dropship: boolean"],
     doc: "Marks a SKU as dropshipped (a partner ships it), or takes the mark off (`dropship: false`): a dropship SKU leaves the \"not linked\" list and cost of goods sold.",
-    fn: m22.setSkuDropshipAction as unknown as ActionFn,
+    fn: m23.setSkuDropshipAction as unknown as ActionFn,
   },
   {
     name: "syncAmazonSkusAction",
@@ -1527,7 +1568,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: [],
     doc: "Brings in every SKU Amazon holds stock for, sold or not, on each active marketplace.",
-    fn: m22.syncAmazonSkusAction as unknown as ActionFn,
+    fn: m23.syncAmazonSkusAction as unknown as ActionFn,
   },
   {
     name: "makeBundleAction",
@@ -1535,7 +1576,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["input: unknown"],
     doc: "Makes a SKU a bundle: one listing holds each of the chosen products.",
-    fn: m22.makeBundleAction as unknown as ActionFn,
+    fn: m23.makeBundleAction as unknown as ActionFn,
   },
   {
     name: "savePurchaseOrderAction",
@@ -1543,7 +1584,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["input: unknown","id?: string"],
     doc: "Creates a draft, or saves changes to one (`id`).",
-    fn: m23.savePurchaseOrderAction as unknown as ActionFn,
+    fn: m24.savePurchaseOrderAction as unknown as ActionFn,
   },
   {
     name: "markOrderedAction",
@@ -1551,7 +1592,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["id: string"],
     doc: "Draft → sent to the supplier.",
-    fn: m23.markOrderedAction as unknown as ActionFn,
+    fn: m24.markOrderedAction as unknown as ActionFn,
   },
   {
     name: "cancelPurchaseOrderAction",
@@ -1559,7 +1600,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["id: string"],
     doc: "",
-    fn: m23.cancelPurchaseOrderAction as unknown as ActionFn,
+    fn: m24.cancelPurchaseOrderAction as unknown as ActionFn,
   },
   {
     name: "deletePurchaseOrderAction",
@@ -1567,7 +1608,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["id: string"],
     doc: "",
-    fn: m23.deletePurchaseOrderAction as unknown as ActionFn,
+    fn: m24.deletePurchaseOrderAction as unknown as ActionFn,
   },
   {
     name: "receiveAction",
@@ -1575,7 +1616,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["id: string","input: unknown"],
     doc: "Records a delivery: how many of each line arrived, and when.",
-    fn: m23.receiveAction as unknown as ActionFn,
+    fn: m24.receiveAction as unknown as ActionFn,
   },
   {
     name: "changeDeliveryDateAction",
@@ -1583,7 +1624,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["receiptId: string","input: unknown"],
     doc: "Moves a delivery to the day it really arrived (its stock lots and its entry into stock).",
-    fn: m23.changeDeliveryDateAction as unknown as ActionFn,
+    fn: m24.changeDeliveryDateAction as unknown as ActionFn,
   },
   {
     name: "saveDeliveryCostsAction",
@@ -1591,7 +1632,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["receiptId: string","input: unknown"],
     doc: "Saves a delivery's exchange rate and extra costs (freight, duty…), re-costing its lots.",
-    fn: m23.saveDeliveryCostsAction as unknown as ActionFn,
+    fn: m24.saveDeliveryCostsAction as unknown as ActionFn,
   },
   {
     name: "addSupplierAction",
@@ -1599,7 +1640,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["input: unknown"],
     doc: "Adds a vendor (or finds the one with that name): a receipt's seller on the order form, or a shipping company or broker typed into a \"Paid to\" list.",
-    fn: m23.addSupplierAction as unknown as ActionFn,
+    fn: m24.addSupplierAction as unknown as ActionFn,
   },
   {
     name: "savePaymentPlanAction",
@@ -1607,7 +1648,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["id: string","input: unknown"],
     doc: "Saves the order's payment plan (any number of parts, each a percentage or an amount).",
-    fn: m23.savePaymentPlanAction as unknown as ActionFn,
+    fn: m24.savePaymentPlanAction as unknown as ActionFn,
   },
   {
     name: "paymentCandidatesAction",
@@ -1615,7 +1656,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["search: string"],
     doc: "Money that went out, newest first, to pick a payment that's already in the books.",
-    fn: m23.paymentCandidatesAction as unknown as ActionFn,
+    fn: m24.paymentCandidatesAction as unknown as ActionFn,
   },
   {
     name: "recordPurchasePaymentAction",
@@ -1623,7 +1664,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["id: string","input: unknown"],
     doc: "Records a payment toward the order: a new bank transaction (money out to Inventory, like any supplier payment) or one already in the books, linked with the part of it for this order.",
-    fn: m23.recordPurchasePaymentAction as unknown as ActionFn,
+    fn: m24.recordPurchasePaymentAction as unknown as ActionFn,
   },
   {
     name: "linkPaymentCostAction",
@@ -1631,7 +1672,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["id: string","paymentId: string","input: unknown"],
     doc: "Puts a payment already on the order (freight, duty…) on its delivery's landed cost.",
-    fn: m23.linkPaymentCostAction as unknown as ActionFn,
+    fn: m24.linkPaymentCostAction as unknown as ActionFn,
   },
   {
     name: "removePurchasePaymentAction",
@@ -1639,7 +1680,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["id: string","paymentId: string"],
     doc: "Takes a payment off the order. Its bank transaction stays in the books.",
-    fn: m23.removePurchasePaymentAction as unknown as ActionFn,
+    fn: m24.removePurchasePaymentAction as unknown as ActionFn,
   },
   {
     name: "savePurchaseSettingsAction",
@@ -1647,7 +1688,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["postFrom: string"],
     doc: "Puts purchase orders in the books from a date: their payments wait on Supplier deposits and each delivery moves its landed cost into Inventory. Admins only.",
-    fn: m23.savePurchaseSettingsAction as unknown as ActionFn,
+    fn: m24.savePurchaseSettingsAction as unknown as ActionFn,
   },
   {
     name: "settleOrderAction",
@@ -1655,7 +1696,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["id: string"],
     doc: "Settles what's left on Supplier deposits for a fully received order.",
-    fn: m23.settleOrderAction as unknown as ActionFn,
+    fn: m24.settleOrderAction as unknown as ActionFn,
   },
   {
     name: "undoSettlementAction",
@@ -1663,7 +1704,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["id: string"],
     doc: "",
-    fn: m23.undoSettlementAction as unknown as ActionFn,
+    fn: m24.undoSettlementAction as unknown as ActionFn,
   },
   {
     name: "saveReorderSettingsAction",
@@ -1671,7 +1712,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["input: unknown"],
     doc: "The company's lead time and how many days each order should cover.",
-    fn: m24.saveReorderSettingsAction as unknown as ActionFn,
+    fn: m25.saveReorderSettingsAction as unknown as ActionFn,
   },
   {
     name: "saveProductReorderAction",
@@ -1679,7 +1720,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["input: unknown"],
     doc: "A product's own lead time, minimum order and case pack.",
-    fn: m24.saveProductReorderAction as unknown as ActionFn,
+    fn: m25.saveProductReorderAction as unknown as ActionFn,
   },
   {
     name: "addStockCountAction",
@@ -1687,7 +1728,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["input: unknown"],
     doc: "Records stock you hold yourself (with you, at a 3PL), counted on a day.",
-    fn: m25.addStockCountAction as unknown as ActionFn,
+    fn: m26.addStockCountAction as unknown as ActionFn,
   },
   {
     name: "removeStockCountAction",
@@ -1695,7 +1736,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "inventory",
     params: ["input: { productId: string; countId: string }"],
     doc: "Removes a count you made by mistake.",
-    fn: m25.removeStockCountAction as unknown as ActionFn,
+    fn: m26.removeStockCountAction as unknown as ActionFn,
   },
   {
     name: "saveDocumentAction",
@@ -1703,7 +1744,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["input: unknown","id?: string"],
     doc: "Creates a draft document of any kind, or saves changes to a draft (`id`).",
-    fn: m26.saveDocumentAction as unknown as ActionFn,
+    fn: m27.saveDocumentAction as unknown as ActionFn,
   },
   {
     name: "issueDocumentAction",
@@ -1711,7 +1752,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["id: string","input?: unknown"],
     doc: "Issues a draft: numbers it, posts it to the books when its kind does, and freezes what it prints. `fxRate` for a document in another currency (else the day's published rate); `paidInto` for a sales receipt.",
-    fn: m26.issueDocumentAction as unknown as ActionFn,
+    fn: m27.issueDocumentAction as unknown as ActionFn,
   },
   {
     name: "saveAndIssueAction",
@@ -1719,7 +1760,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["input: unknown","id?: string","options?: unknown"],
     doc: "Saves a draft and issues it in one step, as the editor's Issue button does.",
-    fn: m26.saveAndIssueAction as unknown as ActionFn,
+    fn: m27.saveAndIssueAction as unknown as ActionFn,
   },
   {
     name: "recordInvoicePaymentAction",
@@ -1727,7 +1768,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["id: string","input: unknown"],
     doc: "Records a payment received against an open document.",
-    fn: m26.recordInvoicePaymentAction as unknown as ActionFn,
+    fn: m27.recordInvoicePaymentAction as unknown as ActionFn,
   },
   {
     name: "removeInvoicePaymentAction",
@@ -1735,7 +1776,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["id: string","paymentId: string"],
     doc: "Removes a payment from a document; its entry in the books is reversed.",
-    fn: m26.removeInvoicePaymentAction as unknown as ActionFn,
+    fn: m27.removeInvoicePaymentAction as unknown as ActionFn,
   },
   {
     name: "voidDocumentAction",
@@ -1743,7 +1784,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["id: string","input: unknown"],
     doc: "Voids an issued document with a reason; everything it posted is reversed.",
-    fn: m26.voidDocumentAction as unknown as ActionFn,
+    fn: m27.voidDocumentAction as unknown as ActionFn,
   },
   {
     name: "deleteDocumentAction",
@@ -1751,7 +1792,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["id: string"],
     doc: "Deletes a draft document.",
-    fn: m26.deleteDocumentAction as unknown as ActionFn,
+    fn: m27.deleteDocumentAction as unknown as ActionFn,
   },
   {
     name: "markDocumentSentAction",
@@ -1759,7 +1800,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["id: string"],
     doc: "Marks an issued document as sent by hand (emailed from elsewhere, printed, handed over).",
-    fn: m26.markDocumentSentAction as unknown as ActionFn,
+    fn: m27.markDocumentSentAction as unknown as ActionFn,
   },
   {
     name: "answerQuoteAction",
@@ -1767,7 +1808,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["id: string","answer: \"accepted\" | \"declined\""],
     doc: "Marks a quote accepted or declined by the customer.",
-    fn: m26.answerQuoteAction as unknown as ActionFn,
+    fn: m27.answerQuoteAction as unknown as ActionFn,
   },
   {
     name: "duplicateDocumentAction",
@@ -1775,7 +1816,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["id: string"],
     doc: "Copies a document into a new draft of the same kind, dated today.",
-    fn: m26.duplicateDocumentAction as unknown as ActionFn,
+    fn: m27.duplicateDocumentAction as unknown as ActionFn,
   },
   {
     name: "convertDocumentAction",
@@ -1783,7 +1824,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["id: string","to: string"],
     doc: "Turns an issued document into another kind (quote → invoice, invoice → credit note).",
-    fn: m26.convertDocumentAction as unknown as ActionFn,
+    fn: m27.convertDocumentAction as unknown as ActionFn,
   },
   {
     name: "addInvoiceCustomerAction",
@@ -1791,7 +1832,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["input: unknown"],
     doc: "Adds a customer (or finds the one with that name) from the editor.",
-    fn: m26.addInvoiceCustomerAction as unknown as ActionFn,
+    fn: m27.addInvoiceCustomerAction as unknown as ActionFn,
   },
   {
     name: "saveInvoiceItemAction",
@@ -1799,7 +1840,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["input: unknown","id?: string | null"],
     doc: "Saves an item to the catalog, or changes one (`id`).",
-    fn: m26.saveInvoiceItemAction as unknown as ActionFn,
+    fn: m27.saveInvoiceItemAction as unknown as ActionFn,
   },
   {
     name: "archiveInvoiceItemAction",
@@ -1807,7 +1848,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["id: string","archived: boolean"],
     doc: "Archives an item (or brings it back); old documents keep it.",
-    fn: m26.archiveInvoiceItemAction as unknown as ActionFn,
+    fn: m27.archiveInvoiceItemAction as unknown as ActionFn,
   },
   {
     name: "saveInvoicePresetAction",
@@ -1815,7 +1856,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["input: unknown","id?: string | null"],
     doc: "Saves a preset (customer, currency, terms, lines…) to start documents from.",
-    fn: m26.saveInvoicePresetAction as unknown as ActionFn,
+    fn: m27.saveInvoicePresetAction as unknown as ActionFn,
   },
   {
     name: "deleteInvoicePresetAction",
@@ -1823,7 +1864,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["id: string"],
     doc: "Deletes a preset.",
-    fn: m26.deleteInvoicePresetAction as unknown as ActionFn,
+    fn: m27.deleteInvoicePresetAction as unknown as ActionFn,
   },
   {
     name: "saveInvoicingSettingsAction",
@@ -1831,7 +1872,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["input: unknown"],
     doc: "Saves the invoicing defaults: terms, tax mode, notes, footer, payment details, contact.",
-    fn: m26.saveInvoicingSettingsAction as unknown as ActionFn,
+    fn: m27.saveInvoicingSettingsAction as unknown as ActionFn,
   },
   {
     name: "saveInvoiceSeriesAction",
@@ -1839,7 +1880,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["input: unknown"],
     doc: "Saves a kind's numbering: prefix, suffix and (forward only) the next number.",
-    fn: m26.saveInvoiceSeriesAction as unknown as ActionFn,
+    fn: m27.saveInvoiceSeriesAction as unknown as ActionFn,
   },
   {
     name: "setDefaultInvoiceTemplateAction",
@@ -1847,7 +1888,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["input: unknown"],
     doc: "Sets the template a kind of document prints with by default.",
-    fn: m26.setDefaultInvoiceTemplateAction as unknown as ActionFn,
+    fn: m27.setDefaultInvoiceTemplateAction as unknown as ActionFn,
   },
   {
     name: "suggestInvoiceRateAction",
@@ -1855,7 +1896,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["currency: string","date: string"],
     doc: "The day's published exchange rate for a currency, into the main currency.",
-    fn: m26.suggestInvoiceRateAction as unknown as ActionFn,
+    fn: m27.suggestInvoiceRateAction as unknown as ActionFn,
   },
   {
     name: "createInvoiceAction",
@@ -1863,7 +1904,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["input: unknown"],
     doc: "Creates a document from names (customer, saved items, tax rates, preset, template), as an agent would; saved as a draft or issued at once.",
-    fn: m26.createInvoiceAction as unknown as ActionFn,
+    fn: m27.createInvoiceAction as unknown as ActionFn,
   },
   {
     name: "sendDocumentAction",
@@ -1871,7 +1912,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["id: string","input: unknown"],
     doc: "Emails an issued document to the customer, with the PDF and a link to its page.",
-    fn: m26.sendDocumentAction as unknown as ActionFn,
+    fn: m27.sendDocumentAction as unknown as ActionFn,
   },
   {
     name: "saveRecurringAction",
@@ -1879,7 +1920,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["input: unknown","id?: string | null"],
     doc: "Creates a recurring schedule, or changes one (`id`).",
-    fn: m26.saveRecurringAction as unknown as ActionFn,
+    fn: m27.saveRecurringAction as unknown as ActionFn,
   },
   {
     name: "setRecurringStateAction",
@@ -1887,7 +1928,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["id: string","state: string"],
     doc: "Pauses, resumes or deletes a recurring schedule.",
-    fn: m26.setRecurringStateAction as unknown as ActionFn,
+    fn: m27.setRecurringStateAction as unknown as ActionFn,
   },
   {
     name: "sendStatementAction",
@@ -1895,7 +1936,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["input: unknown","send: unknown"],
     doc: "Emails a customer their statement for a period, as a PDF.",
-    fn: m26.sendStatementAction as unknown as ActionFn,
+    fn: m27.sendStatementAction as unknown as ActionFn,
   },
   {
     name: "saveSendingSettingsAction",
@@ -1903,7 +1944,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["input: unknown"],
     doc: "Saves reminders, late fees, saved emails and \"send me a copy\".",
-    fn: m26.saveSendingSettingsAction as unknown as ActionFn,
+    fn: m27.saveSendingSettingsAction as unknown as ActionFn,
   },
   {
     name: "saveCustomFieldsAction",
@@ -1911,7 +1952,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["input: unknown"],
     doc: "Saves the custom fields documents, lines and customers can have (Invoicing Pro).",
-    fn: m26.saveCustomFieldsAction as unknown as ActionFn,
+    fn: m27.saveCustomFieldsAction as unknown as ActionFn,
   },
   {
     name: "saveLabelsAction",
@@ -1919,7 +1960,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["input: unknown"],
     doc: "Saves renamed or translated labels, for every kind or one kind (Invoicing Pro).",
-    fn: m26.saveLabelsAction as unknown as ActionFn,
+    fn: m27.saveLabelsAction as unknown as ActionFn,
   },
   {
     name: "checkBulkCsv",
@@ -1927,7 +1968,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["csv: string","mapping: BulkMapping"],
     doc: "Checks a bulk-invoicing CSV against the company's saved items, tax rates, custom fields and defaults, and returns the documents it would make and every problem by file line. Changes nothing.",
-    fn: m27.checkBulkCsv as unknown as ActionFn,
+    fn: m28.checkBulkCsv as unknown as ActionFn,
   },
   {
     name: "createBulkDocuments",
@@ -1935,7 +1976,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["input: BulkCreateInput"],
     doc: "Makes some of a bulk-invoicing CSV's documents (by `keys`, about ten at a time): drafts, or issued invoices, or issued and emailed with the saved message. Invoicing Pro. The CSV is checked again on the server; documents with problems are never made.",
-    fn: m27.createBulkDocuments as unknown as ActionFn,
+    fn: m28.createBulkDocuments as unknown as ActionFn,
   },
   {
     name: "saveCustomerTemplate",
@@ -1943,7 +1984,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["input: z.input<typeof templateSchema>"],
     doc: "Chooses the template a customer's new documents print with: the company default, a built-in one, or one of the company's saved templates (Invoicing Pro).",
-    fn: m28.saveCustomerTemplate as unknown as ActionFn,
+    fn: m29.saveCustomerTemplate as unknown as ActionFn,
   },
   {
     name: "saveCustomerLabels",
@@ -1951,7 +1992,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["input: z.input<typeof labelsSchema>"],
     doc: "Renames or translates printed labels for one customer, over the company's own (\"Bill to\" → \"Facturer à\"). Blank ones are dropped. Invoicing Pro.",
-    fn: m28.saveCustomerLabels as unknown as ActionFn,
+    fn: m29.saveCustomerLabels as unknown as ActionFn,
   },
   {
     name: "saveCustomerFieldValues",
@@ -1959,7 +2000,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["input: z.input<typeof fieldsSchema>"],
     doc: "Saves a customer's custom field values (\"Account number\"…), checked against Settings. Invoicing Pro.",
-    fn: m28.saveCustomerFieldValues as unknown as ActionFn,
+    fn: m29.saveCustomerFieldValues as unknown as ActionFn,
   },
   {
     name: "setCustomerPortalLink",
@@ -1967,7 +2008,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["input: z.input<typeof portalSchema>"],
     doc: "Makes a customer's portal link (a new one stops the old link working) or turns it off. Invoicing Pro. Returns the link's path.",
-    fn: m28.setCustomerPortalLink as unknown as ActionFn,
+    fn: m29.setCustomerPortalLink as unknown as ActionFn,
   },
   {
     name: "saveEarlyDiscountSettingsAction",
@@ -1975,7 +2016,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["input: unknown"],
     doc: "Saves the company's default early-payment discount (Invoicing Pro): `{ enabled, percent, days }`, e.g. 2% if paid within 10 days. Documents issued after this take it unless they set their own; documents already issued keep theirs.",
-    fn: m29.saveEarlyDiscountSettingsAction as unknown as ActionFn,
+    fn: m30.saveEarlyDiscountSettingsAction as unknown as ActionFn,
   },
   {
     name: "refundOptionsAction",
@@ -1983,7 +2024,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["documentId: string"],
     doc: "What can be refunded on a document outside Stripe: its payments with what's left on each (invoices), the unused credit (credit notes), or why nothing can be.",
-    fn: m29.refundOptionsAction as unknown as ActionFn,
+    fn: m30.refundOptionsAction as unknown as ActionFn,
   },
   {
     name: "recordRefundAction",
@@ -1991,7 +2032,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["documentId: string","input: unknown"],
     doc: "Records money paid back to the customer outside Stripe: `{ paymentId?, amount, paidOn, method, accountId, reference?, notes? }`. On an invoice name the payment refunded; on a credit note leave it out to pay out unused credit. Posts Dr Accounts receivable, Cr the bank account.",
-    fn: m29.recordRefundAction as unknown as ActionFn,
+    fn: m30.recordRefundAction as unknown as ActionFn,
   },
   {
     name: "depositCandidatesAction",
@@ -1999,7 +2040,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["documentId: string","anyAmount?: boolean"],
     doc: "Bank deposits that could pay an open invoice: exact fits for what's owed (or what's owed less an early-payment discount still open). `anyAmount` adds smaller deposits (part payments).",
-    fn: m29.depositCandidatesAction as unknown as ActionFn,
+    fn: m30.depositCandidatesAction as unknown as ActionFn,
   },
   {
     name: "invoicesForDepositAction",
@@ -2007,7 +2048,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["entryId: string"],
     doc: "Open invoices a bank deposit could pay, best fits first (from Banking).",
-    fn: m29.invoicesForDepositAction as unknown as ActionFn,
+    fn: m30.invoicesForDepositAction as unknown as ActionFn,
   },
   {
     name: "matchDepositAction",
@@ -2015,7 +2056,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["documentId: string","entryId: string","bankFeeAccountId?: string | null"],
     doc: "Records a bank deposit (its journal entry) as the payment on an open invoice, without a second entry: the deposit's category moves to Accounts receivable. Within an early-payment window, a deposit that settles the rest books the discount too. Removing the payment undoes it.",
-    fn: m29.matchDepositAction as unknown as ActionFn,
+    fn: m30.matchDepositAction as unknown as ActionFn,
   },
   {
     name: "settleBankFeesAction",
@@ -2023,7 +2064,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["documentId: string","input: unknown"],
     doc: "Settles what's left on a part-paid invoice as bank fees: `{ accountId, paidOn? }`.",
-    fn: m29.settleBankFeesAction as unknown as ActionFn,
+    fn: m30.settleBankFeesAction as unknown as ActionFn,
   },
   {
     name: "listAttachmentsAction",
@@ -2031,7 +2072,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["documentId: string"],
     doc: "Files attached to a document (name, type, size, whether the customer's page shows it).",
-    fn: m29.listAttachmentsAction as unknown as ActionFn,
+    fn: m30.listAttachmentsAction as unknown as ActionFn,
   },
   {
     name: "removeAttachmentAction",
@@ -2039,7 +2080,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["documentId: string","id: string"],
     doc: "Removes a file from a document.",
-    fn: m29.removeAttachmentAction as unknown as ActionFn,
+    fn: m30.removeAttachmentAction as unknown as ActionFn,
   },
   {
     name: "setAttachmentHostedAction",
@@ -2047,7 +2088,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["documentId: string","id: string","onHostedPage: boolean"],
     doc: "Shows or hides a file on the customer's page for the document.",
-    fn: m29.setAttachmentHostedAction as unknown as ActionFn,
+    fn: m30.setAttachmentHostedAction as unknown as ActionFn,
   },
   {
     name: "refreshStripeAccountAction",
@@ -2055,7 +2096,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: [],
     doc: "Reads the connected Stripe account's status again (charges, payouts, what's still due).",
-    fn: m30.refreshStripeAccountAction as unknown as ActionFn,
+    fn: m31.refreshStripeAccountAction as unknown as ActionFn,
   },
   {
     name: "disconnectStripeAction",
@@ -2063,7 +2104,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: [],
     doc: "Disconnects the company's Stripe account: Pay now stops; payments already taken stay.",
-    fn: m30.disconnectStripeAction as unknown as ActionFn,
+    fn: m31.disconnectStripeAction as unknown as ActionFn,
   },
   {
     name: "matchStripePayoutsAction",
@@ -2071,7 +2112,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: [],
     doc: "Matches Stripe payouts to their bank deposits where exactly one deposit fits.",
-    fn: m30.matchStripePayoutsAction as unknown as ActionFn,
+    fn: m31.matchStripePayoutsAction as unknown as ActionFn,
   },
   {
     name: "unmatchStripePayoutAction",
@@ -2079,7 +2120,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["payoutId: string"],
     doc: "Undoes a payout's match: the bank deposit goes back to how it was.",
-    fn: m30.unmatchStripePayoutAction as unknown as ActionFn,
+    fn: m31.unmatchStripePayoutAction as unknown as ActionFn,
   },
   {
     name: "saveInvoiceTemplateAction",
@@ -2087,7 +2128,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["input: unknown"],
     doc: "Creates a custom template (Invoicing Pro), or saves changes to one (`id`). `engine` is \"design\" (a `design` from the template designer) or \"html\" (`html` and optional `css` with {{placeholders}}). Answers with the template's id and `problems`: notes on what was tidied or will be removed when printing.",
-    fn: m31.saveInvoiceTemplateAction as unknown as ActionFn,
+    fn: m32.saveInvoiceTemplateAction as unknown as ActionFn,
   },
   {
     name: "duplicateInvoiceTemplateAction",
@@ -2095,7 +2136,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["id: string"],
     doc: "Makes a copy of a custom template, named \"… (copy)\" (Invoicing Pro).",
-    fn: m31.duplicateInvoiceTemplateAction as unknown as ActionFn,
+    fn: m32.duplicateInvoiceTemplateAction as unknown as ActionFn,
   },
   {
     name: "setInvoiceTemplateArchivedAction",
@@ -2103,7 +2144,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "invoicing",
     params: ["id: string","archived: boolean"],
     doc: "Archives a custom template (`archived: true`) or restores it. Documents that use it keep their look; it stops being the default for any kind of document.",
-    fn: m31.setInvoiceTemplateArchivedAction as unknown as ActionFn,
+    fn: m32.setInvoiceTemplateArchivedAction as unknown as ActionFn,
   },
   {
     name: "askReviewsAction",
@@ -2111,7 +2152,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "reviews",
     params: ["input: z.input<typeof askSchema>"],
     doc: "Sends Amazon's \"Request a Review\" now, for the given orders or (with `all`) for orders whose window is open. Amazon allows about one a second, so a call handles what fits in ~45 seconds: call again while `more` is true.",
-    fn: m32.askReviewsAction as unknown as ActionFn,
+    fn: m33.askReviewsAction as unknown as ActionFn,
   },
   {
     name: "checkReviewEligibilityAction",
@@ -2119,7 +2160,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "reviews",
     params: ["orderId: string"],
     doc: "Asks Amazon whether it takes a review request for the order now (nothing is sent), and keeps the answer on the order. Anyone who can see review requests may check.",
-    fn: m32.checkReviewEligibilityAction as unknown as ActionFn,
+    fn: m33.checkReviewEligibilityAction as unknown as ActionFn,
   },
   {
     name: "skipReviewsAction",
@@ -2127,7 +2168,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "reviews",
     params: ["ids: string[]"],
     doc: "\"Don't ask\": leaves the orders out of automatic and bulk requests.",
-    fn: m32.skipReviewsAction as unknown as ActionFn,
+    fn: m33.skipReviewsAction as unknown as ActionFn,
   },
   {
     name: "restoreReviewsAction",
@@ -2135,7 +2176,7 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "reviews",
     params: ["ids: string[]"],
     doc: "Puts orders back among those to ask (undoes \"Don't ask\", or after a failure).",
-    fn: m32.restoreReviewsAction as unknown as ActionFn,
+    fn: m33.restoreReviewsAction as unknown as ActionFn,
   },
   {
     name: "saveReviewSettingsAction",
@@ -2143,6 +2184,6 @@ export const ACTION_CATALOG: CatalogAction[] = [
     module: "reviews",
     params: ["input: ReviewSettings"],
     doc: "Saves the automatic request settings, then plans requests under them straight away.",
-    fn: m32.saveReviewSettingsAction as unknown as ActionFn,
+    fn: m33.saveReviewSettingsAction as unknown as ActionFn,
   },
 ];

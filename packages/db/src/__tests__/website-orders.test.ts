@@ -9,13 +9,21 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { removeChannel } from "../channel-removal";
 import { createDb, type Transaction, withOrg } from "../client";
-import { addWebsiteChannel, setChannelActive } from "../commerce";
+import {
+  addWebsiteChannel,
+  listWebsiteConnections,
+  setChannelActive,
+  setWebsitePlatform,
+} from "../commerce";
 import * as schema from "../schema";
 import {
   ChannelKeyError,
+  countWebsiteOrders,
   createChannelKey,
   deleteWebsiteOrders,
+  disconnectOrdersApi,
   ensureOrdersApiConnection,
+  getOrdersApiConnection,
   getWebsiteOrder,
   listChannelKeys,
   listWebsiteOrders,
@@ -385,5 +393,80 @@ describe("Deleting test orders", () => {
       tx.select().from(schema.connections).where(eq(schema.connections.provider, "orders_api")),
     );
     expect(conn).toMatchObject({ status: "disconnected", secret: null });
+  });
+});
+
+describe("The site's channel page", () => {
+  it("shows the connection, counts the orders and disconnects by revoking every key", async () => {
+    const site = await scoped((tx) =>
+      addWebsiteChannel(tx, {
+        orgId,
+        host: "panel.example",
+        name: "Panel Shop",
+        platform: "custom",
+        currency: "CAD",
+        country: "CA",
+      }),
+    );
+    const id = site.channel.id;
+    expect(await scoped((tx) => getOrdersApiConnection(tx, id))).toBeNull();
+    expect(await scoped((tx) => disconnectOrdersApi(tx, id))).toBeNull();
+
+    // Making the first key connects the site, as the screen does.
+    const connectionId = await scoped((tx) =>
+      ensureOrdersApiConnection(tx, { orgId, channelId: id, createdBy: null }),
+    );
+    const first = await scoped((tx) =>
+      createChannelKey(tx, { orgId, channelId: id, name: "Live site", createdBy: null }),
+    );
+    await scoped((tx) =>
+      createChannelKey(tx, { orgId, channelId: id, name: "Staging", createdBy: null }),
+    );
+    const [listed] = await scoped((tx) => listChannelKeys(tx, id));
+    expect(listed?.createdByName).toBeNull();
+    expect(await scoped((tx) => getOrdersApiConnection(tx, id))).toMatchObject({
+      id: connectionId,
+      status: "active",
+      lastError: null,
+    });
+    expect((await scoped((tx) => listWebsiteConnections(tx))).get(id)?.status).toBe("active");
+    // While connected, what runs the site can't change.
+    expect(await scoped((tx) => setWebsitePlatform(tx, id, "shopify"))).toBeNull();
+
+    // A refused order shows on the Channels list as needing attention.
+    await scoped((tx) => noteOrdersApiActivity(tx, connectionId, "total: It doesn't add up."));
+    expect((await scoped((tx) => listWebsiteConnections(tx))).get(id)?.status).toBe("error");
+
+    await scoped((tx) =>
+      saveWebsiteOrder(tx, {
+        orgId,
+        channelId: id,
+        ordersFrom: null,
+        order: order(WEBSITE_ORDER_PAID, "7001"),
+      }),
+    );
+    expect(await scoped((tx) => countWebsiteOrders(tx, id))).toBe(1);
+
+    const result = await scoped((tx) => disconnectOrdersApi(tx, id));
+    expect(result).toEqual({ connectionId, revoked: 2 });
+    expect(await resolveChannelKey(app.db, first.secret)).toEqual({
+      ok: false,
+      reason: "revoked",
+    });
+    expect((await scoped((tx) => getOrdersApiConnection(tx, id)))?.status).toBe("disconnected");
+    // Its orders stay, and what runs the site can change again.
+    expect(await scoped((tx) => countWebsiteOrders(tx, id))).toBe(1);
+    expect(await scoped((tx) => setWebsitePlatform(tx, id, "custom"))).not.toBeNull();
+
+    // Connecting again makes a fresh connection.
+    const again = await scoped((tx) =>
+      ensureOrdersApiConnection(tx, { orgId, channelId: id, createdBy: null }),
+    );
+    expect(again).not.toBe(connectionId);
+    expect((await scoped((tx) => getOrdersApiConnection(tx, id)))?.id).toBe(again);
+
+    // Another company can't see it.
+    expect(await scoped((tx) => getOrdersApiConnection(tx, id), otherOrgId)).toBeNull();
+    expect(await scoped((tx) => countWebsiteOrders(tx, id), otherOrgId)).toBe(0);
   });
 });

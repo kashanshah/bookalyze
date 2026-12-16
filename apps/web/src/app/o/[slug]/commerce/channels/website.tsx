@@ -36,6 +36,7 @@ import {
   setWebsitePlatformAction,
   testWebsiteAction,
 } from "../actions";
+import { CustomSite, type CustomSiteView } from "./custom-site";
 import type { ExistingChannel } from "./ebay";
 
 const platformOptions = WEBSITE_PLATFORMS.map((p) => ({
@@ -547,12 +548,15 @@ export function WebsiteSite({
   locale,
   channel,
   connection,
+  custom,
   canManage,
 }: {
   slug: string;
   locale: string;
   channel: { id: string; name: string; host: string; platform: WebsitePlatform; currency: string };
   connection: WebsiteConnectionView | null;
+  /** A custom-built site's Orders API connection (null for Shopify and WooCommerce). */
+  custom: { site: CustomSiteView; today: string; isActive: boolean } | null;
   canManage: boolean;
 }) {
   const [pending, start] = useTransition();
@@ -565,6 +569,9 @@ export function WebsiteSite({
       ? connection
       : null;
   const connectable = channel.platform !== "custom";
+  const customSite = channel.platform === "custom" ? (custom?.site ?? null) : null;
+  // What runs the site is locked while it's connected, either way.
+  const locked = Boolean(live) || Boolean(customSite?.connected);
   const change = (platform: string) =>
     start(async () => {
       const result = await setWebsitePlatformAction(slug, channel.id, platform);
@@ -618,7 +625,17 @@ export function WebsiteSite({
             <ExternalLink className="size-3.5 shrink-0" />
           </a>
         </div>
-        {live ? (
+        {customSite ? (
+          customSite.connected ? (
+            customSite.lastError || !custom?.isActive ? (
+              <Badge variant="warning">Needs attention</Badge>
+            ) : (
+              <Badge variant="success">Connected</Badge>
+            )
+          ) : (
+            <Badge variant="outline">Not connected</Badge>
+          )
+        ) : live ? (
           live.status === "error" ? (
             <Badge variant="warning">Needs attention</Badge>
           ) : (
@@ -632,7 +649,7 @@ export function WebsiteSite({
         <Field
           label="What runs the site?"
           htmlFor={`platform-${channel.id}`}
-          hint={live ? "Disconnect the site to change this." : info.hint}
+          hint={locked ? "Disconnect the site to change this." : info.hint}
         >
           <Combobox
             id={`platform-${channel.id}`}
@@ -640,7 +657,7 @@ export function WebsiteSite({
             value={channel.platform}
             onChange={change}
             options={platformOptions}
-            disabled={!canManage || pending || Boolean(live)}
+            disabled={!canManage || pending || locked}
           />
         </Field>
       </div>
@@ -747,7 +764,18 @@ export function WebsiteSite({
         )
       ) : null}
 
-      {!live && !connecting ? (
+      {customSite && custom ? (
+        <CustomSite
+          slug={slug}
+          locale={locale}
+          channel={{ id: channel.id, name: channel.name, isActive: custom.isActive }}
+          site={customSite}
+          canManage={canManage}
+          today={custom.today}
+        />
+      ) : null}
+
+      {!live && !connecting && !customSite ? (
         <div className="rounded-xl border border-dashed bg-muted/30 px-4 py-3.5">
           <p className="font-medium text-sm">How its orders come in</p>
           <p className="mt-1 text-muted-foreground text-sm leading-relaxed">{info.orders}</p>
@@ -758,9 +786,7 @@ export function WebsiteSite({
             </Button>
           ) : (
             <p className="mt-2 text-muted-foreground text-xs leading-relaxed">
-              {connectable
-                ? "An admin of the company can connect the site."
-                : "Connecting a custom site comes next. Until then you can link its SKUs to your products and count your own costs against it."}
+              An admin of the company can connect the site.
             </p>
           )}
         </div>

@@ -109,7 +109,7 @@ field paths and messages the docs show; PR 2 wraps them in the op's input schema
 
 ### PR 2: The API
 
-**Built (2026-12-16), not merged.** Changed from the list below: the five endpoints are their own
+**Merged (2026-12-16).** Changed from the list below: the five endpoints are their own
 router (`apps/web/src/server/api/site-orders.ts`), not operations in `ops/`, so a site key never
 reaches `execute()`, any other operation or MCP, and they are not MCP tools. `authenticate()`
 refuses a site key outright (403) everywhere else, MCP included. Personal keys work on the five
@@ -139,6 +139,16 @@ PR 2".
 
 ### PR 3: The screens
 
+**Built (2026-12-17), not merged.** As below, with three changes:
+
+- Making the first key connects the site (its `orders_api` connection), so "What runs the site?" is
+  locked from then on.
+- A custom site has a **Disconnect** that revokes every key, like Shopify's and WooCommerce's.
+- **Delete its orders** stays available after disconnecting.
+
+The docs link waits for PR 5 (`ORDERS_API_DOCS_URL` in `custom-site.tsx`). Details in
+`docs/STATUS.md`, "Orders API PR 3".
+
 - The channel's page for a custom site:
   - **Connect your site:** start date, then the channel URL and key with copy buttons, the key shown
     once, and a link to the docs
@@ -152,8 +162,12 @@ PR 2".
 
 ### PR 4: Kazomo's site, as the first real user
 
-In the `kazomo` repository (Next.js, Prisma, Stripe). Do it before publishing the docs: whatever is
-unclear here is unclear for everyone.
+**Changed (2026-12-17): a co-worker builds this, working only from the published docs**, as any
+customer's developer would. What they find unclear or hard is the test of the docs and the API,
+so it comes after PR 5 and PR 6, and what they report goes back into the docs. The notes below are
+for them and for reviewing their work.
+
+In the `kazomo` repository (Next.js, Prisma, Stripe).
 
 - An outbox table written by checkout, `markOrderPaid`, `setOrderStatus` and the admin actions, and a
   job that sends it. It needs its own table because `Order.updatedAt` is `@updatedAt`: saving a "sent
@@ -174,6 +188,9 @@ unclear here is unclear for everyone.
 | Orders store no tax amount | Orders go in with no tax | Confirm whether prices include tax before the books slice relies on it |
 
 ### PR 5: Publish the documentation
+
+Done before Kazomo's site now (see PR 4).
+
 
 - `bookalyze.com/developers/orders-api` from `ORDERS-API.md`, with a language switch on code blocks,
   copy buttons and a linked contents list

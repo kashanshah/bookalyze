@@ -11,6 +11,7 @@ import {
 } from "@bookalyze/core";
 import { and, asc, desc, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import type { Database, Transaction } from "./client";
+import { user } from "./schema/auth";
 import { connections } from "./schema/banking";
 import { channelKeys } from "./schema/channel-keys";
 import { orderItems, orderRefunds, orders, salesChannels } from "./schema/commerce";
@@ -88,6 +89,8 @@ export type ChannelKeySummary = {
   name: string;
   prefix: string;
   createdBy: string | null;
+  /** The name of the person who made it, when they're still a user. */
+  createdByName: string | null;
   lastUsedAt: Date | null;
   revokedAt: Date | null;
   createdAt: Date;
@@ -104,11 +107,13 @@ export async function listChannelKeys(
       name: channelKeys.name,
       prefix: channelKeys.prefix,
       createdBy: channelKeys.createdBy,
+      createdByName: user.name,
       lastUsedAt: channelKeys.lastUsedAt,
       revokedAt: channelKeys.revokedAt,
       createdAt: channelKeys.createdAt,
     })
     .from(channelKeys)
+    .leftJoin(user, eq(user.id, channelKeys.createdBy))
     .where(eq(channelKeys.channelId, channelId))
     .orderBy(desc(channelKeys.createdAt));
 }
@@ -551,4 +556,60 @@ export async function deleteWebsiteOrders(tx: Transaction, channelId: string): P
     .where(and(eq(orders.channelId, channelId), sql`${orders.websiteOrder} is not null`))
     .returning({ id: orders.id });
   return deleted.length;
+}
+
+// ── The site's connection, for its channel page ───────────────────────────────────────────────
+
+/**
+ * A custom site's Orders API connection (the live one first, else the latest): when orders last
+ * arrived (`lastSyncedAt`) and the last refusal (`lastError`). Null before it's connected.
+ */
+export async function getOrdersApiConnection(tx: Transaction, channelId: string) {
+  const [row] = await tx
+    .select({
+      id: connections.id,
+      status: connections.status,
+      lastSyncedAt: connections.lastSyncedAt,
+      lastError: connections.lastError,
+      createdAt: connections.createdAt,
+    })
+    .from(connections)
+    .where(
+      and(
+        eq(connections.provider, "orders_api"),
+        sql`${connections.settings}->>'channelId' = ${channelId}`,
+      ),
+    )
+    .orderBy(sql`${connections.status} = 'disconnected'`, desc(connections.createdAt))
+    .limit(1);
+  return row ?? null;
+}
+
+/** How many orders a custom site has sent through the Orders API. */
+export async function countWebsiteOrders(tx: Transaction, channelId: string): Promise<number> {
+  const [row] = await tx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(orders)
+    .where(and(eq(orders.channelId, channelId), sql`${orders.websiteOrder} is not null`));
+  return row?.n ?? 0;
+}
+
+/**
+ * Disconnects a custom site: revokes every site key and takes the channel off its Orders API
+ * connection, so what runs the site can change. Its orders stay. Returns the keys revoked, or
+ * null when the site wasn't connected.
+ */
+export async function disconnectOrdersApi(
+  tx: Transaction,
+  channelId: string,
+): Promise<{ connectionId: string; revoked: number } | null> {
+  const live = await getOrdersApiConnection(tx, channelId);
+  if (!live || live.status === "disconnected") return null;
+  const revoked = await revokeChannelKeys(tx, channelId);
+  await tx.update(connections).set({ status: "disconnected" }).where(eq(connections.id, live.id));
+  await tx
+    .update(salesChannels)
+    .set({ connectionId: null })
+    .where(and(eq(salesChannels.id, channelId), eq(salesChannels.connectionId, live.id)));
+  return { connectionId: live.id, revoked };
 }
