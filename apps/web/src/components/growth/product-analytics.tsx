@@ -71,3 +71,16 @@ export function AnalyticsIdentity({ userId, internal }: { userId: string; intern
   }, [userId, internal]);
   return null;
 }
+
+/**
+ * A product event from the browser, for what only the browser sees (an upgrade prompt shown or
+ * clicked). Same rules as the rest: kinds of things, never amounts, names or text.
+ */
+export function captureProductEvent(
+  event: "upgrade_prompt_viewed" | "upgrade_prompt_clicked",
+  properties: Record<string, string | boolean>,
+) {
+  if (!KEY || typeof window === "undefined") return;
+  startProductAnalytics();
+  posthog.capture(event, properties);
+}

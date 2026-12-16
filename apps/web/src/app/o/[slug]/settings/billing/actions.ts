@@ -11,6 +11,7 @@ import {
   planItems,
   planParam,
   priceLookupKey,
+  upgradeSource,
 } from "@bookalyze/core";
 import { getDb, saveBillingCustomer, withBillingWriter } from "@bookalyze/db";
 import { z } from "zod";
@@ -53,6 +54,8 @@ const selection = z.object({
   interval: z.enum(["month", "year"]),
   /** The app's theme, so the card form matches it. */
   theme: z.enum(["light", "dark"]).optional(),
+  /** The upgrade prompt that led here (`?from=`); anything unknown is dropped. */
+  from: z.string().max(40).optional(),
 });
 
 /**
@@ -89,6 +92,7 @@ export async function startCheckoutAction(slug: string, input: unknown): Promise
   const parsed = selection.safeParse(input);
   if (!parsed.success) return { ok: false, message: "Choose a plan first." };
   const choice = parsed.data;
+  const upgradeFrom = upgradeSource(choice.from);
   const parts = normalizeParts(choice.parts);
   const items = planItems(parts);
   const free = isFreePlan(items);
@@ -140,7 +144,7 @@ export async function startCheckoutAction(slug: string, input: unknown): Promise
           message: "Stripe didn't change the plan. Try again, or contact support.",
         };
       }
-      productEvent(ctx, "plan_changed", { plan, interval: choice.interval });
+      productEvent(ctx, "plan_changed", { plan, interval: choice.interval, upgradeFrom });
       return { ok: true, changed: true };
     }
 
@@ -208,6 +212,7 @@ export async function startCheckoutAction(slug: string, input: unknown): Promise
       paymentMethodCollection: terms.paymentMethodCollection,
       theme: choice.theme,
       replacesSubscriptionId: upgradingFromFree ? (active?.stripeSubscriptionId ?? null) : null,
+      upgradeFrom,
       priceIds,
       page: embedded
         ? { embedded: true, returnUrl: `${base}?checkout=done` }
@@ -221,6 +226,7 @@ export async function startCheckoutAction(slug: string, input: unknown): Promise
       plan,
       interval: choice.interval,
       fromFreeInvoicing: upgradingFromFree,
+      upgradeFrom,
     });
     if (session.ui !== "hosted" && session.client_secret) {
       return { ok: true, clientSecret: session.client_secret, ui: session.ui };
