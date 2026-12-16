@@ -6,6 +6,7 @@ import {
   removedRefunds,
   sameWebsiteOrder,
   type WebsiteOrder,
+  websiteOrderOut,
   websiteOrderRows,
 } from "@bookalyze/core";
 import { and, asc, desc, eq, gte, isNull, lt, sql } from "drizzle-orm";
@@ -386,7 +387,7 @@ export async function getWebsiteOrder(
     .select({ id: orders.id, order: orders.websiteOrder })
     .from(orders)
     .where(and(eq(orders.channelId, channelId), eq(orders.externalId, orderId)));
-  return row?.order ? { id: row.id, order: row.order } : null;
+  return row?.order ? { id: row.id, order: websiteOrderOut(row.order) } : null;
 }
 
 export type WebsiteOrderListing = {

@@ -4,6 +4,8 @@ import { resourceMetadataUrl } from "../oauth";
 import { ApiError, authenticate, type Operation, toApiError } from "./core";
 import { execute } from "./execute";
 import { OPERATIONS } from "./ops";
+import { siteOrderPaths } from "./site-openapi";
+import { handleSiteRequest, matchSiteRoute, type SiteRoute } from "./site-orders";
 
 /**
  * The REST face of the API: /api/v1/… routes onto the operations. GET and DELETE take their
@@ -75,11 +77,14 @@ export function errorResponse(error: ApiError, resourceMetadata?: string) {
       },
     },
     error.status,
-    error.status === 401 ? { "WWW-Authenticate": challenge } : {},
+    {
+      ...(error.status === 401 ? { "WWW-Authenticate": challenge } : {}),
+      ...(error.headers ?? {}),
+    },
   );
 }
 
-async function inputOf(request: Request, method: string): Promise<Record<string, unknown>> {
+export async function inputOf(request: Request, method: string): Promise<Record<string, unknown>> {
   if (method === "GET" || method === "DELETE") {
     return Object.fromEntries(new URL(request.url).searchParams);
   }
@@ -114,6 +119,14 @@ export async function handleRest(request: Request, segments: string[]): Promise<
   if (segments.length === 1 && segments[0] === "openapi.json" && method === "GET") {
     return json(openApiDocument(new URL(request.url).origin));
   }
+  let site: SiteRoute | null;
+  try {
+    site = matchSiteRoute(method, segments);
+  } catch (error) {
+    return errorResponse(toApiError(error, { route: segments.join("/"), method }));
+  }
+  // A website's orders (the Orders API) answer site keys too: see site-orders.ts.
+  if (site) return handleSiteRequest(request, site);
   try {
     const found = match(method, segments);
     if (!found)
@@ -198,13 +211,21 @@ export function openApiDocument(origin: string) {
       title: "Bookalyze API",
       version: "1.0.0",
       description:
-        "Read and write a company's books: transactions, journal entries, reconciliation, reports, bank statements, receipts and purchase orders. Every write goes through the same rules as the Bookalyze app. The same operations are MCP tools at /api/mcp.",
+        "Read and write a company's books: transactions, journal entries, reconciliation, reports, bank statements, receipts and purchase orders. Website orders (docs: Orders API) take a site key. Every write goes through the same rules as the Bookalyze app. The same operations are MCP tools at /api/mcp.",
     },
     servers: [{ url: `${origin}/api/v1` }],
     security: [{ bearer: [] }],
     components: {
-      securitySchemes: { bearer: { type: "http", scheme: "bearer", bearerFormat: "bka_…" } },
+      securitySchemes: {
+        bearer: { type: "http", scheme: "bearer", bearerFormat: "bka_…" },
+        siteKey: {
+          type: "http",
+          scheme: "bearer",
+          bearerFormat: "bkw_…",
+          description: "A website's site key: reaches that website's orders only.",
+        },
+      },
     },
-    paths,
+    paths: { ...paths, ...siteOrderPaths() },
   };
 }

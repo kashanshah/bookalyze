@@ -74,7 +74,7 @@ In order. Each one ships alone and updates `STATUS.md`.
 
 ### PR 1: The order shape and the database
 
-**Built (2026-12-16), not merged.** As below, plus `deleteWebsiteOrders()` so test orders can be
+**Merged (2026-12-16).** As below, plus `deleteWebsiteOrders()` so test orders can be
 deleted without removing the channel, and channel removal now deletes the keys and disconnects
 the `orders_api` connection. The core checks are hand-written rather than zod, to give the exact
 field paths and messages the docs show; PR 2 wraps them in the op's input schema. Details in
@@ -108,6 +108,15 @@ field paths and messages the docs show; PR 2 wraps them in the op's input schema
   status. Ours must write both or neither.
 
 ### PR 2: The API
+
+**Built (2026-12-16), not merged.** Changed from the list below: the five endpoints are their own
+router (`apps/web/src/server/api/site-orders.ts`), not operations in `ops/`, so a site key never
+reaches `execute()`, any other operation or MCP, and they are not MCP tools. `authenticate()`
+refuses a site key outright (403) everywhere else, MCP included. Personal keys work on the five
+endpoints too, for an owner or admin. OpenAPI lists them with the order's JSON Schema, the docs'
+example and a `siteKey` scheme (`site-openapi.ts`). Every request in `ORDERS-API.md` was replayed
+against a real server and answers exactly as documented. Details in `docs/STATUS.md`, "Orders API
+PR 2".
 
 - `authenticate()` accepts `bkw_` keys and returns a **site principal**: organization and channel, no
   person.

@@ -121,6 +121,8 @@ Bookalyze is its own authorization server, following the MCP authorization spec 
 ## REST
 
 - Base: `https://app.bookalyze.com/api/v1`. Send the header `Authorization: Bearer bka_…`.
+- **Website orders** (`/companies/{company}/channels/{channel}/…`) also take a website's own
+  `bkw_` site key, which reaches nothing else. They're documented on their own in `ORDERS-API.md`.
 - **Requests.** GET and DELETE take their input from the query string. POST, PATCH and PUT take a
   JSON body (`Content-Type: application/json`, at most 4.5 MB). Path parameters override the body.
 - **Responses** are `{ "data": … }` or
