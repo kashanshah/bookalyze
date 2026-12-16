@@ -1,4 +1,9 @@
-import type { ListingObservation, OrderInvoice, WalmartStoredTotals } from "@bookalyze/core";
+import type {
+  ListingObservation,
+  OrderInvoice,
+  WalmartStoredTotals,
+  WebsiteOrder,
+} from "@bookalyze/core";
 import { sql } from "drizzle-orm";
 import {
   boolean,
@@ -226,6 +231,12 @@ export const orders = pgTable(
     buyerClaim: text("buyer_claim"),
     /** When the order's own financial events (refunds, claims) were last read. */
     financeCheckedAt: timestamp("finance_checked_at", { withTimezone: true }),
+    /**
+     * A custom website's order as its site last sent it to the Orders API (core `WebsiteOrder`,
+     * checked). What reading the order back returns, and what a resent copy is compared with.
+     * Null for every other channel.
+     */
+    websiteOrder: jsonb("website_order").$type<WebsiteOrder>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()

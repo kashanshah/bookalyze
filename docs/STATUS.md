@@ -77,7 +77,7 @@ Claude and Gemini in one click._
 | 4c. Noon | **In progress.** Built as a product: UAE, KSA and Egypt, FBN and FBP. Slices 1 (Noon channels, added by hand, with who ships the orders), 2 (connect Noon's API with the service-account key file) 3a (Noon's reports by API, with a check of the payouts report's columns) 3b (Noon transactions: the transaction view kept row by row, a year back by API or by upload, with monthly totals) 4 (Noon in the books: each country's month as one entry to a Noon balance, payouts matched to their bank deposits, a balance check) 5 (Noon in the daily job, with automatic posting, and in Channel profit) 6 (Noon orders, made from the transaction view; they feed cost of goods sold once their SKUs are linked) 7 (every report the key can download, each with a check of its columns) and 8 (FBN stock: Noon's FBN inventory ledger, returns back into stock and losses written off; what Noon holds beside your lots, and Noon's summary checking its ledger day by day) done. Kazomo's Noon months from March are posted and its payouts matched; the books agree with Noon. Next: Kazomo's FBN transaction types checked against what Stock movements lists as not counted, then FBP stock (the seller's own warehouses). Kazomo isn't VAT-registered, so VAT inside Noon's fees is a cost, as posted. See §3 "Phase 4c" |
 | 4d. eBay | **In progress.** Built as a product: any eBay site (US, Canada, UK, Australia, Germany, France, Italy, Spain), the seller ships. Slices 1 (eBay sites added by hand as channels, SKUs linkable), 2 (Connect eBay: consent through Bookalyze's one eBay app, tokens in the vault, account-deletion notices), 3 (eBay orders from the Fulfillment API, in cost of goods sold), 4 (eBay money: the Finances API's rows by month, in Channel profit) 5 (payouts and posting: each site's month as one entry to an eBay balance account, payouts matched to bank deposits, in the daily job) and 6 (Seller Hub's transaction report upload, with the API's rows winning on days it has) done. Next: eBay's digital signatures for EU and UK sellers. See §3 "Phase 4d" |
 | 4e. Walmart | **In progress.** Built as a product: the US, Canada and Mexico, shipped by the seller, by WFS or both. Slices 1 (Walmart channels, added by hand, with who ships the orders) 2 (connect Walmart: each country's seller account with its own API key) 3 (orders from the Orders API, the seller's and WFS's) 4a (settlement reports listed, one checked without keeping anything) 4b-1 (settlements brought in and kept row by row) 4b-2 (each settlement read into the books, its payout matched to the bank deposit, the daily job) 4c (in Channel profit), 4d (Seller Center's report uploaded), 5 (WFS stock) and 6 (WFS returns and losses) done, and Walmart Connect's ad spend per item (advertising slice 3). Next: confirm the reading on a live account's reports and WFS log. See §3 "Phase 4e" |
-| 4f. Websites | **In progress.** The company's own online store as a channel, whatever runs it: Shopify, WooCommerce (WordPress) or a custom-built site, each site its own channel in its currency, shipped by the company. Slice 1 (website channels) and slice 2 (WooCommerce and Shopify connected with the owner's own key; orders and refunds come in) done. Next: the Orders API and an orders file for custom-built sites (Kazomo's own first), then the money (payment processors as balance accounts). See §3 "Phase 4f" |
+| 4f. Websites | **In progress.** The company's own online store as a channel, whatever runs it: Shopify, WooCommerce (WordPress) or a custom-built site, each site its own channel in its currency, shipped by the company. Slice 1 (website channels) and slice 2 (WooCommerce and Shopify connected with the owner's own key; orders and refunds come in) done. Orders API for custom-built sites: PR 1 of 6 (order rules, site keys, storage) built, not merged. Next: its API, screens and Kazomo's site (`docs/ORDERS-API-PLAN.md`), then an orders file, then the money (payment processors as balance accounts). See §3 "Phase 4f" |
 
 **Live:** https://app.bookalyze.com (Vercel, `main` branch) on Neon Postgres. Public pages: sign-in and sign-up,
 `/privacy-policy` (`apps/web/src/app/privacy-policy`; contact info@bookalyze.com; linked from the
@@ -3111,6 +3111,49 @@ line** (`/commerce/profit/products/pnl`; one SKU at `…/pnl/[sku]`).
   from the mock (`fbn_inventoryv2_ledgerdetailedview`, inputs described as a JSON schema; the
   summary disagrees on one day last month), then uploads a summary file.
 
+### Phase 4f, Orders API PR 1: order rules, site keys and storage (2026-12-16)
+
+The first of six PRs for custom-built sites sending their own orders (plan:
+`docs/ORDERS-API-PLAN.md`; developer docs, still marked "not live yet": `docs/ORDERS-API.md`).
+Nothing is reachable from outside yet: the endpoints come in PR 2.
+
+- **Order rules** (core `commerce/website-orders.ts`): `checkWebsiteOrder()` checks an order as
+  the docs describe it, with the docs' messages (400 for the shape, 422 for numbers that don't
+  agree). Unknown fields are refused at every level, so no customer details get in. Amounts are
+  decimal text, checked in BigInt: the total must match the parts within 5 of the currency's
+  smallest unit (`total_rounded` warning), the tax breakdown must match the tax on lines,
+  shipping and fees, refunds can't exceed the total or the units ordered. `updatedAt` more than
+  10 minutes ahead is refused; left out, it's the time received. Warnings: `missing_sku`,
+  `currency_differs`. `websiteOrderRows()` maps to the shapes every channel keeps: lines as
+  `line:<id>`, fees as `fee:<id>` with no units, shipping on the first line, the order discount
+  spread by line value (`spreadOrderDiscount`, remainder on the last line), refunds one row a
+  refunded line plus one for the rest. Statuses: pending → Pending, paid → Unshipped,
+  partially_shipped → PartiallyShipped, shipped → Shipped, cancelled → Canceled. The docs'
+  example order is `website-orders.examples.ts`.
+- **Site keys** (`channel_keys`, migration `0119_website_orders_api`): `bkw_` + 43 characters,
+  owned by a custom website channel (not a person), SHA-256 hash only, up to five live per
+  channel, revoked not deleted. Tenant RLS; `channel_key_lookup()` / `channel_key_touch()`
+  (SECURITY DEFINER, like `api_key_lookup`) find a key by hash before the company is known and
+  say whether its channel is switched off. db `website-orders.ts`: `createChannelKey`,
+  `resolveChannelKey`, `touchChannelKey`, `listChannelKeys`, `revokeChannelKey(s)`.
+- **Storage:** `orders.website_order` (jsonb) keeps the order as last sent. `saveWebsiteOrder()`
+  locks the order and keeps the newest copy by `updatedAt`: older → `skipped` (`older_copy`);
+  same time and contents → `unchanged`; same time, other contents → `updated` (last sent wins);
+  newer with the same contents → `unchanged`, but `updatedAt` moves on so a late copy can't win.
+  The order, lines and refunds are written together and refunds the copy leaves out are removed
+  (it doesn't reuse `saveRefunds` / `saveOrdersWithItems`, which keep old refunds and can update
+  lines without the order). Orders before the channel's `ordersFrom` are `skipped`
+  (`before_start_date`); `dryRun` writes nothing. `getWebsiteOrder`, `listWebsiteOrders`.
+- **The site's connection:** `connections.provider` `orders_api` (no secret,
+  `settings.channelId`), made by `ensureOrdersApiConnection`; `noteOrdersApiActivity` records
+  orders received or the last refusal, at most once a minute.
+- **Deleting test data:** `deleteWebsiteOrders()` deletes the orders a custom site sent (lines,
+  refunds, review requests and invoices cascade), keeping the channel and its keys; refused once
+  a cost of goods sold month is posted for the channel. Removing the channel also deletes its
+  keys (cascade) and disconnects its `orders_api` connection. Screens for both come in PR 3.
+- Tests: core `website-orders.test.ts` (25), db `website-orders.test.ts` (16; passed against a
+  scratch database, run in CI).
+
 ### Phase 4f, slice 2: WooCommerce and Shopify sites connected (2026-12-14)
 
 - **The owner's own key, pasted** (no public app, no callback, nothing to get approved): a
@@ -4998,13 +5041,16 @@ the store, and its money comes through payment processors (Shopify Payments, Str
 cash on delivery through a courier, bank transfer). So orders and money are two feeds.
 
 - **One order shape, three doors.** Whatever runs the site, an order becomes the same thing
-  (core `website-orders.ts`, to be written): the site's order id and number, placed and paid
+  (core `website-orders.ts`, written for the Orders API; see "Orders API PR 1" above): the site's order id and number, placed and paid
   times, status, currency, lines (SKU, name, quantity, unit price, discount, tax), shipping
   charged, tax by rate, the payment method, and refunds (whole or by line, with whether the
   goods came back). It lands in the existing `orders`, `order_items` and `order_refunds`, so
   Orders, SKU links, cost of goods sold, stock and Channel profit work with no change. Upsert
   by the site's order id: the same order sent twice is one order.
-- **Slice 2: custom-built sites, by API and by file.** `PUT /api/v1/companies/{company}/
+- **Slice 2: custom-built sites, by API and by file.** Being built as the Orders API: six PRs in
+  `docs/ORDERS-API-PLAN.md`, documented in `docs/ORDERS-API.md`. It changed from what's below:
+  a site uses its own `bkw_` site key (owned by the channel), not a person's `bka_` key, and the
+  site endpoints are not MCP tools. The first idea: `PUT /api/v1/companies/{company}/
   channels/{channel}/orders/{externalId}` (an op in `apps/web/src/server/api/ops/`, so it's an
   MCP tool too), with a `bka_` key of scope write. The site calls it when an order is paid,
   changed, refunded or cancelled; sending the whole order each time keeps it simple and safe to

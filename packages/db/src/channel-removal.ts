@@ -107,11 +107,13 @@ export async function removeChannel(
       `${channel.name} still has ${describeBlockers(blockers)} in your books. Take ${blockers.length > 1 ? "them" : "it"} out first.`,
     );
   }
-  // A website's own connection goes with it, its key forgotten.
+  // A website's own connection goes with it, its key forgotten. A custom site's keys are
+  // deleted with the channel (cascade), so they stop working at once.
   if (channel.kind === "website") {
     await tx.execute(
       sql`update ${connections} set secret = null, status = 'disconnected'
-        where provider in ('woocommerce', 'shopify') and settings->>'channelId' = ${channelId}`,
+        where provider in ('woocommerce', 'shopify', 'orders_api')
+          and settings->>'channelId' = ${channelId}`,
     );
   }
   // Noon and eBay months that were taken out of the books keep their reversed entries; the

@@ -29,6 +29,9 @@ import { tenantIsolationPolicy } from "./tenancy";
  * "woocommerce": one WordPress site's WooCommerce REST API, with a read-only key the owner made.
  * "shopify": one Shopify store's Admin API, with the credentials of the owner's own app.
  *   Both belong to one website channel (`settings.channelId`).
+ * "orders_api": a custom-built website that sends its own orders to the Orders API with site
+ *   keys (`channel_keys`). No secret: it notes when orders last arrived and the last refusal.
+ *   Belongs to one website channel (`settings.channelId`).
  */
 export const CONNECTION_PROVIDERS = [
   "wise",
@@ -41,6 +44,7 @@ export const CONNECTION_PROVIDERS = [
   "walmart_ads",
   "woocommerce",
   "shopify",
+  "orders_api",
 ] as const;
 export type ConnectionProvider = (typeof CONNECTION_PROVIDERS)[number];
 
