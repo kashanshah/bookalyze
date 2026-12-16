@@ -102,7 +102,12 @@ export default async function BankAccountsPage({ params }: { params: Promise<{ s
         actions={
           connections.length ? (
             <div className="flex flex-wrap gap-2">
-              <StatementUploadButton slug={slug} accounts={statementAccounts} locale={locale} />
+              <StatementUploadButton
+                slug={slug}
+                accounts={statementAccounts}
+                locale={locale}
+                bankSyncPrompt={!canConnect}
+              />
               {admin && canConnect ? <ConnectWiseDialog slug={slug} /> : null}
             </div>
           ) : null
@@ -205,6 +210,7 @@ export default async function BankAccountsPage({ params }: { params: Promise<{ s
               slug={slug}
               accounts={statementAccounts}
               locale={locale}
+              bankSyncPrompt={!canConnect}
               variant="default"
             />
           </div>
@@ -255,6 +261,7 @@ export default async function BankAccountsPage({ params }: { params: Promise<{ s
                       accounts={statementAccounts}
                       accountId={c.feeds[0]?.accountId}
                       locale={locale}
+                      bankSyncPrompt={!canConnect}
                       label="Upload statement"
                     />
                   ) : null}

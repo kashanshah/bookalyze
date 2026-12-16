@@ -52,7 +52,7 @@ export function BooksProUpgrade({
   const name = PLAN_PART_INFO.books.name;
   // `from` and the two events let Plan and billing, and PostHog, tell which prompt led to an upgrade.
   const href = booksProUpgradePath(slug, feature);
-  const prompt = { feature, compact };
+  const prompt = { feature, placement: compact ? ("inline" as const) : ("card" as const) };
   if (compact) {
     return (
       <div

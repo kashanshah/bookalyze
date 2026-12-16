@@ -3,6 +3,7 @@ import {
   formatDecimal,
   isMoneyAccountSubtype,
   parseDecimal,
+  payoutMarketplaces,
   readPaging,
   TRANSACTION_KINDS,
   type TransactionKind,
@@ -19,6 +20,7 @@ import {
   listTaxRates,
   listTransactions,
   matchedTransferIds,
+  recentMarketplaceDeposits,
   ruleNamesFor,
   schema,
   suggestedRules,
@@ -36,6 +38,7 @@ import { Button } from "@/components/ui/button";
 import { Pagination } from "@/components/ui/pagination";
 import { nowIn, openDate } from "@/lib/dates";
 import { accountOptions, getAccountingContext, inOrg, listAccounts } from "@/server/accounting";
+import { MarketplacePayoutPrompt } from "./marketplace-payout-prompt";
 import { toTxRow } from "./row-shape";
 import { TransactionList } from "./transaction-list";
 import type { TxFormContext, TxRow } from "./types";
@@ -121,6 +124,7 @@ export default async function TransactionsPage({
     ruleSuggestionCount,
     invoicePaid,
     invoiceSuggestions,
+    payoutMarketplaceNames,
   } = await inOrg(ctx, async (tx) => {
     const contacts = await contactOptions(tx, { includeArchived: true });
     const taxRates = await listTaxRates(tx, { includeArchived: true });
@@ -182,10 +186,15 @@ export default async function TransactionsPage({
     const invoiceSuggestions = deposits.length
       ? await depositInvoiceSuggestions(tx, deposits)
       : new Map<string, InvoiceSuggestion[]>();
+    // The free books (no Marketplaces): payouts from a marketplace in the bank are offered it.
+    const payoutMarketplaceNames = can(ctx.plan, ctx.enabledModules, "commerce.settlements")
+      ? []
+      : payoutMarketplaces(await recentMarketplaceDeposits(tx));
     const ruleSuggestionCount = can(ctx.plan, ctx.enabledModules, "banking.rules")
       ? (await suggestedRules(tx)).length
       : 0;
     return {
+      payoutMarketplaceNames,
       result,
       hasAny,
       balance,
@@ -355,42 +364,49 @@ export default async function TransactionsPage({
           </div>
         </div>
       ) : (
-        <TransactionList
-          rows={rows}
-          filters={{
-            entry,
-            account: accountFilter,
-            category,
-            contact,
-            kind,
-            status,
-            q,
-            per: sp.per ?? "",
-          }}
-          ctx={ctxForForms}
-          hasAny={hasAny}
-          duplicateCount={duplicateCount}
-          needsAccountCount={needsAccountCount}
-          transferCount={transferPairs.length}
-          ruleSuggestionCount={ruleSuggestionCount}
-          footer={
-            <Pagination
-              page={page}
-              perPage={perPage}
-              total={result.total}
-              noun={["transaction", "transactions"]}
-              locale={profile.locale}
-              query={{
-                account: accountFilter || undefined,
-                category: category || undefined,
-                contact: contact || undefined,
-                kind: kind || undefined,
-                status: status || undefined,
-                q: q || undefined,
-              }}
-            />
-          }
-        />
+        <>
+          <MarketplacePayoutPrompt
+            slug={slug}
+            companyId={ctx.org.id}
+            marketplaces={payoutMarketplaceNames}
+          />
+          <TransactionList
+            rows={rows}
+            filters={{
+              entry,
+              account: accountFilter,
+              category,
+              contact,
+              kind,
+              status,
+              q,
+              per: sp.per ?? "",
+            }}
+            ctx={ctxForForms}
+            hasAny={hasAny}
+            duplicateCount={duplicateCount}
+            needsAccountCount={needsAccountCount}
+            transferCount={transferPairs.length}
+            ruleSuggestionCount={ruleSuggestionCount}
+            footer={
+              <Pagination
+                page={page}
+                perPage={perPage}
+                total={result.total}
+                noun={["transaction", "transactions"]}
+                locale={profile.locale}
+                query={{
+                  account: accountFilter || undefined,
+                  category: category || undefined,
+                  contact: contact || undefined,
+                  kind: kind || undefined,
+                  status: status || undefined,
+                  q: q || undefined,
+                }}
+              />
+            }
+          />
+        </>
       )}
     </div>
   );

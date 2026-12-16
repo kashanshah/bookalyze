@@ -13,6 +13,7 @@ export function StatementUploadButton({
   locale,
   label = "Upload a statement",
   variant = "outline",
+  bankSyncPrompt = false,
 }: {
   slug: string;
   accounts: StatementAccount[];
@@ -20,6 +21,8 @@ export function StatementUploadButton({
   locale: string;
   label?: string;
   variant?: "default" | "outline";
+  /** On the free books: offer Books Pro's Wise sync after a repeat upload. */
+  bankSyncPrompt?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [key, setKey] = useState(0);
@@ -50,6 +53,7 @@ export function StatementUploadButton({
         open={open}
         onOpenChange={setOpen}
         locale={locale}
+        bankSyncPrompt={bankSyncPrompt}
       />
     </>
   );

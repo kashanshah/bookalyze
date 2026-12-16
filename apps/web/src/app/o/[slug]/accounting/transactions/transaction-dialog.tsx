@@ -22,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { CategoryPicker, type NewCategory } from "@/components/accounting/category-picker";
@@ -55,6 +56,7 @@ import {
 } from "./actions";
 import { ContactPicker } from "./contact-picker";
 import { toInput } from "./row-input";
+import { offerRule } from "./rule-prompt";
 import type { TxFormContext, TxRow } from "./types";
 
 const KINDS: { key: TransactionKind; label: string; icon: typeof ArrowDownLeft }[] = [
@@ -179,6 +181,7 @@ function TransactionForm({
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [pending, startTransition] = useTransition();
+  const router = useRouter();
   // Receipts: loaded for an existing transaction; collected and attached on save for a new one.
   const [files, setFiles] = useState<AttachmentSummary[] | null>(row ? null : []);
   useEffect(() => {
@@ -316,6 +319,7 @@ function TransactionForm({
       });
       if (result.ok) {
         toast.success(row ? "Transaction updated" : "Transaction added");
+        offerRule(ctx.slug, result.data.rulePrompt, router.push);
         if (row) onSaved?.(result.data.id);
         onDone();
         return;

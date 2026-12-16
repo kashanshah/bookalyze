@@ -1,11 +1,13 @@
 "use client";
 
 import {
+  booksProUpgradePath,
   type CsvTable,
   type DateOrder,
   formatMoney,
   guessStatementColumns,
   mappingFromSettings,
+  PLAN_PART_INFO,
   readCsvTable,
   readStatement,
   type StatementField,
@@ -14,11 +16,13 @@ import {
   statementAccounts,
   statementDateOrder,
   statementSettings,
+  UPGRADE_MOMENTS,
 } from "@bookalyze/core";
 import { FileUp, Settings2, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { upgradeToast } from "@/components/books/upgrade-toast";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
@@ -63,6 +67,7 @@ export function StatementUploadDialog({
   open,
   onOpenChange,
   locale,
+  bankSyncPrompt = false,
 }: {
   slug: string;
   accounts: StatementAccount[];
@@ -70,6 +75,8 @@ export function StatementUploadDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   locale: string;
+  /** On the free books: after a second upload to one account, offer Books Pro's daily Wise sync. */
+  bankSyncPrompt?: boolean;
 }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
@@ -160,6 +167,8 @@ export function StatementUploadDialog({
     if (!read?.lines.length || !account || !file) return;
     setStep("uploading");
     setProgress({ done: 0, total: read.lines.length });
+    // Saved column settings mean this account has had a statement uploaded before.
+    const uploadedBefore = Boolean(account.settings);
     const settings = statementSettings(
       file.table.headers,
       style === "split"
@@ -212,6 +221,18 @@ export function StatementUploadDialog({
           ? "Every transaction in this file was brought in before."
           : description,
     });
+    if (bankSyncPrompt && uploadedBefore) {
+      upgradeToast({
+        key: `statement:${account.id}`,
+        prompt: UPGRADE_MOMENTS.statementAgain,
+        title: `Bank with Wise? ${PLAN_PART_INFO.books.name} brings these in every day.`,
+        description:
+          "Connect Wise once and every balance, in every currency, arrives each morning. No statement files.",
+        action: `See ${PLAN_PART_INFO.books.name}`,
+        href: booksProUpgradePath(slug, UPGRADE_MOMENTS.statementAgain),
+        go: (href) => router.push(href),
+      });
+    }
     onOpenChange(false);
     reset();
     router.refresh();

@@ -18,6 +18,7 @@ import {
   Wand2,
 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { CategoryPicker, type NewCategory } from "@/components/accounting/category-picker";
@@ -36,6 +37,7 @@ import { cn } from "@/lib/utils";
 import { saveTransactionAction } from "./actions";
 import { InlineInput, inlineTrigger, isWide, StaticCell } from "./inline-cell";
 import { type RowPatch, rowInput, toInput } from "./row-input";
+import { offerRule } from "./rule-prompt";
 import type { TxFormContext, TxRow } from "./types";
 
 /** Columns of the list on wide screens, shared with its heading row. */
@@ -81,6 +83,7 @@ export function TransactionRow({
   // What was just changed on the list, shown until the saved transaction replaces this row.
   const [draft, setDraft] = useState<RowPatch | null>(null);
   const [saving, startSaving] = useTransition();
+  const router = useRouter();
   const name = (id?: string) => (id ? (ctx.accountNames[id] ?? "Unknown account") : "—");
   const open = () => onEdit(row);
 
@@ -100,6 +103,7 @@ export function TransactionRow({
       const result = await saveTransactionAction(ctx.slug, rowInput(row, ctx.baseCurrency, patch));
       if (result.ok) {
         toast.success("Transaction updated");
+        offerRule(ctx.slug, result.data.rulePrompt, router.push);
         return;
       }
       setDraft(null);

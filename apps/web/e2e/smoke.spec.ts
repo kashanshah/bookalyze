@@ -4941,4 +4941,37 @@ test("free plan: signs up with no card, turns on its free books, moves up to Inv
   // The link names the prompt, so the upgrade can be traced back to it.
   await expect(page).toHaveURL(/settings\/billing\?upgrade=books_pro&from=books\.bank_sync/);
   await expect(page.getByText("Books Pro, $9/month.")).toBeVisible();
+
+  // The moments: a second statement upload offers Wise sync, and an Amazon deposit offers
+  // Marketplaces.
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto" }).format(new Date());
+  const payouts = {
+    name: "statement.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      `Date,Description,Withdrawals,Deposits\n${day},AMAZON.COM.CA ULC DEPOSIT,,1840.22\n${day},Office rent,950.00,\n`,
+    ),
+  };
+  await page.goto(`/o/${slug}/banking/accounts`);
+  await page.getByRole("button", { name: "Upload a statement" }).click();
+  const upload = page.getByRole("dialog");
+  await choose(upload.locator("#statement-account"), "1000 · Cash on hand");
+  await upload.getByLabel("Statement file").setInputFiles(payouts);
+  await upload.getByRole("button", { name: "Bring in 2 transactions" }).click();
+  await expect(page.getByText(/2 new transactions to sort/)).toBeVisible();
+  await expect(page.getByText(/Bank with Wise\?/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Upload statement" }).click();
+  await upload.getByLabel("Statement file").setInputFiles(payouts);
+  await upload.getByRole("button", { name: "Bring in 2 transactions" }).click();
+  await expect(
+    page.getByText("Bank with Wise? Books Pro brings these in every day."),
+  ).toBeVisible();
+
+  await page.goto(`/o/${slug}/accounting/transactions`);
+  await expect(
+    page.getByText("Split your Amazon payouts into sales, fees and tax with Marketplaces."),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "See Marketplaces" }).click();
+  await expect(page).toHaveURL(/settings\/billing\?upgrade=marketplaces&from=marketplaces\.payout/);
+  await expect(page.getByRole("checkbox", { name: /^Marketplaces/ })).toBeChecked();
 });
