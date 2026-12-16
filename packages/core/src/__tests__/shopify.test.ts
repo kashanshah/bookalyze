@@ -5,6 +5,7 @@ import {
   parseShopifyLinesPage,
   parseShopifyOrdersPage,
   parseShopifyRefunds,
+  parseShopifyRestocks,
   parseShopifyShop,
   parseShopifyToken,
   SHOPIFY_API_VERSION,
@@ -357,6 +358,48 @@ describe("Shopify orders", () => {
 
   it("refuses an answer without orders", () => {
     expect(() => parseShopifyOrdersPage({})).toThrow();
+  });
+});
+
+describe("Shopify restocked refunds", () => {
+  it("puts back only shipped units returned to stock", () => {
+    const line = (sku: string, quantity: number, restockType: string) => ({
+      quantity,
+      restockType,
+      lineItem: { sku },
+      subtotalSet: money("10.00"),
+      totalTaxSet: money("0.00"),
+    });
+    const events = parseShopifyRestocks({
+      order: {
+        refunds: [
+          {
+            id: "gid://shopify/Refund/950",
+            legacyResourceId: "950",
+            createdAt: "2026-12-16T15:00:00Z",
+            totalRefundedSet: money("50.00"),
+            refundLineItems: {
+              nodes: [
+                line("SNOW-HYD", 2, "RETURN"),
+                line("SNOW-LIQ", 1, "CANCEL"),
+                line("SNOW-OXY", 1, "NO_RESTOCK"),
+                line("", 1, "RETURN"),
+              ],
+            },
+          },
+        ],
+      },
+    });
+    expect(events).toEqual([
+      expect.objectContaining({
+        date: "2026-12-16",
+        sku: "SNOW-HYD",
+        eventType: "CustomerReturns",
+        quantity: 2,
+        referenceId: "950",
+        key: "shopify-restock:950:1",
+      }),
+    ]);
   });
 });
 

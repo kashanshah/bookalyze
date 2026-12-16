@@ -1,4 +1,5 @@
 import { formatDecimal, parseDecimal } from "../money";
+import type { LedgerEvent } from "./inventory-ledger";
 import type { AmazonOrder, AmazonOrderItem } from "./orders";
 import type { AmazonRefund } from "./refunds";
 
@@ -195,6 +196,7 @@ export const SHOPIFY_REFUNDS_QUERY = `query BookalyzeOrderRefunds($id: ID!) {
       refundLineItems(first: 30) {
         nodes {
           quantity
+          restockType
           lineItem { sku }
           subtotalSet ${MONEY}
           totalTaxSet ${MONEY}
@@ -507,4 +509,42 @@ export function shopifyGraphqlError(json: unknown): { code: string; message: str
   const first = list(errors)[0];
   if (!first) return null;
   return { code: text(record(first.extensions).code), message: text(first.message) };
+}
+
+/**
+ * Units a refund put back on the shelf, from the same `data` as `parseShopifyRefunds`: each
+ * refunded line Shopify restocked as a return (`RETURN`: it had shipped and came back) is a
+ * customer return, so it goes back into stock and its cost comes off cost of goods sold. Lines
+ * refunded before they shipped (`CANCEL`) never left stock, and ones not restocked stay sold.
+ */
+export function parseShopifyRestocks(data: unknown): LedgerEvent[] {
+  const order = record(record(data).order);
+  if (!("refunds" in order)) throw new Error("Unexpected response from Shopify.");
+  return list(order.refunds).flatMap((r): LedgerEvent[] => {
+    const id = text(r.legacyResourceId) || text(r.id).split("/").pop() || "";
+    const postedAt = instant(r.createdAt);
+    if (!id || !postedAt) return [];
+    return list(record(r.refundLineItems).nodes).flatMap((line, i): LedgerEvent[] => {
+      const sku = text(record(line.lineItem).sku).trim();
+      const quantity = Math.max(0, whole(line.quantity));
+      if (text(line.restockType) !== "RETURN" || !sku || quantity === 0) return [];
+      return [
+        {
+          date: postedAt.slice(0, 10),
+          sku,
+          fnsku: null,
+          asin: null,
+          title: null,
+          eventType: "CustomerReturns",
+          referenceId: id,
+          quantity,
+          fulfillmentCenter: null,
+          disposition: "SELLABLE",
+          reason: "Restocked with a refund",
+          country: null,
+          key: `shopify-restock:${id}:${i + 1}`,
+        },
+      ];
+    });
+  });
 }

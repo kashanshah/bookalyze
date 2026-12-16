@@ -2,10 +2,12 @@ import "server-only";
 import {
   type AmazonRefund,
   finishShopifyOrder,
+  type LedgerEvent,
   orderSyncWindow,
   parseShopifyLinesPage,
   parseShopifyOrdersPage,
   parseShopifyRefunds,
+  parseShopifyRestocks,
   SHOPIFY_LINES_QUERY,
   SHOPIFY_ORDERS_PAGE,
   SHOPIFY_ORDERS_QUERY,
@@ -16,6 +18,7 @@ import {
 import {
   type getChannelForSync,
   getDb,
+  importLedgerEvents,
   recordConnectionSync,
   saveOrderCursor,
   saveOrdersWithItems,
@@ -99,6 +102,8 @@ export async function syncShopifyChannelOrders(
       }
       const orders: ShopifyOrder[] = [];
       const refunds: AmazonRefund[] = [];
+      // Units a refund put back on the shelf: back into stock, off cost of goods sold.
+      const restocks: LedgerEvent[] = [];
       for (const found of page.orders) {
         let order = found;
         if (order.moreLines) {
@@ -115,13 +120,9 @@ export async function syncShopifyChannelOrders(
         }
         if (order.hasRefunds) {
           try {
-            refunds.push(
-              ...parseShopifyRefunds(
-                order.order.orderId,
-                order.order.currency,
-                await shopifyGraphql(creds, SHOPIFY_REFUNDS_QUERY, { id: order.gid }),
-              ),
-            );
+            const data = await shopifyGraphql(creds, SHOPIFY_REFUNDS_QUERY, { id: order.gid });
+            refunds.push(...parseShopifyRefunds(order.order.orderId, order.order.currency, data));
+            restocks.push(...parseShopifyRestocks(data));
           } catch (cause) {
             if (cause instanceof ShopifyError) throw cause;
             throw new ShopifyError(
@@ -142,6 +143,15 @@ export async function syncShopifyChannelOrders(
           orders,
         });
         const r = await saveRefunds(tx, { orgId: ctx.orgId, channelId: channel.id, refunds });
+        // Kept once each (by refund line), however often the order is read again.
+        if (restocks.length) {
+          await importLedgerEvents(tx, {
+            orgId: ctx.orgId,
+            channelId: channel.id,
+            events: restocks,
+            through: null,
+          });
+        }
         await saveOrderCursor(
           tx,
           channel.id,

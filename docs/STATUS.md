@@ -3181,9 +3181,12 @@ line** (`/commerce/profit/products/pnl`; one SKU at `…/pnl/[sku]`).
   lines with no SKU aren't "unlinked" in cost of goods sold; "how long ago" on Orders counts
   calendar days in the company's time zone; Products, Stock and Add opening stock only talk
   about Amazon and Noon to companies that sell there; the connect steps include Protected
-  customer data. **Known gap:** a website refund that restocks units doesn't return them to
-  stock lots (Amazon's come from its inventory ledger); Shopify's `refundLineItems.restockType`
-  would give it. The Stock table still shows empty Amazon and Noon columns to website-only
+  customer data. Shopify refunds restocked as a return (`refundLineItems.restockType = RETURN`) are
+  saved as `CustomerReturns` rows in `inventory_ledger_events` (key `shopify-restock:<refund>:<n>`,
+  `parseShopifyRestocks`), so Stock adds them back and cost of goods sold takes them off at
+  cost; `CANCEL` (refunded before shipping) and `NO_RESTOCK` change nothing. Stock movements
+  lists marketplace warehouses only. **Known gaps:** WooCommerce's refunds don't say what was
+  restocked, so its restocks stay costed as sold. The Stock table still shows empty Amazon and Noon columns to website-only
   companies.
 - Actions: `connectWooAction`, `connectShopifyAction`, `testWebsiteAction`,
   `disconnectWebsiteAction` (audit `connection.created` / `connection.credentials_replaced` /
