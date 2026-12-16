@@ -1,4 +1,4 @@
-import { type StockOverviewRow, stockOverview } from "@bookalyze/db";
+import { inventoryChannels, type StockOverviewRow, stockOverview } from "@bookalyze/db";
 import { Boxes } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -28,7 +28,13 @@ export default async function StockPage({ params }: { params: Promise<{ slug: st
   const ctx = await getInventoryContext(slug, "inventory.cogs");
   const { locale, timezone } = ctx.profile;
   const today = nowIn(timezone).date;
-  const overview = await inOrg(ctx, (tx) => stockOverview(tx, { timezone }));
+  const { overview, kinds } = await inOrg(ctx, async (tx) => ({
+    overview: await stockOverview(tx, { timezone }),
+    kinds: new Set((await inventoryChannels(tx)).map((c) => c.kind)),
+  }));
+  // Where each marketplace's own stock comes from: said only for the marketplaces sold on.
+  const amazon = kinds.has("amazon") || Boolean(overview.amazonAt);
+  const noon = kinds.has("noon") || Boolean(overview.noonDay);
   const n = new Intl.NumberFormat(locale);
   const base = `/o/${slug}/inventory`;
   const notPosted = overview.monthsNotPosted;
@@ -52,34 +58,38 @@ export default async function StockPage({ params }: { params: Promise<{ slug: st
       <PageHeader
         eyebrow="Inventory"
         title="Stock"
-        description="Every product in one place: what your books say you own, against what Amazon, Noon and Walmart hold and what you counted at hand. A difference is stock the books have that nobody holds (or the other way round)."
+        description="Every product in one place: what your books say you own, against what the marketplaces' warehouses (Amazon, Noon, Walmart) hold and what you counted at hand. A difference is stock the books have that nobody holds (or the other way round)."
       />
 
       <div className="grid gap-1 text-muted-foreground text-sm">
-        <p>
-          {overview.amazonAt
-            ? `Amazon: its FBA inventory as of ${formatDate(overview.amazonAt.slice(0, 10), locale)} (Check Amazon for all SKUs on `
-            : "Amazon: not brought in yet (Check Amazon for all SKUs on "}
-          <Link
-            href={`${base}/products`}
-            className="text-primary underline-offset-4 hover:underline"
-          >
-            Products
-          </Link>
-          ).
-        </p>
-        <p>
-          {overview.noonDay
-            ? `Noon: its FBN summary for ${formatDate(overview.noonDay, locale)} (`
-            : "Noon: no FBN summary uploaded yet ("}
-          <Link
-            href={`${base}/movements`}
-            className="text-primary underline-offset-4 hover:underline"
-          >
-            Stock movements
-          </Link>
-          ).
-        </p>
+        {amazon ? (
+          <p>
+            {overview.amazonAt
+              ? `Amazon: its FBA inventory as of ${formatDate(overview.amazonAt.slice(0, 10), locale)} (Check Amazon for all SKUs on `
+              : "Amazon: not brought in yet (Check Amazon for all SKUs on "}
+            <Link
+              href={`${base}/products`}
+              className="text-primary underline-offset-4 hover:underline"
+            >
+              Products
+            </Link>
+            ).
+          </p>
+        ) : null}
+        {noon ? (
+          <p>
+            {overview.noonDay
+              ? `Noon: its FBN summary for ${formatDate(overview.noonDay, locale)} (`
+              : "Noon: no FBN summary uploaded yet ("}
+            <Link
+              href={`${base}/movements`}
+              className="text-primary underline-offset-4 hover:underline"
+            >
+              Stock movements
+            </Link>
+            ).
+          </p>
+        ) : null}
         {wfs && overview.walmartAt ? (
           <p>
             Walmart: what WFS held as of {formatDate(overview.walmartAt.slice(0, 10), locale)}{" "}

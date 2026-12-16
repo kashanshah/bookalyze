@@ -139,9 +139,10 @@ export const SHOPIFY_ORDERS_PAGE = 12;
 export const SHOPIFY_LINES_PAGE = 30;
 
 const MONEY = "{ shopMoney { amount currencyCode } }";
-const LINE_FIELDS = `id sku name quantity unfulfilledQuantity
+const LINE_FIELDS = `id sku name quantity unfulfilledQuantity nonFulfillableQuantity
         originalTotalSet ${MONEY}
         totalDiscountSet ${MONEY}
+        discountAllocations { allocatedAmountSet ${MONEY} }
         taxLines { priceSet ${MONEY} }`;
 
 /**
@@ -159,6 +160,7 @@ export const SHOPIFY_ORDERS_QUERY = `query BookalyzeOrders($q: String!, $first: 
       taxesIncluded
       totalPriceSet ${MONEY}
       totalShippingPriceSet ${MONEY}
+      totalDiscountsSet ${MONEY}
       totalTaxSet ${MONEY}
       totalRefundedSet ${MONEY}
       shippingAddress { countryCodeV2 provinceCode }
@@ -243,35 +245,47 @@ export function shopifyOrderStatus(input: {
   cancelled: boolean;
   financial: string;
   fulfilment: string;
+  nothingToShip?: boolean;
 }): string {
   const financial = input.financial.toUpperCase();
   const fulfilment = input.fulfilment.toUpperCase();
-  if (input.cancelled || financial === "VOIDED") return "Canceled";
+  if (input.cancelled || financial === "VOIDED" || input.nothingToShip) return "Canceled";
   if (fulfilment === "FULFILLED") return "Shipped";
   if (fulfilment === "PARTIALLY_FULFILLED") return "PartiallyShipped";
   if (financial === "EXPIRED") return "Pending";
   return "Unshipped";
 }
 
-type Line = { item: AmazonOrderItem; tax: bigint };
+/** `open`: units still to ship (not counting any refunded or removed before they shipped). */
+type Line = { item: AmazonOrderItem; tax: bigint; open: number };
 
 /** One line. With tax-inclusive prices, the tax is taken out of the price, so prices are before tax like every channel's. */
 function parseLine(raw: Record<string, unknown>, index: number, taxesIncluded: boolean): Line {
   const tax = list(raw.taxLines).reduce((n, t) => n + units(t.priceSet), 0n);
   const original = units(raw.originalTotalSet);
-  const discount = units(raw.totalDiscountSet);
+  // A discount on the whole order reaches the line as an allocation, not in totalDiscountSet.
+  const allocated = list(raw.discountAllocations).reduce(
+    (n, a) => n + units(a.allocatedAmountSet),
+    0n,
+  );
+  const own = units(raw.totalDiscountSet);
+  const discount = allocated > own ? allocated : own;
   const quantity = Math.max(0, whole(raw.quantity));
-  const open = Math.max(0, whole(raw.unfulfilledQuantity));
+  const open = Math.min(quantity, Math.max(0, whole(raw.unfulfilledQuantity)));
+  // Units refunded or removed before they shipped: neither shipped nor still to ship. Without
+  // this a fully refunded order that never shipped would read as all shipped.
+  const dropped = Math.max(0, whole(raw.nonFulfillableQuantity));
   const sku = text(raw.sku).trim();
   return {
     tax,
+    open,
     item: {
       itemId: text(raw.id).split("/").pop() || `line-${index + 1}`,
       asin: "",
       sku: sku || null,
       title: text(raw.name) || null,
       quantityOrdered: quantity,
-      quantityShipped: Math.max(0, quantity - open),
+      quantityShipped: Math.max(0, quantity - open - dropped),
       itemPrice: amount(taxesIncluded ? original - tax : original),
       itemTax: amount(tax),
       shippingPrice: null,
@@ -347,13 +361,35 @@ function buildOrder(
       });
     }
   }
+  // Whatever of the order's discounts no line carries (an order discount Shopify didn't
+  // allocate, or one on shipping) goes on the first line, so the breakdown adds up to the total.
+  const lineDiscount = items.reduce(
+    (n, i) => n + (i.promotionDiscount ? parseDecimal(i.promotionDiscount) : 0n),
+    0n,
+  );
+  const orderDiscount = units(node.totalDiscountsSet);
+  const lead = items[0];
+  if (lead && orderDiscount > lineDiscount) {
+    const current = lead.promotionDiscount ? parseDecimal(lead.promotionDiscount) : 0n;
+    lead.promotionDiscount = amount(current + orderDiscount - lineDiscount);
+  }
+  const ordered = items.reduce((n, i) => n + i.quantityOrdered, 0);
+  const shipped = items.reduce((n, i) => n + i.quantityShipped, 0);
+  const open = lines.reduce((n, l) => n + l.open, 0);
   const status = shopifyOrderStatus({
     cancelled: Boolean(text(node.cancelledAt)),
     financial: text(node.displayFinancialStatus),
     fulfilment: text(node.displayFulfillmentStatus),
+    // Refunded in full with every unit dropped before any shipped: Shopify keeps the order
+    // open, but nothing was or will be sent, so it's a cancelled sale in all but name. (Only
+    // when refunded in full: a gift card can't be "fulfilled" either, yet it's a sale.)
+    nothingToShip:
+      ordered > 0 &&
+      shipped === 0 &&
+      open === 0 &&
+      units(node.totalRefundedSet) > 0n &&
+      units(node.totalRefundedSet) >= units(node.totalPriceSet),
   });
-  const ordered = items.reduce((n, i) => n + i.quantityOrdered, 0);
-  const shipped = items.reduce((n, i) => n + i.quantityShipped, 0);
   const total = record(record(node.totalPriceSet).shopMoney);
   const currency = text(total.currencyCode).toUpperCase();
   const to = record(node.shippingAddress);
@@ -375,7 +411,7 @@ function buildOrder(
       currency: /^[A-Z]{3}$/.test(currency) ? currency : null,
       total: amount(units(node.totalPriceSet)),
       itemsShipped: shipped,
-      itemsUnshipped: status === "Canceled" ? 0 : Math.max(0, ordered - shipped),
+      itemsUnshipped: status === "Canceled" ? 0 : open,
       shipCountry: country.length === 2 ? country : null,
       shipRegion: province && province.length <= 10 ? province : null,
       isBusiness: false,

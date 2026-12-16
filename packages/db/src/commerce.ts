@@ -1169,7 +1169,9 @@ export async function listOrders(
       sold: sql<number>`(count(*) filter (where ${orders.status} not in ('Canceled', 'Unfulfillable')))::int`,
       units: sql<number>`coalesce(sum(${orders.itemsShipped} + ${orders.itemsUnshipped}) filter (where ${orders.status} not in ('Canceled', 'Unfulfillable')), 0)::int`,
       sales: sql<string>`coalesce(sum(${orders.total}) filter (where ${orders.status} not in ('Canceled', 'Unfulfillable')), 0)::text`,
-      refunded: sql<string>`coalesce(sum(${orders.refunded}), 0)::text`,
+      // A cancelled order's refund is its money going back, not a refund on sales: those orders
+      // are already left out of sales, so they're left out here too.
+      refunded: sql<string>`coalesce(sum(${orders.refunded}) filter (where ${orders.status} not in ('Canceled', 'Unfulfillable')), 0)::text`,
     })
     .from(orders)
     .innerJoin(salesChannels, eq(salesChannels.id, orders.channelId))

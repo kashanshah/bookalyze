@@ -217,6 +217,117 @@ describe("Shopify orders", () => {
     });
   });
 
+  it("keeps a discount on the whole order, so the breakdown adds up to the total", () => {
+    // A draft order with a $50 order discount, as Shopify returned it: the line's own
+    // totalDiscountSet is 0; the discount is only on the order.
+    const plain = (over: Record<string, unknown>) =>
+      line({ totalDiscountSet: money("0.00"), taxLines: [], ...over });
+    const { orders } = parseShopifyOrdersPage(
+      page([
+        node({
+          totalPriceSet: money("1924.95"),
+          totalShippingPriceSet: money("25.00"),
+          totalDiscountsSet: money("50.00"),
+          totalTaxSet: money("0.00"),
+          lineItems: {
+            pageInfo: { hasNextPage: false },
+            nodes: [
+              plain({
+                sku: "SNOW-HYD",
+                quantity: 2,
+                unfulfilledQuantity: 2,
+                originalTotalSet: money("1200.00"),
+              }),
+              plain({
+                id: "gid://shopify/LineItem/12",
+                sku: "SNOW-LIQ",
+                quantity: 1,
+                unfulfilledQuantity: 1,
+                originalTotalSet: money("749.95"),
+              }),
+            ],
+          },
+        }),
+      ]),
+    );
+    const items = orders[0]?.items ?? [];
+    expect(items.map((i) => i.promotionDiscount)).toEqual(["50.0000", null]);
+    expect(items[0]?.shippingPrice).toBe("25.0000");
+  });
+
+  it("reads an order discount from the lines' allocations when Shopify spreads it", () => {
+    const { orders } = parseShopifyOrdersPage(
+      page([
+        node({
+          totalDiscountsSet: money("10.00"),
+          lineItems: {
+            pageInfo: { hasNextPage: false },
+            nodes: [
+              line({
+                totalDiscountSet: money("0.00"),
+                discountAllocations: [{ allocatedAmountSet: money("10.00") }],
+              }),
+            ],
+          },
+        }),
+      ]),
+    );
+    // Not counted twice: the allocation covers the order's discount.
+    expect(orders[0]?.items[0]?.promotionDiscount).toBe("10.0000");
+  });
+
+  it("counts units refunded before they shipped as neither shipped nor to ship", () => {
+    const refundedLine = (over: Record<string, unknown>) =>
+      line({ unfulfilledQuantity: 0, nonFulfillableQuantity: 0, ...over });
+    const { orders } = parseShopifyOrdersPage(
+      page([
+        // Refunded in full before shipping: nothing was or will be sent.
+        node({
+          totalPriceSet: money("51.98"),
+          totalRefundedSet: money("51.98"),
+          displayFinancialStatus: "REFUNDED",
+          lineItems: {
+            pageInfo: { hasNextPage: false },
+            nodes: [refundedLine({ nonFulfillableQuantity: 2 })],
+          },
+        }),
+        // One of three refunded before shipping, one shipped, one still to ship.
+        node({
+          id: "gid://shopify/Order/5002",
+          name: "#1002",
+          totalRefundedSet: money("20.00"),
+          displayFulfillmentStatus: "PARTIALLY_FULFILLED",
+          lineItems: {
+            pageInfo: { hasNextPage: false },
+            nodes: [
+              refundedLine({ quantity: 3, unfulfilledQuantity: 1, nonFulfillableQuantity: 1 }),
+            ],
+          },
+        }),
+        // A gift card can't be fulfilled, but unrefunded it's still a sale.
+        node({
+          id: "gid://shopify/Order/5003",
+          name: "#1003",
+          lineItems: {
+            pageInfo: { hasNextPage: false },
+            nodes: [refundedLine({ quantity: 1, nonFulfillableQuantity: 1 })],
+          },
+        }),
+      ]),
+    );
+    expect(orders[0]?.order).toMatchObject({
+      status: "Canceled",
+      itemsShipped: 0,
+      itemsUnshipped: 0,
+    });
+    expect(orders[1]?.order).toMatchObject({
+      status: "PartiallyShipped",
+      itemsShipped: 1,
+      itemsUnshipped: 1,
+    });
+    expect(orders[2]?.order.status).toBe("Unshipped");
+  });
+
   it("finishes a long order once the rest of its lines are read", () => {
     const { orders } = parseShopifyOrdersPage(
       page([

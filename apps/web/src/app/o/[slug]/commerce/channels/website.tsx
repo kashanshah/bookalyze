@@ -418,8 +418,12 @@ function ShopifyConnectForm({
               Dev Dashboard. Call it Bookalyze.
             </li>
             <li>
-              In the app's version, add the scopes <code>read_orders</code> and{" "}
-              <code>read_all_orders</code>, then release it.
+              In the app's version, add the scope <code>read_orders</code>, then release it. Add{" "}
+              <code>read_all_orders</code> too for orders older than 60 days, if Shopify accepts it.
+            </li>
+            <li>
+              Shopify counts orders as customer data: in the app's Settings → Access requests, open
+              Protected customer data, choose Customer data and save.
             </li>
             <li>Install the app on your store.</li>
             <li>Copy the Client ID and Client secret from the app's Settings here.</li>
@@ -698,7 +702,8 @@ export function WebsiteSite({
             <p className="flex items-start gap-2 rounded-lg bg-warning/10 px-3 py-2 text-sm">
               <CircleAlert className="mt-0.5 size-4 shrink-0 text-warning" />
               Shopify only shows this app the last 60 days of orders. For older ones, add the
-              read_all_orders scope to the app, release it, then use Replace key.
+              read_all_orders scope to the app (an app in a Shopify Partner organization has to
+              request it under Access requests first), release it, then use Replace key.
             </p>
           ) : null}
           {live.provider === "shopify" && live.currency && live.currency !== channel.currency ? (

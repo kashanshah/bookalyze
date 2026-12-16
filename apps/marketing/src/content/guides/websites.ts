@@ -133,8 +133,8 @@ export const WEBSITE_GUIDES: readonly Guide[] = [
                 body: "In your Shopify admin: **Settings → Apps → Develop apps**, then build an app in the **Dev Dashboard**. Call it **Bookalyze**.",
               },
               {
-                title: "Add two scopes",
-                body: "In the app's version, add **read_orders** and **read_all_orders**, then **release** the version. Both are read-only.",
+                title: "Add the read_orders scope",
+                body: "In the app's version, add **read_orders**, and **read_all_orders** too if Shopify accepts it, then **release** the version. Both are read-only.",
               },
               {
                 title: "Let the app see order data",
@@ -361,7 +361,11 @@ export const WEBSITE_GUIDES: readonly Guide[] = [
                 ["To ship", "Paid or unpaid, not yet fulfilled", "Processing"],
                 ["Partly shipped", "Partially fulfilled", ""],
                 ["Shipped", "Fulfilled", "Completed, Refunded"],
-                ["Cancelled", "Cancelled or voided", "Cancelled, Failed"],
+                [
+                  "Cancelled",
+                  "Cancelled or voided, or refunded in full before anything shipped",
+                  "Cancelled, Failed",
+                ],
               ],
             },
           },
@@ -377,7 +381,8 @@ export const WEBSITE_GUIDES: readonly Guide[] = [
             list: [
               "**Prices are before tax**, like every channel's. A Shopify store that shows prices with tax has the tax taken out of each line.",
               "**Tax** is kept per line. Shipping's tax is what's left of the order's tax after its lines.",
-              "**Discounts** are kept on the lines they apply to.",
+              "**Discounts** are kept on the lines they apply to. A discount on the whole Shopify order is kept on its first line, so the order's figures add up to its total.",
+              "**A line with no SKU** (a service, a custom item) is a sale but not stock: there's nothing to link and nothing to cost.",
               "**WooCommerce fees** (a gift wrap, a payment surcharge) are lines with no units.",
               "**Shopify test orders** are left out.",
             ],
@@ -389,6 +394,9 @@ export const WEBSITE_GUIDES: readonly Guide[] = [
         blocks: [
           {
             p: "A refund is kept against its order: one row for each refunded item, and one for anything else that went back (shipping, a goodwill amount). The order shows **Refunded** or **Partly refunded**.",
+          },
+          {
+            p: "On Orders, a cancelled order's refund isn't counted in the **refunded** total, since its sale isn't counted either. Shopify spreads an order discount over the lines, so a refunded item gives back its price less its share of the discount.",
           },
         ],
       },
@@ -422,6 +430,7 @@ export const WEBSITE_GUIDES: readonly Guide[] = [
           {
             list: [
               "**Nothing posts to your books from a website's orders yet.** Record the store's sales from your bank deposits for now; posting them month by month, with sales tax by rate, is being built.",
+              "**A refunded item your store restocked doesn't go back into your stock lots yet.** It stays costed as sold; count it on **Inventory → Stock** until returns from a website are read.",
               "Shopify Payments, Stripe and PayPal payouts and fees matched to your bank.",
               "Your store as a column in Channel profit.",
               "Invoices and review requests from a website order.",

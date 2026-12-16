@@ -3158,7 +3158,25 @@ line** (`/commerce/profit/products/pnl`; one SKU at `…/pnl/[sku]`).
   approved to access…"). `read_all_orders` needs Shopify's approval first for an app in a
   Partner organization; a merchant's own app adds it freely. First production test
   (2026-12-15): WooCommerce verified end to end locally; a Partner-organization Shopify app
-  connected but its orders were refused, cause not yet confirmed.
+  connected but its orders were refused until Protected customer data access was saved.
+- **Shopify, tested end to end in production (2026-12-16)** on a dev store, company "Shopify
+  Test Co": add channel (the myshopify address picks Shopify) → Connect Shopify (Client ID and
+  secret) → choose a start date → five orders in, totals right, ship-to region read with level-1
+  access. Then fulfilled, part-fulfilled, part-refunded, cancelled-with-refund and
+  refunded-in-full orders in Shopify; Bring in new orders brought each status and refund in.
+  Products made from the SKUs in one click, opening stock lots, Stock and Cost of goods sold
+  read the shipped units. Fixed from it: an order discount (not on a line) is read from
+  `totalDiscountsSet`/`discountAllocations` and kept on the first line; units refunded before
+  shipping (`nonFulfillableQuantity`) are neither shipped nor open, and an order refunded in
+  full with nothing shipped is Canceled; Orders' refunded total leaves cancelled orders out,
+  as its sales do; Shopify and WooCommerce re-sync after a minute, not ten (Amazon keeps ten);
+  lines with no SKU aren't "unlinked" in cost of goods sold; "how long ago" on Orders counts
+  calendar days in the company's time zone; Products, Stock and Add opening stock only talk
+  about Amazon and Noon to companies that sell there; the connect steps include Protected
+  customer data. **Known gap:** a website refund that restocks units doesn't return them to
+  stock lots (Amazon's come from its inventory ledger); Shopify's `refundLineItems.restockType`
+  would give it. The Stock table still shows empty Amazon and Noon columns to website-only
+  companies.
 - Actions: `connectWooAction`, `connectShopifyAction`, `testWebsiteAction`,
   `disconnectWebsiteAction` (audit `connection.created` / `connection.credentials_replaced` /
   `connection.disconnected`). db: `getWebsiteConnection`, `listWebsiteConnections`,

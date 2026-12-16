@@ -37,7 +37,9 @@ import { ShopifyError, shopifyGraphql } from "./shopify";
  * books.
  */
 
-const FRESH_MS = 10 * 60_000;
+// A minute, not Amazon's ten: the store's API isn't rate-limited the same way, and someone who
+// just fulfilled or refunded an order and presses Bring in new orders expects to see it.
+const FRESH_MS = 60_000;
 
 type SyncContext = { orgId: string; userId: string | null };
 type Found = NonNullable<Awaited<ReturnType<typeof getChannelForSync>>>;

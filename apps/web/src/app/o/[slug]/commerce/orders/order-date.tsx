@@ -17,7 +17,7 @@ export function OrderDate({
 }) {
   return (
     <span className={cn("flex flex-col gap-px text-xs leading-4", className)}>
-      <span className="font-medium text-foreground">{formatAgo(at, now, locale)}</span>
+      <span className="font-medium text-foreground">{formatAgo(at, now, locale, timezone)}</span>
       <span className="tabular text-muted-foreground">{formatOrderDay(at, timezone)}</span>
       <span className="tabular whitespace-nowrap text-muted-foreground">
         {formatOrderClock(at, locale, timezone)}
