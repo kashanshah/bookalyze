@@ -12,6 +12,7 @@ import {
   partsFromModules,
   TRIAL_DAYS,
   trialDaysLeft,
+  upgradeSource,
 } from "@bookalyze/core";
 import { BookOpenCheck, CircleAlert, Gift, Lock, ReceiptText } from "lucide-react";
 import type { Metadata } from "next";
@@ -64,10 +65,11 @@ export default async function BillingPage({
     portal?: string;
     plan?: string;
     billing?: string;
+    from?: string;
   }>;
 }) {
   const { slug } = await params;
-  const { readonly, checkout, upgrade, portal, plan, billing } = await searchParams;
+  const { readonly, checkout, upgrade, portal, plan, billing, from } = await searchParams;
   const ctx = await getOrgContext(slug);
   const { entitlement, readOnly, state } = ctx.billing;
   const owner = ctx.role === "owner";
@@ -97,6 +99,8 @@ export default async function BillingPage({
   const wantsBooksPro = upgrade === "books_pro";
   const hasBooksPro = can(ctx.plan, ctx.enabledModules, BOOKS_PRO_FEATURES.bankSync);
   const upgradePart: PlanPart | null = wantsPro ? "invoicing_pro" : wantsBooksPro ? "books" : null;
+  // Which Books Pro prompt sent them (`&from=`), carried to the plan it leads to.
+  const upgradeFrom = wantsBooksPro ? upgradeSource(from) : null;
   const itemKeys = state.items.map((i) => i.itemKey);
   const currentParts: PlanPart[] | null =
     current && !onFree
@@ -292,6 +296,7 @@ export default async function BillingPage({
             currentInterval={currentInterval}
             canBuy
             publishableKey={stripePublishableKey()}
+            upgradeFrom={upgradeFrom}
           />
         </section>
       ) : null}
@@ -330,6 +335,7 @@ export default async function BillingPage({
               chargeOn={chargeOn}
               canBuy
               publishableKey={stripePublishableKey()}
+              upgradeFrom={upgradeFrom}
             />
           ) : (
             <p className="rounded-xl border border-dashed px-4 py-3 text-muted-foreground text-sm">
@@ -367,6 +373,7 @@ export default async function BillingPage({
             chargeOn={chargeOn}
             canBuy={owner && configured}
             publishableKey={stripePublishableKey()}
+            upgradeFrom={upgradeFrom}
           />
         </section>
       )}

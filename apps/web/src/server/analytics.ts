@@ -25,7 +25,9 @@ export type ProductEvent =
   | "invoice_paid_online"
   | "plan_checkout_started"
   | "plan_started_free"
-  | "plan_changed";
+  | "plan_changed"
+  /** A paid plan recorded from Stripe (webhook or the return from Checkout), once per subscription. */
+  | "plan_upgraded";
 
 type Props = Record<string, string | number | boolean | null>;
 
@@ -48,24 +50,43 @@ export function productEvent(
   event: ProductEvent,
   properties: Props = {},
 ) {
+  const actor = actorOf(ctx);
+  capture(actor.distinctId, event, {
+    ...properties,
+    company: ctx.org.id,
+    via: actor.via,
+    internal: actor.internal,
+  });
+}
+
+/**
+ * Records an event for a company with no one signed in (a Stripe webhook): known by the company's
+ * ID only, and it never creates a person profile.
+ */
+export function companyEvent(orgId: string, event: ProductEvent, properties: Props = {}) {
+  capture(`company:${orgId}`, event, {
+    ...properties,
+    company: orgId,
+    via: "system",
+    internal: false,
+  });
+}
+
+function capture(distinctId: string, event: ProductEvent, properties: Props) {
   const key = process.env.NEXT_PUBLIC_POSTHOG_KEY;
   if (!key) return;
-  const actor = actorOf(ctx);
   const body = JSON.stringify({
     api_key: key,
     event,
-    distinct_id: actor.distinctId,
+    distinct_id: distinctId,
     timestamp: new Date().toISOString(),
     properties: {
       ...properties,
-      company: ctx.org.id,
-      via: actor.via,
-      internal: actor.internal,
       // Bookalyze and 3D Box Studio share one PostHog project: this keeps them apart.
       product: "bookalyze",
       surface: "server",
       // A server event shouldn't create or change a person profile on its own.
-      ...(actor.via === "system" ? { $process_person_profile: false } : {}),
+      ...(properties.via === "system" ? { $process_person_profile: false } : {}),
     },
   });
   const send = async () => {

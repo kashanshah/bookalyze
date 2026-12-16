@@ -2258,8 +2258,16 @@ segments lowercase-with-hyphens, or switching will treat them as IDs.
     `surface: server`. Events: `document_created`, `document_issued` (kind, source, template),
     `document_sent`, `document_pdf_downloaded` (downloads only, not inline views),
     `invoice_payment_recorded` (method), `invoice_paid_online` (Pay now),
-    `plan_checkout_started` (package, interval, fromFreeInvoicing). Never amounts, names,
-    numbers or addresses.
+    `plan_checkout_started` (package, interval, fromFreeInvoicing, upgradeFrom), `plan_changed`
+    (plan, interval, upgradeFrom), `plan_started_free`, and `plan_upgraded` (sent by
+    `companyEvent()` from the Stripe webhook the first time a paid subscription is recorded:
+    plan, status, fromFree, upgradeFrom). Never amounts, names, numbers or addresses.
+  - **Upgrade prompts:** every `BooksProUpgrade` sends `upgrade_prompt_viewed` and, on its
+    button, `upgrade_prompt_clicked` from the browser (`captureProductEvent`; plan `books_pro`,
+    the feature, placement card/inline). Its link carries `&from=<feature>`
+    (`booksProUpgradePath(slug, feature)`); Plan and billing passes it (checked by
+    `upgradeSource`) to `startCheckoutAction`, which puts it on the events above and on the Stripe
+    subscription's metadata as `upgrade_from`, so `plan_upgraded` names the prompt that sold it.
 - **Google Analytics 4** on the site only (`apps/marketing/src/lib/ga.ts`, started from
   `growth.tsx`): property "bookalyze.com" (measurement ID `G-VJR5Q5V9QW`, override with
   `NEXT_PUBLIC_GA_ID`) under bookalyze.com@gmail.com, kashan0094@gmail.com also Administrator.
@@ -4701,7 +4709,8 @@ Pick from the top. Each item is roughly one PR. Tick items here as they land.
   footer) and shows the full bar from 1024px (`lg:`), in the site and the app's copy.
 - [x] The free-versus-paid blog post: `/blog/free-bookkeeping-software`. The blog's sidebar card
   now offers the free books and invoicing (plain sign-up) instead of invoicing only.
-- [ ] The prompt analytics events (§7).
+- [x] The prompt analytics events (§7): `upgrade_prompt_viewed`/`_clicked` and
+  `plan_upgraded` with `upgradeFrom` (see "PostHog" above). Branch `claude/books-pro-prompt-analytics`.
 - [ ] Owner: tell existing $9 Books customers they're now on Books Pro.
 
 ### Invoicing (docs/INVOICING.md §8)

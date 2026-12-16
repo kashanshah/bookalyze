@@ -1,8 +1,8 @@
 # Free Books: plan
 
-Status: built, 2026-12-16. Step 1 in PR #298, steps 2–4 in PR #300, step 5 (the site) on branch
-`claude/free-books-site`. Decisions in §10 taken as recommended. Left: prompt analytics (§7) and
-telling existing $9 Books customers.
+Status: built, 2026-12-16. Step 1 in PR #298, steps 2–4 in PR #300, step 5 (the site) in PR #301,
+prompt analytics (§7) on branch `claude/books-pro-prompt-analytics`. Decisions in §10 taken as
+recommended. Left: telling existing $9 Books customers, and the moment-based prompts in §5.
 
 ## 1. What we're doing
 
@@ -136,8 +136,10 @@ several limits at once.
    bookkeeping software" page.
 
 The e2e test "free plan: signs up with no card, turns on its free books…" now covers the free books
-and the Books Pro prompts. Database and e2e tests run in CI only. Analytics events for the prompts
-(§7) aren't built yet.
+and the Books Pro prompts. Database and e2e tests run in CI only. Prompt analytics (§7): each prompt
+sends `upgrade_prompt_viewed` and `upgrade_prompt_clicked`, and `plan_upgraded` names the prompt
+(`upgradeFrom`) that led to the upgrade. Only the four feature prompts are built; the moment-based
+ones in §5 (second statement upload, third time categorising a payee, a marketplace deposit) aren't.
 
 ## 9. Bug found while planning (fixed in PR #298, migration 0118)
 

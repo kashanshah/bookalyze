@@ -1,6 +1,6 @@
 import { type BooksProFeature, booksProUpgradePath, PLAN_PART_INFO } from "@bookalyze/core";
 import { ArrowRight } from "lucide-react";
-import Link from "next/link";
+import { BooksProPromptLink, BooksProPromptSeen } from "@/components/books/books-pro-prompt-events";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -50,6 +50,9 @@ export function BooksProUpgrade({
   const heading = title ?? POINTS[feature].title;
   const text = body ?? POINTS[feature].body;
   const name = PLAN_PART_INFO.books.name;
+  // `from` and the two events let Plan and billing, and PostHog, tell which prompt led to an upgrade.
+  const href = booksProUpgradePath(slug, feature);
+  const prompt = { feature, compact };
   if (compact) {
     return (
       <div
@@ -63,8 +66,11 @@ export function BooksProUpgrade({
           <span className="text-muted-foreground">with {name}.</span>
         </p>
         <Button asChild size="sm">
-          <Link href={booksProUpgradePath(slug)}>Upgrade · {BOOKS_PRO_PRICE}</Link>
+          <BooksProPromptLink href={href} prompt={prompt}>
+            Upgrade · {BOOKS_PRO_PRICE}
+          </BooksProPromptLink>
         </Button>
+        <BooksProPromptSeen {...prompt} />
       </div>
     );
   }
@@ -82,15 +88,16 @@ export function BooksProUpgrade({
       <p className="max-w-prose text-muted-foreground text-sm leading-relaxed">{text}</p>
       <div className="flex flex-wrap items-center gap-3 pt-1">
         <Button asChild>
-          <Link href={booksProUpgradePath(slug)}>
+          <BooksProPromptLink href={href} prompt={prompt}>
             Get {name}
             <ArrowRight className="rtl:rotate-180" />
-          </Link>
+          </BooksProPromptLink>
         </Button>
         <span className="text-muted-foreground text-sm tabular-nums">
           {BOOKS_PRO_PRICE}, cancel any time
         </span>
       </div>
+      <BooksProPromptSeen {...prompt} />
     </section>
   );
 }

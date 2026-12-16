@@ -17,6 +17,18 @@ export const BOOKS_PRO_FEATURES = {
 
 export type BooksProFeature = (typeof BOOKS_PRO_FEATURES)[keyof typeof BOOKS_PRO_FEATURES];
 
-/** Where every Books Pro prompt sends people: Plan and billing, with Books Pro ticked. */
-export const booksProUpgradePath = (slug: string) =>
-  `/o/${slug}/settings/billing?upgrade=books_pro`;
+const FEATURE_VALUES: readonly string[] = Object.values(BOOKS_PRO_FEATURES);
+
+/**
+ * Where every Books Pro prompt sends people: Plan and billing, with Books Pro ticked. `from` names
+ * the prompt's feature, so the upgrade can be traced back to the prompt that led to it.
+ */
+export const booksProUpgradePath = (slug: string, from?: BooksProFeature) =>
+  `/o/${slug}/settings/billing?upgrade=books_pro${from ? `&from=${from}` : ""}`;
+
+/** The Books Pro prompt an upgrade came from (`?from=`), or null for anything else. */
+export function upgradeSource(value: unknown): BooksProFeature | null {
+  return typeof value === "string" && FEATURE_VALUES.includes(value)
+    ? (value as BooksProFeature)
+    : null;
+}

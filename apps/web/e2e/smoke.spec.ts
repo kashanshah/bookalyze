@@ -4938,6 +4938,7 @@ test("free plan: signs up with no card, turns on its free books, moves up to Inv
   await expect(page.getByText("with Books Pro.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Connect Wise" })).toHaveCount(0);
   await page.getByRole("link", { name: "Upgrade · $9/month" }).click();
-  await expect(page).toHaveURL(/settings\/billing\?upgrade=books_pro/);
+  // The link names the prompt, so the upgrade can be traced back to it.
+  await expect(page).toHaveURL(/settings\/billing\?upgrade=books_pro&from=books\.bank_sync/);
   await expect(page.getByText("Books Pro, $9/month.")).toBeVisible();
 });

@@ -48,6 +48,7 @@ export function PlanPicker({
   canBuy,
   publishableKey = null,
   cta = "Continue to payment",
+  upgradeFrom = null,
 }: {
   slug: string;
   /** What's ticked to start with: from a link (`?plan=`), the current plan or the modules on. */
@@ -64,6 +65,8 @@ export function PlanPicker({
   publishableKey?: string | null;
   /** The button's label for a paid plan, e.g. "Start 30 days free" at sign-up. */
   cta?: string;
+  /** The upgrade prompt that sent them here (`?from=`), recorded with the plan it leads to. */
+  upgradeFrom?: string | null;
 }) {
   const [parts, setParts] = useState<PlanPart[]>(() => normalizeParts(initialParts));
   const [interval, setInterval] = useState<BillingInterval>(initialInterval);
@@ -97,7 +100,12 @@ export function PlanPicker({
 
   function submit() {
     start(async () => {
-      const result = await startCheckoutAction(slug, { parts, interval, theme });
+      const result = await startCheckoutAction(slug, {
+        parts,
+        interval,
+        theme,
+        ...(upgradeFrom ? { from: upgradeFrom } : {}),
+      });
       if (!result.ok) {
         toast.error(result.message);
         return;

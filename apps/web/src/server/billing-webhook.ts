@@ -4,6 +4,7 @@ import {
   isFreePlan,
   parseLookupKey,
   supersededSubscription,
+  upgradeSource,
   usesUpTrial,
 } from "@bookalyze/core";
 import {
@@ -16,6 +17,7 @@ import {
   setPaymentFailed,
   withBillingWriter,
 } from "@bookalyze/db";
+import { companyEvent } from "./analytics";
 import { audit } from "./audit";
 import { logInfo, logWarn } from "./log";
 import {
@@ -73,6 +75,9 @@ async function apply(subscription: StripeSubscription, at: Date): Promise<Webhoo
     status: subscription.status,
     items: items.map((i) => i.itemKey),
   };
+  // A paid subscription recorded for the first time (not a renewal or a second delivery), and
+  // whether it replaced the free plan: the `plan_upgraded` event below.
+  const upgraded: { fromFree: boolean | null } = { fromFree: null };
   const result = await withBillingWriter(getDb(), { orgId }, async (tx) => {
     // One delivery at a time per company, so two Checkouts finishing together see each other.
     await lockBilling(tx, orgId);
@@ -111,6 +116,15 @@ async function apply(subscription: StripeSubscription, at: Date): Promise<Webhoo
     if (applied === "applied" && usesUpTrial(incoming)) {
       await markTrialUsed(tx, { orgId, at });
     }
+    if (
+      applied === "applied" &&
+      !ended &&
+      recorded?.id !== incoming.id &&
+      incoming.items.length > 0 &&
+      !isFreePlan(incoming.items)
+    ) {
+      upgraded.fromFree = Boolean(recorded && isFreePlan(recorded.items));
+    }
     if (applied === "applied") {
       await audit(tx, {
         orgId,
@@ -123,6 +137,14 @@ async function apply(subscription: StripeSubscription, at: Date): Promise<Webhoo
     return applied;
   });
   logInfo("billing.subscription", { orgId, status: subscription.status, result });
+  if (upgraded.fromFree !== null) {
+    companyEvent(orgId, "plan_upgraded", {
+      plan: [...incoming.items].sort().join(","),
+      status: subscription.status,
+      fromFree: upgraded.fromFree,
+      upgradeFrom: upgradeSource(subscription.metadata?.upgrade_from),
+    });
+  }
   if (result === "duplicate") {
     await cancelDuplicate(orgId, subscription);
     return "ignored";

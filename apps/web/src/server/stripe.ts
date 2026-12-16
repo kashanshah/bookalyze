@@ -181,6 +181,8 @@ export async function createCheckoutSession(input: {
   paymentMethodCollection: "always" | "if_required";
   /** A free subscription this one replaces: cancelled once this one starts (billing-webhook). */
   replacesSubscriptionId?: string | null;
+  /** The upgrade prompt that led here (a Books Pro feature), kept for the `plan_upgraded` event. */
+  upgradeFrom?: string | null;
   /** The app's theme where the form opens, so Checkout matches it. */
   theme?: CheckoutTheme;
   /**
@@ -198,6 +200,7 @@ export async function createCheckoutSession(input: {
       ...(input.replacesSubscriptionId
         ? { replaces_subscription: input.replacesSubscriptionId }
         : {}),
+      ...(input.upgradeFrom ? { upgrade_from: input.upgradeFrom } : {}),
     },
     ...(input.trialEnd ? { trial_end: input.trialEnd } : {}),
   };
