@@ -77,7 +77,7 @@ Claude and Gemini in one click._
 | 4c. Noon | **In progress.** Built as a product: UAE, KSA and Egypt, FBN and FBP. Slices 1 (Noon channels, added by hand, with who ships the orders), 2 (connect Noon's API with the service-account key file) 3a (Noon's reports by API, with a check of the payouts report's columns) 3b (Noon transactions: the transaction view kept row by row, a year back by API or by upload, with monthly totals) 4 (Noon in the books: each country's month as one entry to a Noon balance, payouts matched to their bank deposits, a balance check) 5 (Noon in the daily job, with automatic posting, and in Channel profit) 6 (Noon orders, made from the transaction view; they feed cost of goods sold once their SKUs are linked) 7 (every report the key can download, each with a check of its columns) and 8 (FBN stock: Noon's FBN inventory ledger, returns back into stock and losses written off; what Noon holds beside your lots, and Noon's summary checking its ledger day by day) done. Kazomo's Noon months from March are posted and its payouts matched; the books agree with Noon. Next: Kazomo's FBN transaction types checked against what Stock movements lists as not counted, then FBP stock (the seller's own warehouses). Kazomo isn't VAT-registered, so VAT inside Noon's fees is a cost, as posted. See §3 "Phase 4c" |
 | 4d. eBay | **In progress.** Built as a product: any eBay site (US, Canada, UK, Australia, Germany, France, Italy, Spain), the seller ships. Slices 1 (eBay sites added by hand as channels, SKUs linkable), 2 (Connect eBay: consent through Bookalyze's one eBay app, tokens in the vault, account-deletion notices), 3 (eBay orders from the Fulfillment API, in cost of goods sold), 4 (eBay money: the Finances API's rows by month, in Channel profit) 5 (payouts and posting: each site's month as one entry to an eBay balance account, payouts matched to bank deposits, in the daily job) and 6 (Seller Hub's transaction report upload, with the API's rows winning on days it has) done. Next: eBay's digital signatures for EU and UK sellers. See §3 "Phase 4d" |
 | 4e. Walmart | **In progress.** Built as a product: the US, Canada and Mexico, shipped by the seller, by WFS or both. Slices 1 (Walmart channels, added by hand, with who ships the orders) 2 (connect Walmart: each country's seller account with its own API key) 3 (orders from the Orders API, the seller's and WFS's) 4a (settlement reports listed, one checked without keeping anything) 4b-1 (settlements brought in and kept row by row) 4b-2 (each settlement read into the books, its payout matched to the bank deposit, the daily job) 4c (in Channel profit), 4d (Seller Center's report uploaded), 5 (WFS stock) and 6 (WFS returns and losses) done, and Walmart Connect's ad spend per item (advertising slice 3). Next: confirm the reading on a live account's reports and WFS log. See §3 "Phase 4e" |
-| 4f. Websites | **In progress.** The company's own online store as a channel, whatever runs it: Shopify, WooCommerce (WordPress) or a custom-built site, each site its own channel in its currency, shipped by the company. Slice 1 (website channels) and slice 2 (WooCommerce and Shopify connected with the owner's own key; orders and refunds come in) done. Orders API for custom-built sites: PRs 1 (order rules, site keys, storage) and 2 (the endpoints, site-key sign-in, OpenAPI) merged; PR 3 (the channel page's screens) built, not merged. Next: publish the docs (PR 5), the orders file (PR 6), then a co-worker connects Kazomo's site from the public docs alone (PR 4; `docs/ORDERS-API-PLAN.md`). Then the money (payment processors as balance accounts). See §3 "Phase 4f" |
+| 4f. Websites | **In progress.** The company's own online store as a channel, whatever runs it: Shopify, WooCommerce (WordPress) or a custom-built site, each site its own channel in its currency, shipped by the company. Slice 1 (website channels) and slice 2 (WooCommerce and Shopify connected with the owner's own key; orders and refunds come in) done. Orders API for custom-built sites: PRs 1 (order rules, site keys, storage) and 2 (the endpoints, site-key sign-in, OpenAPI) merged; PR 3 (the channel page's screens) merged; PR 5 (the guide published on bookalyze.com) built, not merged. Next: the orders file (PR 6), then a co-worker connects Kazomo's site from the public docs alone (PR 4; `docs/ORDERS-API-PLAN.md`). Then the money (payment processors as balance accounts). See §3 "Phase 4f" |
 
 **Live:** https://app.bookalyze.com (Vercel, `main` branch) on Neon Postgres. Public pages: sign-in and sign-up,
 `/privacy-policy` (`apps/web/src/app/privacy-policy`; contact info@bookalyze.com; linked from the
@@ -3114,6 +3114,35 @@ line** (`/commerce/profit/products/pnl`; one SKU at `…/pnl/[sku]`).
   from the mock (`fbn_inventoryv2_ledgerdetailedview`, inputs described as a JSON schema; the
   summary disagrees on one day last month), then uploads a summary file.
 
+### Phase 4f, Orders API PR 5: the guide on bookalyze.com (2026-12-17)
+
+The developer guide is now a page on the public site, made from one Markdown file:
+`apps/marketing/src/content/developers/orders-api.md` (moved from `docs/ORDERS-API.md`, which is now
+a pointer). Edit the guide there; the page, its Markdown copy and the code comments all follow it.
+
+- **The page** (`/developers/orders-api`, `app/developers/orders-api/page.tsx`): `lib/orders-api-doc.ts`
+  reads the file at build time with `marked`'s lexer and splits it at its H2 headings, with
+  GitHub's heading ids, so the guide's own `#…` links work on the page. `components/api-doc.tsx`
+  draws the tokens: headings with anchors, code samples with their language or file name and a Copy
+  button (`components/code-block.tsx`), and `marked`'s HTML for the rest, styled with Tailwind
+  selectors. The H3s of "Code examples" (TypeScript, PHP, Python) become a language switch; a link
+  to a heading inside a hidden language opens it. Copy falls back to selecting the code when the
+  browser refuses the clipboard. The contents list is sticky on wide screens and folds away on
+  phones; the guide's hand-written "On this page" list is dropped.
+- **For AI assistants:** `/developers/orders-api.md` (rewritten to `app/developers-md/orders-api`),
+  the guide as it is with a line pointing to its page; listed in `llms.txt` and included in
+  `llms-full.txt`. In the sitemap.
+- **The rest of the site:** custom-built sites are `connected: true` with `api: true` in
+  `content/websites.ts`: "Orders by API" on the store cards, a store page that leads to the guide,
+  and new copy (steps, what comes in, FAQ). The Online stores page, features and the
+  "add-your-website" guide no longer say custom sites' orders come next; only uploading an orders
+  file is "Not yet" (PR 6). `/developers` has an Orders API section.
+- **The app** links to the guide from the custom site's channel page (`ORDERS_API_DOCS_URL`).
+- Tests: `lib/orders-api-doc.test.ts`: the sections, every `#…` link lands on a heading, no two
+  headings share an id, the language switch has its three clients, nothing says "not live" or links
+  into the repository, and the Markdown copy names its page. Checked in the browser at 1280 px
+  (light and dark) and 390 px: no sideways scrolling, links into PHP and Python open their tab.
+
 ### Phase 4f, Orders API PR 3: the custom site's screens (2026-12-17)
 
 A custom-built site's channel page now connects it to the Orders API (`channels/custom-site.tsx`,
@@ -3139,7 +3168,7 @@ actions in `commerce/site-actions.ts`, owners and admins, `CONNECTION_AREA`, all
   company has no orders, so a company whose only channel is a custom site sees its orders. With no
   connection Bookalyze reads from, the "Up to date as of" line is hidden. `orderSyncChannels` needs
   a secret, so custom sites stay out of "Bring in new orders".
-- `ORDERS_API_DOCS_URL` in `custom-site.tsx` is null until PR 5 publishes the guide. The guide's
+- `ORDERS_API_DOCS_URL` in `custom-site.tsx` was null until PR 5 published the guide. The guide's
   Quickstart and go-live checklist now describe this screen.
 - Tests: db `website-orders.test.ts` adds the connection, count, disconnect and Channels list
   status (17 tests in the file; passed against a scratch database). I checked the screens in the
@@ -5133,7 +5162,7 @@ cash on delivery through a courier, bank transfer). So orders and money are two 
   Orders, SKU links, cost of goods sold, stock and Channel profit work with no change. Upsert
   by the site's order id: the same order sent twice is one order.
 - **Slice 2: custom-built sites, by API and by file.** Being built as the Orders API: six PRs in
-  `docs/ORDERS-API-PLAN.md`, documented in `docs/ORDERS-API.md`. It changed from what's below:
+  `docs/ORDERS-API-PLAN.md`, documented at bookalyze.com/developers/orders-api. It changed from what's below:
   a site uses its own `bkw_` site key (owned by the channel), not a person's `bka_` key, and the
   site endpoints are not MCP tools. The first idea: `PUT /api/v1/companies/{company}/
   channels/{channel}/orders/{externalId}` (an op in `apps/web/src/server/api/ops/`, so it's an

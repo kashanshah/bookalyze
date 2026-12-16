@@ -38,6 +38,7 @@ export function sitemapEntries(base = SITE_URL): SitemapEntry[] {
     { path: "/blog", priority: 0.6, lastModified: latestPost },
     ...POSTS.map((p) => ({ path: `/blog/${p.slug}`, priority: 0.6, lastModified: postDate(p) })),
     { path: "/developers", priority: 0.6 },
+    { path: "/developers/orders-api", priority: 0.6 },
     { path: "/help", priority: 0.6 },
     { path: "/contact", priority: 0.5 },
   ];

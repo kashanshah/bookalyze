@@ -7,7 +7,7 @@ import {
 } from "@bookalyze/core";
 
 /**
- * The Orders API in the OpenAPI document (docs/ORDERS-API.md). Its order isn't a zod schema
+ * The Orders API in the OpenAPI document (apps/marketing/src/content/developers/orders-api.md). Its order isn't a zod schema
  * (core `checkWebsiteOrder` gives the docs' exact messages), so its JSON Schema is written here,
  * with the docs' example order.
  */

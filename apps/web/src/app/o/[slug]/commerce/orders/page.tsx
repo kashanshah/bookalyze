@@ -166,7 +166,7 @@ export default async function OrdersPage({
   );
 
   // These screens are only for a company with no orders yet: a custom-built site sends its own
-  // (docs/ORDERS-API.md), with no connection Bookalyze reads from or start date to choose here.
+  // (apps/marketing/src/content/developers/orders-api.md), with no connection Bookalyze reads from or start date to choose here.
   if ((!connections || !channels.length) && !any) {
     return (
       <div className="grid gap-8">

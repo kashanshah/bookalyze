@@ -40,7 +40,7 @@ import { errorResponse, inputOf, json } from "./http";
 import { runAsApiKey } from "./principal";
 
 /**
- * The Orders API (docs/ORDERS-API.md): a custom-built website sends its orders to
+ * The Orders API (apps/marketing/src/content/developers/orders-api.md): a custom-built website sends its orders to
  * /api/v1/companies/{company}/channels/{channel}/…
  *
  * It answers two kinds of key:

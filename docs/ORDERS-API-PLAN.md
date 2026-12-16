@@ -7,7 +7,9 @@ Written 2026-12-16 against `main` at `bcbadff`. Nothing here is built yet.
 refunds and cancellations reach Commerce → Orders, stock and cost of goods sold, as they do for
 Shopify and WooCommerce.
 
-**The contract is written first:** [ORDERS-API.md](ORDERS-API.md) is the full developer
+**The contract is written first:** the developer guide,
+[`apps/marketing/src/content/developers/orders-api.md`](../apps/marketing/src/content/developers/orders-api.md)
+and published at bookalyze.com/developers/orders-api, is the full developer
 documentation (quickstart, every field, cURL requests with responses, errors, TypeScript, PHP and
 Python clients, recipes). Build to it. If building shows it's wrong, change the document in the same
 PR.
@@ -139,14 +141,14 @@ PR 2".
 
 ### PR 3: The screens
 
-**Built (2026-12-17), not merged.** As below, with three changes:
+**Merged (kashanshah/bookalyze#309).** As below, with three changes:
 
 - Making the first key connects the site (its `orders_api` connection), so "What runs the site?" is
   locked from then on.
 - A custom site has a **Disconnect** that revokes every key, like Shopify's and WooCommerce's.
 - **Delete its orders** stays available after disconnecting.
 
-The docs link waits for PR 5 (`ORDERS_API_DOCS_URL` in `custom-site.tsx`). Details in
+The docs link came with PR 5. Details in
 `docs/STATUS.md`, "Orders API PR 3".
 
 - The channel's page for a custom site:
@@ -189,8 +191,14 @@ In the `kazomo` repository (Next.js, Prisma, Stripe).
 
 ### PR 5: Publish the documentation
 
-Done before Kazomo's site now (see PR 4).
+**Built (2026-12-17), not merged.** Done before Kazomo's site (see PR 4). As below, except:
 
+- The guide moved into the marketing app (`src/content/developers/orders-api.md`) and is the page's
+  only source; `docs/ORDERS-API.md` is now a pointer.
+- Custom sites are `connected: true` with a new `api: true`, so the site says "Orders by API" and
+  sends people to the guide. Uploading an orders file stays under "Not yet" until PR 6.
+
+Planned:
 
 - `bookalyze.com/developers/orders-api` from `ORDERS-API.md`, with a language switch on code blocks,
   copy buttons and a linked contents list

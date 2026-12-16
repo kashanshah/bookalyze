@@ -22,6 +22,7 @@ import { FEATURES } from "../content/features";
 import { type Block, CATEGORIES, GUIDES, type Guide, guide } from "../content/guides";
 import { MARKETPLACES } from "../content/marketplaces";
 import { CONNECTED_WEBSITES } from "../content/websites";
+import { ORDERS_API_PATH, ordersApiMarkdownCopy } from "./orders-api-doc";
 import { CONTACT_EMAIL, SIGN_UP_URL, SITE_URL } from "./site";
 
 /**
@@ -234,7 +235,11 @@ export function keyFacts(base = SITE_URL): string[] {
     "",
     `- Made by Teknoffice Technologies Inc., Mississauga, Ontario, Canada. Contact: ${CONTACT_EMAIL}`,
     `- Marketplaces: ${MARKETPLACES.map((m) => m.name).join(", ")}`,
-    `- Online stores: ${CONNECTED_WEBSITES.map((w) => w.name).join(" and ")} orders and refunds, read-only, for the Orders list, stock and cost of goods sold. Their sales and payouts don't post to the books yet`,
+    `- Online stores: ${CONNECTED_WEBSITES.filter((w) => !w.api)
+      .map((w) => w.name)
+      .join(
+        " and ",
+      )} orders and refunds, read-only, for the Orders list, stock and cost of goods sold. Custom-built sites send their orders through the Orders API (${base}${ORDERS_API_PATH}.md). Their sales and payouts don't post to the books yet`,
     `- Seller countries with their own pages: ${COUNTRIES.map((c) => c.name).join(", ")}`,
     "- Runs in the browser; several companies per account, each with its own books, currency and team",
     "- Works from ChatGPT, Claude and Gemini through its MCP server",
@@ -277,6 +282,10 @@ export function llmsTxt(base = SITE_URL): string {
     `- [AI invoicing](${base}/ai-invoicing.md): create and send invoices from Claude, ChatGPT, Gemini, Cursor or any MCP client, in one sentence. Free.`,
     `- MCP server: ${MCP_LINK} (Streamable HTTP; OAuth 2.1 sign-in or an API key as a Bearer token). Invoicing tools: create_invoice, issue_document, send_document, record_invoice_payment, convert_document, void_document, create_recurring_invoice, list_invoice_documents, get_invoice_document, customer_statement, ar_aging, list_tax_rates, add_tax_rate.`,
     "",
+    "## Connecting a custom-built website",
+    "",
+    `- [Orders API](${base}${ORDERS_API_PATH}.md): the developer guide for sending a website's orders to Bookalyze with a site key: authentication, the order object, every endpoint with cURL requests and responses, errors, and TypeScript, PHP and Python clients.`,
+    "",
     ...CATEGORIES.flatMap((c) => {
       const guides = GUIDES.filter((g) => g.category === c.id);
       if (!guides.length) return [];
@@ -308,7 +317,7 @@ export function llmsTxt(base = SITE_URL): string {
     `- [Online stores](${base}/online-stores): Shopify, WooCommerce and custom-built sites as channels`,
     `- [Shopify](${base}/online-stores/shopify): what comes in from a Shopify store, how to connect, what isn't built yet`,
     `- [WooCommerce](${base}/online-stores/woocommerce): what comes in from a WooCommerce (WordPress) store, how to connect, what isn't built yet`,
-    `- [Developers](${base}/developers): the REST API and MCP server`,
+    `- [Developers](${base}/developers): the REST API and MCP server, and the Orders API for custom-built websites`,
     `- [Free invoice generator](${base}/tools/invoice-generator): make a PDF invoice online, no sign-up`,
     `- [Pricing](${base}/pricing): plans and what each includes`,
     `- [Help](${base}/help): contact and support`,
@@ -322,6 +331,9 @@ export function llmsFullTxt(base = SITE_URL): string {
     ...ABOUT,
     ...keyFacts(base),
     aiInvoicingMarkdown(base),
+    "---",
+    "",
+    ordersApiMarkdownCopy(base),
     "---",
     "",
     ...GUIDES.flatMap((g) => [guideMarkdown(g, base), "---", ""]),

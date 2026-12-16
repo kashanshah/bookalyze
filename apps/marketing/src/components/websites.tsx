@@ -38,7 +38,7 @@ export function WebsiteCards({
                     <span className="anim-ping absolute inline-flex size-full rounded-full bg-success" />
                     <span className="relative inline-flex size-1.5 rounded-full bg-success" />
                   </span>
-                  Orders sync
+                  {w.api ? "Orders by API" : "Orders sync"}
                 </span>
               ) : (
                 <span className="inline-flex whitespace-nowrap rounded-full bg-muted px-2.5 py-1 font-medium text-muted-foreground text-xs">
