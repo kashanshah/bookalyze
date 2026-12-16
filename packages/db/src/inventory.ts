@@ -708,6 +708,7 @@ export async function inventoryChannels(tx: Transaction) {
     .select({
       id: salesChannels.id,
       name: salesChannels.name,
+      kind: salesChannels.kind,
       isActive: salesChannels.isActive,
     })
     .from(salesChannels)

@@ -89,8 +89,9 @@ export function OpeningStockDialog({
         <DialogHeader>
           <DialogTitle>Stock you already had</DialogTitle>
           <DialogDescription>
-            What was on hand (at Amazon or with you) before you started recording deliveries here.
-            It becomes a stock lot, and is booked as inventory against opening balance equity.
+            What was on hand (with you or in a marketplace's warehouse) before you started recording
+            deliveries here. It becomes a stock lot, and is booked as inventory against opening
+            balance equity.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -164,7 +165,7 @@ export function OpeningStockDialog({
               id={`${formId}-notes`}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="e.g. FBA inventory count"
+              placeholder="e.g. Year-end stock count"
             />
           </Field>
         </form>

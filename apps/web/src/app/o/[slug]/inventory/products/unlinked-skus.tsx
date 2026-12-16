@@ -29,11 +29,14 @@ export type UnlinkedSkuView = {
 
 export function UnlinkedSkus({
   slug,
+  amazon,
   rows,
   total,
   products,
 }: {
   slug: string;
+  /** The company sells on Amazon: its inventory is a source too, and can be checked. */
+  amazon: boolean;
   rows: UnlinkedSkuView[];
   total: number;
   products: { id: string; name: string }[];
@@ -49,13 +52,14 @@ export function UnlinkedSkus({
             SKUs that aren't linked to a product yet
           </h2>
           <p className="mt-1 max-w-2xl text-muted-foreground text-sm leading-relaxed">
-            From your orders and your Amazon inventory, so variations that haven't sold yet but have
-            stock at Amazon or on its way are here too (listings with no orders and nothing in stock
-            aren't). Make a new product from one in one click, link it to one you already have, or
-            mark it as dropship if a partner ships it.
+            {amazon
+              ? "From your orders and your Amazon inventory, so variations that haven't sold yet but have stock at Amazon or on its way are here too (listings with no orders and nothing in stock aren't). "
+              : "From your orders. "}
+            Make a new product from one in one click, link it to one you already have, or mark it as
+            dropship if a partner ships it.
           </p>
         </div>
-        <AmazonSkusButton slug={slug} />
+        {amazon ? <AmazonSkusButton slug={slug} /> : null}
       </div>
       <ul className="mt-4 divide-y rounded-xl border bg-card">
         {rows.map((row) => (

@@ -31,7 +31,7 @@ const YEAR = 365 * DAY;
  * "2 hours ago". Under a minute is "now"; a whole day ago is "yesterday".
  * `now` is passed in so a list shares one clock.
  */
-export function formatAgo(at: Date, now: Date, locale: string): string {
+export function formatAgo(at: Date, now: Date, locale: string, timeZone?: string): string {
   const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
   const delta = at.getTime() - now.getTime();
   const abs = Math.abs(delta);
@@ -40,7 +40,16 @@ export function formatAgo(at: Date, now: Date, locale: string): string {
   if (abs < 45_000) return rtf.format(0, "second");
   if (abs < HOUR) return rtf.format(amount(MINUTE), "minute");
   if (abs < DAY) return rtf.format(amount(HOUR), "hour");
-  if (abs < WEEK) return rtf.format(amount(DAY), "day");
+  if (abs < WEEK) {
+    // Whole calendar days in the company's time zone: 40 hours back can be two days ago, and
+    // "yesterday" beside a date two days back reads as a mistake.
+    if (timeZone) {
+      const day = (d: Date) => Date.parse(formatOrderDay(d, timeZone));
+      const days = Math.round((day(at) - day(now)) / DAY);
+      if (days !== 0) return rtf.format(days, "day");
+    }
+    return rtf.format(amount(DAY), "day");
+  }
   if (abs < MONTH) return rtf.format(amount(WEEK), "week");
   if (abs < YEAR) return rtf.format(amount(MONTH), "month");
   return rtf.format(amount(YEAR), "year");

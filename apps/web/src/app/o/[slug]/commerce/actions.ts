@@ -893,7 +893,7 @@ export async function connectShopifyAction(
       return {
         ok: false,
         message:
-          "The app isn't allowed to read orders yet. In Shopify's Dev Dashboard, add the read_orders and read_all_orders scopes to the app, release the version and approve it on the store, then connect again.",
+          "The app isn't allowed to read orders yet. In Shopify's Dev Dashboard, add the read_orders scope to the app, release the version and install it on the store, then connect again.",
       };
     }
     const replaced = await saveWebsiteConnection(ctx, ctx.session.user.id, {

@@ -63,6 +63,8 @@ export default async function ProductsPage({
     },
   );
   const linkable = (active ?? products).filter((p) => !p.isArchived);
+  // Amazon's own buttons and wording only for a company that sells there.
+  const sellsOnAmazon = channels.some((c) => c.kind === "amazon");
   const channelChoices = channels
     .filter((c) => c.isActive)
     .map((c) => ({ id: c.id, name: c.name }));
@@ -102,6 +104,7 @@ export default async function ProductsPage({
       {unlinked.rows.length ? (
         <UnlinkedSkus
           slug={slug}
+          amazon={sellsOnAmazon}
           rows={unlinked.rows.map((r) => ({
             channelId: r.channelId,
             channelName: r.channelName,
@@ -149,7 +152,7 @@ export default async function ProductsPage({
         >
           {showArchived ? "Hide archived" : "Show archived"}
         </Link>
-        {!unlinked.rows.length && channelChoices.length ? (
+        {!unlinked.rows.length && channelChoices.length && sellsOnAmazon ? (
           <div className="flex w-full justify-end sm:w-auto">
             <AmazonSkusButton slug={slug} />
           </div>

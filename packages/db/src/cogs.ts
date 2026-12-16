@@ -264,6 +264,9 @@ export async function salesByMonth(
     join sales_channels sc on sc.id = o.channel_id
     left join product_skus ps on ps.channel_id = o.channel_id and ps.sku = oi.sku
     where oi.quantity_shipped > 0 and o.status not in (${cancelled})
+      -- A line with no SKU (a service, a custom item on a website order) isn't stock and can't
+      -- be linked, so it isn't counted as unlinked either.
+      and coalesce(trim(oi.sku), '') <> ''
       and not (ps.id is null and ${dropship(sql`o.channel_id`, sql`oi.sku`)})
       and ((${costedChannel} and ${fromStock}) or ${postedMonth(orderMonth)})
     group by o.channel_id, sc.name, 3`);

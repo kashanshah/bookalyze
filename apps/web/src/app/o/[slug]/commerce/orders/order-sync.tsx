@@ -138,8 +138,8 @@ export function StartOrders({
           <div>
             <h2 className="font-semibold text-lg tracking-tight">Bring in your orders</h2>
             <p className="mt-1.5 text-muted-foreground text-sm leading-relaxed">
-              From {channels.join(", ")}. After this, new orders come in every half hour on their
-              own. Orders don't change your books: the marketplaces' payouts will.
+              From {channels.join(", ")}. After this, new orders come in a few times a day on their
+              own. Orders don't change your books: payouts will.
             </p>
           </div>
         </div>
@@ -148,7 +148,7 @@ export function StartOrders({
             <Field
               label="Bring in orders placed from"
               htmlFor="orders-from"
-              hint="Amazon and eBay keep about two years of orders. A long history takes a few minutes the first time."
+              hint="Amazon and eBay keep about two years of orders; a Shopify app without read_all_orders shows the last 60 days. A long history takes a few minutes the first time."
               error={error ?? undefined}
             >
               <div className="relative">

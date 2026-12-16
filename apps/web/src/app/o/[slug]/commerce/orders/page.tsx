@@ -151,7 +151,7 @@ export default async function OrdersPage({
     <PageHeader
       eyebrow="Commerce"
       title="Orders"
-      description="Every order from your marketplaces, kept up to date every half hour. Orders don't change your books: the marketplaces' payouts do."
+      description="Every order from the places you sell, brought up to date a few times a day. Orders don't change your books: payouts do."
       actions={
         <div className="flex flex-wrap items-center gap-2">
           {ctx.activeModules.includes("invoicing") ? (
