@@ -59,3 +59,16 @@ describe("the Orders API guide", () => {
     expect(copy).toContain("https://example.test/developers/orders-api");
   });
 });
+
+describe("the orders file in the guide", () => {
+  it("lists every column the file reads, and no others", async () => {
+    const { ORDERS_FILE_COLUMNS } = await import("@bookalyze/core");
+    const markdown = ordersApiMarkdown();
+    const section = markdown.slice(
+      markdown.indexOf("## Upload an orders file"),
+      markdown.indexOf("## Go-live checklist"),
+    );
+    const listed = [...section.matchAll(/^\| `([A-Za-z]+)` \|/gm)].map((m) => m[1]);
+    expect(listed).toEqual(ORDERS_FILE_COLUMNS.map((c) => c.name));
+  });
+});

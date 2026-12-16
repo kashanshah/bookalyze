@@ -647,7 +647,7 @@ export const FEATURES: readonly Feature[] = [
     name: "Online stores",
     tagline: "Shopify and WooCommerce orders and refunds, in the same place as your marketplaces.",
     intro:
-      "Your own store is a channel like any marketplace. Connect Shopify or WooCommerce with a read-only key you make yourself, and its orders and refunds come in a few times a day, linked to the same products and the same stock as Amazon, Walmart, Noon and eBay. A custom-built site sends its orders through the Orders API.",
+      "Your own store is a channel like any marketplace. Connect Shopify or WooCommerce with a read-only key you make yourself, and its orders and refunds come in a few times a day, linked to the same products and the same stock as Amazon, Walmart, Noon and eBay. A custom-built site sends its orders through the Orders API, or you upload them as a spreadsheet.",
     module: "commerce",
     picture: "store-orders",
     sections: [
@@ -690,7 +690,6 @@ export const FEATURES: readonly Feature[] = [
           "Not yet: store sales posted to your books month by month",
           "Not yet: Shopify Payments, Stripe and PayPal payouts matched to your bank",
           "Not yet: your store as a column in Channel profit",
-          "Not yet: uploading an orders file for custom-built sites",
         ],
       },
     ],

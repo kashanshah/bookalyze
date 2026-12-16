@@ -265,7 +265,7 @@ export const WEBSITES: readonly Website[] = [
       "Your own site sends each order to Bookalyze as it happens, beside Amazon, Walmart, Noon and eBay.",
     where: "A store built for you, or a platform not listed here",
     connect:
-      "Your developer adds one request to the site: when an order is placed, paid, shipped, refunded or cancelled, it sends the whole order to Bookalyze with a key you make.",
+      "Your developer adds one request to the site: when an order is placed, paid, shipped, refunded or cancelled, it sends the whole order to Bookalyze with a key you make. No developer? Upload the orders as a spreadsheet.",
     connected: true,
     api: true,
     brings: [
@@ -302,14 +302,11 @@ export const WEBSITES: readonly Website[] = [
         ],
       },
     ],
-    notYet: [
-      "Uploading an orders file (a spreadsheet with our columns), for sites without a developer",
-      "Sales posted to your books, and payouts matched to your bank",
-    ],
+    notYet: ["Sales posted to your books, and payouts matched to your bank"],
     faq: [
       {
         q: "Do I need a developer?",
-        a: "Today, yes: someone who can change your site's code adds the request that sends each order. The Orders API guide has everything they need. Uploading an orders file, with no code, is being built next.",
+        a: "Not to start. Upload your orders as a spreadsheet (CSV) on the channel's page, from our template, and again whenever they change. For orders that arrive on their own, someone who can change your site's code adds the request that sends each one; the Orders API guide has everything they need.",
       },
       {
         q: "Can we test it without making a mess?",

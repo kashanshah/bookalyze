@@ -19,10 +19,12 @@ can send JSON over HTTPS works.
 8. [Retries, rate limits and ordering](#retries-rate-limits-and-ordering)
 9. [Code examples: TypeScript, PHP and Python](#code-examples)
 10. [Recipes](#recipes)
-11. [Go-live checklist](#go-live-checklist)
-12. [Troubleshooting](#troubleshooting)
+11. [Upload an orders file](#upload-an-orders-file)
+12. [Go-live checklist](#go-live-checklist)
+13. [Troubleshooting](#troubleshooting)
 
 Shopify and WooCommerce stores don't need this API. Connect them from the channel's page instead.
+No developer? [Upload an orders file](#upload-an-orders-file).
 
 ## Quickstart
 
@@ -1260,6 +1262,57 @@ If one company sells in several currencies, send each order in its own currency.
 
 Send each renewal as its own order with its own number. Digital goods are `shipped` as soon as
 they're delivered.
+
+## Upload an orders file
+
+No developer to connect the site? The site's owner can upload its orders as a spreadsheet instead,
+on the channel's page under **Upload an orders file**. It's also a quick way to bring in older
+orders before the API takes over. Each order goes through the same checks as `PUT`, and the file
+is checked first: nothing is saved until you confirm.
+
+- **Save it as CSV** (comma, semicolon or tab). Start from the **Template** button: it has every
+  column and one example order.
+- **One row per item.** The order's own columns go on its first row; its other rows can repeat them
+  or leave them empty, but never disagree.
+- **Headers** are the names below, in any order and any case (`Order ID` works). Other columns,
+  such as a customer's email, are ignored and never saved.
+- **Dates** can be `2026-12-01` or `2026-12-01 14:30`, read in your company's time zone, or a time
+  with an offset.
+- **Amounts** can have a currency sign or thousands commas: `$1,234.50`.
+- **Upload it again** whenever orders change. Each order is replaced with the file's copy; orders
+  placed before the channel's start date are left out.
+- At most 5,000 rows and 1,000 orders a file.
+
+| Column | Per | Required | What it is |
+|---|---|---|---|
+| `orderId` | Order | Yes | Your order number. Every row of the order has it. |
+| `placedAt` | Order | Yes | When it was placed: 2026-12-01, or 2026-12-01 14:30 (your company's time zone). |
+| `status` | Order | Yes | pending, paid, partially shipped, shipped or cancelled. |
+| `currency` | Order | No | Three letters, like CAD. Empty: the channel's currency. |
+| `total` | Order | Yes | What the customer was charged, with tax, shipping and fees, before refunds. |
+| `discount` | Order | No | A discount on the whole order, such as a coupon. |
+| `shipping` | Order | No | Shipping charged, before tax. |
+| `shippingTax` | Order | No | Tax on shipping. |
+| `fee` | Order | No | Any other charge, such as a cash on delivery fee, before tax. |
+| `feeTax` | Order | No | Tax on the fee. |
+| `paymentMethod` | Order | No | stripe, paypal, card, cash on delivery, cash, bank transfer or other. |
+| `paidAt` | Order | No | When it was paid. |
+| `paymentReference` | Order | No | The processor's ID, such as Stripe's pi_…. Never a card number. |
+| `refunded` | Order | No | Everything refunded so far, with tax. |
+| `refundedAt` | Order | No | When the money went back. Needed with refunded. |
+| `shipToCountry` | Order | No | Two letters, like CA. |
+| `shipToRegion` | Order | No | Province or state, like ON. |
+| `lineId` | Line | No | The line's ID within the order. Empty: its place in the order (1, 2, 3…). |
+| `sku` | Line | No | Links the line to a product, for stock and cost of goods sold. |
+| `name` | Line | Yes | The product's name. |
+| `quantity` | Line | Yes | Units ordered. |
+| `quantityShipped` | Line | No | Units sent so far. Only for partially shipped. |
+| `subtotal` | Line | Yes | Price × quantity for the whole line, before tax and discounts. |
+| `lineDiscount` | Line | No | Taken off this line only. |
+| `lineTax` | Line | No | Tax on the whole line, after discounts. |
+
+A file takes one fee, one payment (for the whole `total`) and one refund (everything refunded so
+far) per order. Orders with several of each, refunds of single items or tax by rate need the API.
 
 ## Go-live checklist
 
