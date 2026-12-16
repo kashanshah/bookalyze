@@ -157,8 +157,15 @@ export async function ledgerByMonth(
     removed: number;
     other: number;
   }>(sql`
-    with recent as (
-      select distinct to_char(event_date, 'YYYY-MM') as month from inventory_ledger_events
+    with warehouse as (
+      -- Marketplace warehouses' ledgers only: a website's restocked refunds are returns too,
+      -- but they're counted on Stock and Cost of goods sold, not here.
+      select e.* from inventory_ledger_events e
+      join sales_channels sc on sc.id = e.channel_id
+      where sc.kind in ('amazon', 'noon', 'walmart')
+    ),
+    recent as (
+      select distinct to_char(event_date, 'YYYY-MM') as month from warehouse
       order by 1 desc limit ${options.months ?? 6}
     )
     select e.channel_id, to_char(e.event_date, 'YYYY-MM') as month, e.sku,
@@ -170,7 +177,7 @@ export async function ledgerByMonth(
       coalesce(sum(e.quantity) filter (where e.event_type = 'Adjustments'), 0)::int as adjusted,
       coalesce(sum(e.quantity) filter (where e.event_type = 'VendorReturns'), 0)::int as removed,
       coalesce(sum(e.quantity) filter (where e.event_type not in ('Shipments', 'CustomerReturns', 'Receipts', 'Adjustments', 'VendorReturns')), 0)::int as other
-    from inventory_ledger_events e
+    from warehouse e
     where to_char(e.event_date, 'YYYY-MM') in (select month from recent)
     group by e.channel_id, 2, e.sku
     order by 2 desc, e.sku`);

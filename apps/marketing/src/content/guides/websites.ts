@@ -398,6 +398,9 @@ export const WEBSITE_GUIDES: readonly Guide[] = [
           {
             p: "On Orders, a cancelled order's refund isn't counted in the **refunded** total, since its sale isn't counted either. Shopify spreads an order discount over the lines, so a refunded item gives back its price less its share of the discount.",
           },
+          {
+            p: "**Shopify: a refunded item you restock goes back into your stock.** When you tick **Restock item** on a refund for something that had shipped, the unit counts as returned: it's back in **In the books** on **Inventory → Stock**, and that month's cost of goods sold comes down by its cost. An item refunded before it shipped never left your stock, so nothing changes.",
+          },
         ],
       },
       {
@@ -430,7 +433,7 @@ export const WEBSITE_GUIDES: readonly Guide[] = [
           {
             list: [
               "**Nothing posts to your books from a website's orders yet.** Record the store's sales from your bank deposits for now; posting them month by month, with sales tax by rate, is being built.",
-              "**A refunded item your store restocked doesn't go back into your stock lots yet.** It stays costed as sold; count it on **Inventory → Stock** until returns from a website are read.",
+              "**WooCommerce: a refunded item you restock doesn't go back into your stock yet.** WooCommerce's refunds don't say what was restocked, so it stays costed as sold; count it on **Inventory → Stock**.",
               "Shopify Payments, Stripe and PayPal payouts and fees matched to your bank.",
               "Your store as a column in Channel profit.",
               "Invoices and review requests from a website order.",
