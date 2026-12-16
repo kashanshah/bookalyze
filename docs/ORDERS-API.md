@@ -78,7 +78,7 @@ curl -X PUT "$BOOKALYZE_CHANNEL_URL/orders/1041" \
   -H "Content-Type: application/json" \
   -d '{
     "dryRun": true,
-    "placedAt": "2026-12-16T09:00:00-05:00",
+    "placedAt": "2026-11-16T09:00:00-05:00",
     "status": "paid",
     "currency": "CAD",
     "total": "27.12",
@@ -149,8 +149,9 @@ orders and nothing else: not your bank transactions, invoices, reports or other 
 | Put it on a web server | **Yes** | **No** |
 | Use it for | Your website | Scripts and AI assistants you run yourself |
 
-Personal keys also work on these endpoints (writing needs a read and write key), which is useful
-for a one-off import from your own computer.
+Personal keys also work on these endpoints, which is useful for a one-off import from your own
+computer. Writing needs a read and write key, and its owner must be an owner or admin of the
+company.
 
 **Replacing a key.** A channel can have up to five active keys:
 
@@ -360,6 +361,9 @@ the body. `dryRun` goes beside `orders` and covers the whole batch.
 Orders are saved one by one, so one bad order doesn't stop the rest. The response is `200 OK` even
 when some were refused: **check `failed`**.
 
+`saved` counts orders `created` or `updated`, or, in a dry run, `valid`. `unchanged`, `skipped`
+and `failed` count the rest, so the four add up to `received`.
+
 ```bash
 curl -X POST "$BOOKALYZE_CHANNEL_URL/orders/batch" \
   -H "Authorization: Bearer $BOOKALYZE_SITE_KEY" \
@@ -529,8 +533,8 @@ curl -X PUT "$BOOKALYZE_CHANNEL_URL/orders/1042" \
   -H "Authorization: Bearer $BOOKALYZE_SITE_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "placedAt": "2026-12-16T14:30:00Z",
-    "updatedAt": "2026-12-16T14:31:12Z",
+    "placedAt": "2026-11-16T14:30:00Z",
+    "updatedAt": "2026-11-16T14:31:12Z",
     "status": "paid",
     "currency": "CAD",
     "total": "121.14",
@@ -544,7 +548,7 @@ curl -X PUT "$BOOKALYZE_CHANNEL_URL/orders/1042" \
     "shipping": { "amount": "10.00", "tax": "1.30" },
     "taxes": [{ "name": "HST", "rate": "13", "amount": "13.94" }],
     "payments": [{ "method": "stripe", "amount": "121.14",
-                   "paidAt": "2026-12-16T14:31:10Z", "reference": "pi_1234567890" }],
+                   "paidAt": "2026-11-16T14:31:10Z", "reference": "pi_1234567890" }],
     "shipTo": { "country": "CA", "region": "ON" }
   }'
 ```
@@ -559,7 +563,7 @@ curl -X PUT "$BOOKALYZE_CHANNEL_URL/orders/1042" \
     "reason": null,
     "id": "0b9d5c1e-6a47-4f0e-9f53-2d8f3b7a1042",
     "url": "https://app.bookalyze.com/o/northside-goods/commerce/orders/0b9d5c1e-6a47-4f0e-9f53-2d8f3b7a1042",
-    "updatedAt": "2026-12-16T14:31:12.000Z",
+    "updatedAt": "2026-11-16T14:31:12.000Z",
     "warnings": []
   }
 }
@@ -576,8 +580,8 @@ curl -X PUT "$BOOKALYZE_CHANNEL_URL/orders/1042" \
   -H "Authorization: Bearer $BOOKALYZE_SITE_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "placedAt": "2026-12-16T14:30:00Z",
-    "updatedAt": "2026-12-17T16:05:00Z",
+    "placedAt": "2026-11-16T14:30:00Z",
+    "updatedAt": "2026-11-17T16:05:00Z",
     "status": "shipped",
     "currency": "CAD",
     "total": "121.14",
@@ -591,7 +595,7 @@ curl -X PUT "$BOOKALYZE_CHANNEL_URL/orders/1042" \
     "shipping": { "amount": "10.00", "tax": "1.30" },
     "taxes": [{ "name": "HST", "rate": "13", "amount": "13.94" }],
     "payments": [{ "method": "stripe", "amount": "121.14",
-                   "paidAt": "2026-12-16T14:31:10Z", "reference": "pi_1234567890" }],
+                   "paidAt": "2026-11-16T14:31:10Z", "reference": "pi_1234567890" }],
     "shipTo": { "country": "CA", "region": "ON" }
   }'
 ```
@@ -606,7 +610,7 @@ curl -X PUT "$BOOKALYZE_CHANNEL_URL/orders/1042" \
     "reason": null,
     "id": "0b9d5c1e-6a47-4f0e-9f53-2d8f3b7a1042",
     "url": "https://app.bookalyze.com/o/northside-goods/commerce/orders/0b9d5c1e-6a47-4f0e-9f53-2d8f3b7a1042",
-    "updatedAt": "2026-12-17T16:05:00.000Z",
+    "updatedAt": "2026-11-17T16:05:00.000Z",
     "warnings": []
   }
 }
@@ -622,8 +626,8 @@ curl -X PUT "$BOOKALYZE_CHANNEL_URL/orders/1042" \
   -H "Authorization: Bearer $BOOKALYZE_SITE_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "placedAt": "2026-12-16T14:30:00Z",
-    "updatedAt": "2026-12-21T10:15:00Z",
+    "placedAt": "2026-11-16T14:30:00Z",
+    "updatedAt": "2026-11-21T10:15:00Z",
     "status": "shipped",
     "currency": "CAD",
     "total": "121.14",
@@ -637,10 +641,10 @@ curl -X PUT "$BOOKALYZE_CHANNEL_URL/orders/1042" \
     "shipping": { "amount": "10.00", "tax": "1.30" },
     "taxes": [{ "name": "HST", "rate": "13", "amount": "13.94" }],
     "payments": [{ "method": "stripe", "amount": "121.14",
-                   "paidAt": "2026-12-16T14:31:10Z", "reference": "pi_1234567890" }],
+                   "paidAt": "2026-11-16T14:31:10Z", "reference": "pi_1234567890" }],
     "shipTo": { "country": "CA", "region": "ON" },
     "refunds": [
-      { "id": "re_1", "refundedAt": "2026-12-21T10:14:50Z", "amount": "24.41",
+      { "id": "re_1", "refundedAt": "2026-11-21T10:14:50Z", "amount": "24.41",
         "lines": [{ "lineId": "1", "quantity": 1, "amount": "24.41" }] }
     ]
   }'
@@ -656,7 +660,7 @@ curl -X PUT "$BOOKALYZE_CHANNEL_URL/orders/1042" \
     "reason": null,
     "id": "0b9d5c1e-6a47-4f0e-9f53-2d8f3b7a1042",
     "url": "https://app.bookalyze.com/o/northside-goods/commerce/orders/0b9d5c1e-6a47-4f0e-9f53-2d8f3b7a1042",
-    "updatedAt": "2026-12-21T10:15:00.000Z",
+    "updatedAt": "2026-11-21T10:15:00.000Z",
     "warnings": []
   }
 }
@@ -667,7 +671,7 @@ warning.
 
 ### An old copy arrives late
 
-Your queue retries the "paid" copy from 16 December after the refund went through. Bookalyze keeps
+Your queue retries the "paid" copy from 16 November after the refund went through. Bookalyze keeps
 the newer version:
 
 ```bash
@@ -675,8 +679,8 @@ curl -X PUT "$BOOKALYZE_CHANNEL_URL/orders/1042" \
   -H "Authorization: Bearer $BOOKALYZE_SITE_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "placedAt": "2026-12-16T14:30:00Z",
-    "updatedAt": "2026-12-16T14:31:12Z",
+    "placedAt": "2026-11-16T14:30:00Z",
+    "updatedAt": "2026-11-16T14:31:12Z",
     "status": "paid",
     "currency": "CAD",
     "total": "121.14",
@@ -701,7 +705,7 @@ curl -X PUT "$BOOKALYZE_CHANNEL_URL/orders/1042" \
     "reason": "older_copy",
     "id": "0b9d5c1e-6a47-4f0e-9f53-2d8f3b7a1042",
     "url": "https://app.bookalyze.com/o/northside-goods/commerce/orders/0b9d5c1e-6a47-4f0e-9f53-2d8f3b7a1042",
-    "updatedAt": "2026-12-21T10:15:00.000Z",
+    "updatedAt": "2026-11-21T10:15:00.000Z",
     "warnings": []
   }
 }
@@ -717,8 +721,8 @@ curl -X PUT "$BOOKALYZE_CHANNEL_URL/orders/1043" \
   -H "Authorization: Bearer $BOOKALYZE_SITE_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "placedAt": "2026-12-16T18:00:00Z",
-    "updatedAt": "2026-12-16T19:10:00Z",
+    "placedAt": "2026-11-16T18:00:00Z",
+    "updatedAt": "2026-11-16T19:10:00Z",
     "status": "cancelled",
     "currency": "CAD",
     "total": "27.12",
@@ -727,7 +731,7 @@ curl -X PUT "$BOOKALYZE_CHANNEL_URL/orders/1043" \
         "quantity": 1, "subtotal": "24.00", "tax": "3.12" }
     ],
     "refunds": [
-      { "id": "re_2", "refundedAt": "2026-12-16T19:10:00Z", "amount": "27.12" }
+      { "id": "re_2", "refundedAt": "2026-11-16T19:10:00Z", "amount": "27.12" }
     ]
   }'
 ```
@@ -742,7 +746,7 @@ curl -X PUT "$BOOKALYZE_CHANNEL_URL/orders/1043" \
     "reason": null,
     "id": "0b9d5c1e-6a47-4f0e-9f53-2d8f3b7a1043",
     "url": "https://app.bookalyze.com/o/northside-goods/commerce/orders/0b9d5c1e-6a47-4f0e-9f53-2d8f3b7a1043",
-    "updatedAt": "2026-12-16T19:10:00.000Z",
+    "updatedAt": "2026-11-16T19:10:00.000Z",
     "warnings": [
       {
         "code": "missing_sku",
@@ -764,7 +768,7 @@ curl -X PUT "$BOOKALYZE_CHANNEL_URL/orders/1044" \
   -H "Authorization: Bearer $BOOKALYZE_SITE_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "placedAt": "2026-12-16",
+    "placedAt": "2026-11-16",
     "status": "complete",
     "currency": "CAD",
     "total": 27.12,
@@ -802,7 +806,7 @@ curl -X PUT "$BOOKALYZE_CHANNEL_URL/orders/1044" \
   -H "Authorization: Bearer $BOOKALYZE_SITE_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "placedAt": "2026-12-16T18:00:00Z",
+    "placedAt": "2026-11-16T18:00:00Z",
     "status": "paid",
     "currency": "CAD",
     "total": "37.12",
@@ -1091,8 +1095,8 @@ $money = fn (int $cents): string => number_format($cents / 100, 2, '.', '');
 
 try {
     $saved = bookalyze_send_order('2001', [
-        'placedAt' => '2026-12-16T14:30:00Z',
-        'updatedAt' => '2026-12-16T14:31:12Z',
+        'placedAt' => '2026-11-16T14:30:00Z',
+        'updatedAt' => '2026-11-16T14:31:12Z',
         'status' => 'paid',
         'currency' => 'CAD',
         'total' => $money(2712),
@@ -1172,8 +1176,8 @@ def money(cents):
 
 try:
     saved = send_order("3001", {
-        "placedAt": "2026-12-16T14:30:00Z",
-        "updatedAt": "2026-12-16T14:31:12Z",
+        "placedAt": "2026-11-16T14:30:00Z",
+        "updatedAt": "2026-11-16T14:31:12Z",
         "status": "paid",
         "currency": "CAD",
         "total": money(2712),

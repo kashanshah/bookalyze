@@ -1,6 +1,6 @@
 import "server-only";
 import { type ModuleKey, mayChange } from "@bookalyze/core";
-import { getDb, resolveApiKey, schema, touchApiKey } from "@bookalyze/db";
+import { getDb, looksLikeChannelKey, resolveApiKey, schema, touchApiKey } from "@bookalyze/db";
 import { eq } from "drizzle-orm";
 import type { z } from "zod";
 import { logError, logWarn } from "../log";
@@ -27,6 +27,8 @@ export class ApiError extends Error {
     readonly code: string,
     message: string,
     readonly details?: unknown,
+    /** Extra response headers, e.g. `Retry-After` on a 429. */
+    readonly headers?: Record<string, string>,
   ) {
     super(message);
   }
@@ -70,15 +72,27 @@ const RATE_WINDOW_MS = 60_000;
 export const RATE_LIMIT = 300;
 const hits = new Map<string, { start: number; count: number }>();
 
-function rateLimited(keyId: string, now = Date.now()): boolean {
+/**
+ * Counts a request for a key (an API key's or a site key's id). Throws a 429 with `Retry-After`
+ * (seconds until the minute's window ends) once it's over the limit.
+ */
+export function checkRateLimit(keyId: string, now = Date.now()): void {
   const entry = hits.get(keyId);
   if (!entry || now - entry.start >= RATE_WINDOW_MS) {
     hits.set(keyId, { start: now, count: 1 });
     if (hits.size > 10_000) hits.clear();
-    return false;
+    return;
   }
   entry.count += 1;
-  return entry.count > RATE_LIMIT;
+  if (entry.count <= RATE_LIMIT) return;
+  const wait = Math.max(1, Math.ceil((entry.start + RATE_WINDOW_MS - now) / 1000));
+  throw new ApiError(
+    429,
+    "rate_limited",
+    `Slow down: at most ${RATE_LIMIT} requests a minute. Try again in ${wait} seconds.`,
+    undefined,
+    { "Retry-After": String(wait) },
+  );
 }
 
 /** The bearer token in `Authorization`, if any. */
@@ -98,6 +112,13 @@ export async function authenticate(request: Request): Promise<ApiPrincipal> {
       "Send your Bookalyze API key as `Authorization: Bearer bka_…`. Create one in Bookalyze → Account → API keys.",
     );
   }
+  if (looksLikeChannelKey(token)) {
+    throw new ApiError(
+      403,
+      "insufficient_scope",
+      "This is a site key: it can only send and read its own website's orders, at /companies/{company}/channels/{channel}/orders.",
+    );
+  }
   const resolved = await resolveApiKey(getDb(), token);
   if (!resolved.ok) {
     logWarn("api.auth_refused", { reason: resolved.reason });
@@ -108,9 +129,7 @@ export async function authenticate(request: Request): Promise<ApiPrincipal> {
     );
   }
   const { key } = resolved;
-  if (rateLimited(key.id)) {
-    throw new ApiError(429, "rate_limited", `Slow down: at most ${RATE_LIMIT} requests a minute.`);
-  }
+  checkRateLimit(key.id);
   const [user] = await getDb()
     .select({
       id: schema.user.id,

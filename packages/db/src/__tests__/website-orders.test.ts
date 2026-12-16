@@ -44,7 +44,7 @@ let wooChannelId: string;
 const scoped = <T>(fn: (tx: Transaction) => Promise<T>, org = orgId) =>
   withOrg(app.db, { orgId: org }, fn);
 
-const NOW = new Date("2026-12-22T00:00:00Z");
+const NOW = new Date("2026-11-22T00:00:00Z");
 function order(raw: object, orderId = "1042"): WebsiteOrder {
   const r = checkWebsiteOrder(raw, { orderId, now: NOW });
   if (!r.ok) throw new Error(JSON.stringify(r.fields));
@@ -175,7 +175,7 @@ describe("Saving website orders", () => {
     const paid = order(WEBSITE_ORDER_PAID);
     const first = await save(paid);
     expect(first).toMatchObject({ result: "created", reason: null, removedRefunds: [] });
-    expect(first.updatedAt).toBe("2026-12-16T14:31:12.000Z");
+    expect(first.updatedAt).toBe("2026-11-16T14:31:12.000Z");
     const again = await save(paid);
     expect(again).toMatchObject({ result: "unchanged", id: first.id });
 
@@ -219,7 +219,7 @@ describe("Saving website orders", () => {
   it("updates to a newer copy, with its refunds", async () => {
     expect(await save(order(WEBSITE_ORDER_SHIPPED))).toMatchObject({ result: "updated" });
     const refunded = await save(order(WEBSITE_ORDER_REFUNDED));
-    expect(refunded).toMatchObject({ result: "updated", updatedAt: "2026-12-21T10:15:00.000Z" });
+    expect(refunded).toMatchObject({ result: "updated", updatedAt: "2026-11-21T10:15:00.000Z" });
     const [row] = await scoped((tx) =>
       tx
         .select()
@@ -227,7 +227,7 @@ describe("Saving website orders", () => {
         .where(eq(schema.orders.id, refunded.id ?? "")),
     );
     expect(row).toMatchObject({ status: "Shipped", itemsShipped: 3, refunded: "24.4100" });
-    expect(row?.lastRefundAt?.toISOString()).toBe("2026-12-21T10:14:50.000Z");
+    expect(row?.lastRefundAt?.toISOString()).toBe("2026-11-21T10:14:50.000Z");
     const refunds = await scoped((tx) =>
       tx
         .select()
@@ -244,7 +244,7 @@ describe("Saving website orders", () => {
     expect(late).toMatchObject({
       result: "skipped",
       reason: "older_copy",
-      updatedAt: "2026-12-21T10:15:00.000Z",
+      updatedAt: "2026-11-21T10:15:00.000Z",
     });
     expect((await scoped((tx) => getWebsiteOrder(tx, channelId, "1042")))?.order.status).toBe(
       "shipped",
@@ -253,17 +253,17 @@ describe("Saving website orders", () => {
 
   it("moves updatedAt on for a newer copy with the same contents, so a late copy can't win", async () => {
     const same = await save(
-      order({ ...WEBSITE_ORDER_REFUNDED, updatedAt: "2026-12-21T12:00:00Z" }),
+      order({ ...WEBSITE_ORDER_REFUNDED, updatedAt: "2026-11-21T12:00:00Z" }),
     );
-    expect(same).toMatchObject({ result: "unchanged", updatedAt: "2026-12-21T12:00:00.000Z" });
+    expect(same).toMatchObject({ result: "unchanged", updatedAt: "2026-11-21T12:00:00.000Z" });
     const between = await save(
-      order({ ...WEBSITE_ORDER_SHIPPED, updatedAt: "2026-12-21T11:00:00Z" }),
+      order({ ...WEBSITE_ORDER_SHIPPED, updatedAt: "2026-11-21T11:00:00Z" }),
     );
     expect(between).toMatchObject({ result: "skipped", reason: "older_copy" });
   });
 
   it("removes refunds a newer copy leaves out, and says so", async () => {
-    const r = await save(order({ ...WEBSITE_ORDER_SHIPPED, updatedAt: "2026-12-21T13:00:00Z" }));
+    const r = await save(order({ ...WEBSITE_ORDER_SHIPPED, updatedAt: "2026-11-21T13:00:00Z" }));
     expect(r).toMatchObject({ result: "updated", removedRefunds: ["re_1"] });
     const [row] = await scoped((tx) =>
       tx
@@ -275,14 +275,14 @@ describe("Saving website orders", () => {
   });
 
   it("lets the last copy sent win when two share an updatedAt", async () => {
-    const at = "2026-12-21T14:00:00Z";
+    const at = "2026-11-21T14:00:00Z";
     await save(order({ ...WEBSITE_ORDER_SHIPPED, updatedAt: at }));
     const r = await save(order({ ...WEBSITE_ORDER_SHIPPED, updatedAt: at, status: "paid" }));
     expect(r).toMatchObject({ result: "updated" });
   });
 
   it("skips orders placed before the channel's first day", async () => {
-    const r = await save(order({ ...WEBSITE_ORDER_PAID }, "1999"), { ordersFrom: "2026-12-17" });
+    const r = await save(order({ ...WEBSITE_ORDER_PAID }, "1999"), { ordersFrom: "2026-11-17" });
     expect(r).toMatchObject({ result: "skipped", reason: "before_start_date", id: null });
   });
 
@@ -290,13 +290,13 @@ describe("Saving website orders", () => {
     await save(
       order(
         {
-          placedAt: "2026-12-16T18:00:00Z",
-          updatedAt: "2026-12-16T19:10:00Z",
+          placedAt: "2026-11-16T18:00:00Z",
+          updatedAt: "2026-11-16T19:10:00Z",
           status: "cancelled",
           currency: "CAD",
           total: "27.12",
           lines: [{ id: "1", name: "Blue mug", quantity: 1, subtotal: "24.00", tax: "3.12" }],
-          refunds: [{ id: "re_2", refundedAt: "2026-12-16T19:10:00Z", amount: "27.12" }],
+          refunds: [{ id: "re_2", refundedAt: "2026-11-16T19:10:00Z", amount: "27.12" }],
         },
         "1043",
       ),
@@ -313,7 +313,7 @@ describe("Saving website orders", () => {
     ]);
     const page = await scoped((tx) =>
       listWebsiteOrders(tx, channelId, {
-        placedFrom: new Date("2026-12-16T15:00:00Z"),
+        placedFrom: new Date("2026-11-16T15:00:00Z"),
         limit: 1,
         offset: 0,
       }),

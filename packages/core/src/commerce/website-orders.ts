@@ -319,28 +319,6 @@ export function checkWebsiteOrder(
 ): WebsiteOrderCheck {
   const problems = new Problems();
   if (!isObject(raw)) return { ok: false, status: 400, fields: { input: "Send a JSON object." } };
-  only(
-    raw,
-    [
-      "orderId",
-      "placedAt",
-      "updatedAt",
-      "status",
-      "currency",
-      "total",
-      "discount",
-      "lines",
-      "shipping",
-      "fees",
-      "taxes",
-      "payments",
-      "refunds",
-      "shipTo",
-      "dryRun",
-    ],
-    "",
-    problems,
-  );
 
   let orderId: string | undefined;
   if (opts.orderId !== undefined) {
@@ -584,6 +562,30 @@ export function checkWebsiteOrder(
       }
     }
   }
+
+  // Unknown fields last, so the message names a field the site meant to send first.
+  only(
+    raw,
+    [
+      "orderId",
+      "placedAt",
+      "updatedAt",
+      "status",
+      "currency",
+      "total",
+      "discount",
+      "lines",
+      "shipping",
+      "fees",
+      "taxes",
+      "payments",
+      "refunds",
+      "shipTo",
+      "dryRun",
+    ],
+    "",
+    problems,
+  );
 
   if (problems.any || !orderId || !placedAt || !currency || total === undefined) {
     return { ok: false, status: 400, fields: problems.fields };
@@ -899,4 +901,58 @@ function stable(value: unknown): string {
 export function removedRefunds(before: WebsiteOrder | null, after: WebsiteOrder): string[] {
   const kept = new Set((after.refunds ?? []).map((r) => r.id));
   return (before?.refunds ?? []).map((r) => r.id).filter((id) => !kept.has(id));
+}
+
+const ORDER_KEYS = [
+  "orderId",
+  "placedAt",
+  "updatedAt",
+  "status",
+  "currency",
+  "total",
+  "discount",
+  "lines",
+  "shipping",
+  "fees",
+  "taxes",
+  "payments",
+  "refunds",
+  "shipTo",
+] as const;
+const PART_KEYS = [
+  "id",
+  "lineId",
+  "method",
+  "sku",
+  "name",
+  "rate",
+  "quantity",
+  "quantityShipped",
+  "subtotal",
+  "refundedAt",
+  "amount",
+  "paidAt",
+  "reference",
+  "discount",
+  "tax",
+  "lines",
+  "country",
+  "region",
+];
+
+function ordered(value: unknown, keys: readonly string[]): unknown {
+  if (Array.isArray(value)) return value.map((v) => ordered(v, PART_KEYS));
+  if (!value || typeof value !== "object") return value;
+  const raw = value as Raw;
+  const known = keys.filter((k) => k in raw);
+  const rest = Object.keys(raw).filter((k) => !keys.includes(k));
+  return Object.fromEntries([...known, ...rest].map((k) => [k, ordered(raw[k], PART_KEYS)]));
+}
+
+/**
+ * The order with its fields in the documented order. A copy read back from the database
+ * (`jsonb` sorts keys its own way) reads like the one the site sent.
+ */
+export function websiteOrderOut(order: WebsiteOrder): WebsiteOrder {
+  return ordered(order, ORDER_KEYS) as WebsiteOrder;
 }

@@ -5,6 +5,7 @@ import {
   sameWebsiteOrder,
   spreadOrderDiscount,
   type WebsiteOrder,
+  websiteOrderOut,
   websiteOrderRows,
 } from "../commerce/website-orders";
 import {
@@ -13,7 +14,7 @@ import {
   WEBSITE_ORDER_SHIPPED,
 } from "../commerce/website-orders.examples";
 
-const NOW = new Date("2026-12-22T00:00:00Z");
+const NOW = new Date("2026-11-22T00:00:00Z");
 
 function ok(raw: unknown, opts: { orderId?: string; channelCurrency?: string } = {}) {
   const r = checkWebsiteOrder(raw, { orderId: "1042", now: NOW, ...opts });
@@ -42,8 +43,8 @@ describe("checking a website order", () => {
     expect(warnings).toEqual([]);
     expect(dryRun).toBe(false);
     expect(order.orderId).toBe("1042");
-    expect(order.placedAt).toBe("2026-12-16T14:30:00.000Z");
-    expect(order.updatedAt).toBe("2026-12-16T14:31:12.000Z");
+    expect(order.placedAt).toBe("2026-11-16T14:30:00.000Z");
+    expect(order.updatedAt).toBe("2026-11-16T14:31:12.000Z");
     expect(order.lines[1]).toEqual({
       id: "2",
       sku: "BOARD-OAK",
@@ -52,13 +53,13 @@ describe("checking a website order", () => {
       subtotal: "60.00",
       tax: "7.02",
     });
-    expect(order.payments?.[0]?.paidAt).toBe("2026-12-16T14:31:10.000Z");
+    expect(order.payments?.[0]?.paidAt).toBe("2026-11-16T14:31:10.000Z");
     expect(ok(WEBSITE_ORDER_REFUNDED).order.refunds?.[0]?.id).toBe("re_1");
   });
 
   it("gives the documented messages for a badly shaped order", () => {
     const r = refused({
-      placedAt: "2026-12-16",
+      placedAt: "2026-11-16",
       status: "complete",
       currency: "CAD",
       total: 27.12,
@@ -85,7 +86,7 @@ describe("checking a website order", () => {
 
   it("refuses a total that doesn't add up, with the parts' sum (422)", () => {
     const r = refused({
-      placedAt: "2026-12-16T18:00:00Z",
+      placedAt: "2026-11-16T18:00:00Z",
       status: "paid",
       currency: "CAD",
       total: "37.12",
@@ -98,7 +99,7 @@ describe("checking a website order", () => {
     });
     // A unit price sent as the subtotal is the usual cause.
     const twice = refused({
-      placedAt: "2026-12-16T18:00:00Z",
+      placedAt: "2026-11-16T18:00:00Z",
       status: "paid",
       currency: "CAD",
       total: "54.24",
@@ -109,7 +110,7 @@ describe("checking a website order", () => {
 
   it("keeps a total within 5 smallest units as rounding, with a warning", () => {
     const { order, warnings } = ok({
-      placedAt: "2026-12-16T18:00:00Z",
+      placedAt: "2026-11-16T18:00:00Z",
       status: "paid",
       currency: "CAD",
       total: "27.15",
@@ -125,7 +126,7 @@ describe("checking a website order", () => {
     ]);
     expect(
       refused({
-        placedAt: "2026-12-16T18:00:00Z",
+        placedAt: "2026-11-16T18:00:00Z",
         status: "paid",
         currency: "CAD",
         total: "27.18",
@@ -137,7 +138,7 @@ describe("checking a website order", () => {
   it("measures rounding in the currency's own smallest unit", () => {
     const yen = { id: "1", sku: "TEA", name: "Tea", quantity: 1, subtotal: "1500", tax: "150" };
     const base = {
-      placedAt: "2026-12-16T18:00:00Z",
+      placedAt: "2026-11-16T18:00:00Z",
       status: "paid",
       currency: "JPY",
       lines: [yen],
@@ -161,7 +162,7 @@ describe("checking a website order", () => {
   it("refuses refunds that give back more than was charged or ordered", () => {
     const more = refused({
       ...WEBSITE_ORDER_SHIPPED,
-      refunds: [{ id: "re_1", refundedAt: "2026-12-21T10:00:00Z", amount: "130.00" }],
+      refunds: [{ id: "re_1", refundedAt: "2026-11-21T10:00:00Z", amount: "130.00" }],
     });
     expect(more.fields.refunds).toBe(
       "The refunds add up to 130.00, more than the order's total of 121.14.",
@@ -171,7 +172,7 @@ describe("checking a website order", () => {
       refunds: [
         {
           id: "re_1",
-          refundedAt: "2026-12-21T10:00:00Z",
+          refundedAt: "2026-11-21T10:00:00Z",
           amount: "30.00",
           lines: [{ lineId: "2", quantity: 2, amount: "30.00" }],
         },
@@ -183,7 +184,7 @@ describe("checking a website order", () => {
       refunds: [
         {
           id: "re_1",
-          refundedAt: "2026-12-21T10:00:00Z",
+          refundedAt: "2026-11-21T10:00:00Z",
           amount: "5.00",
           lines: [{ lineId: "9", quantity: 1, amount: "5.00" }],
         },
@@ -194,8 +195,8 @@ describe("checking a website order", () => {
 
   it("refuses a copy from the future, but allows 10 minutes of clock drift", () => {
     const at = (iso: string) => ({ ...WEBSITE_ORDER_PAID, updatedAt: iso });
-    expect(ok(at("2026-12-22T00:09:00Z")).order.updatedAt).toBe("2026-12-22T00:09:00.000Z");
-    expect(refused(at("2026-12-22T00:11:00Z")).fields.updatedAt).toMatch(/10 minutes ahead/);
+    expect(ok(at("2026-11-22T00:09:00Z")).order.updatedAt).toBe("2026-11-22T00:09:00.000Z");
+    expect(refused(at("2026-11-22T00:11:00Z")).fields.updatedAt).toMatch(/10 minutes ahead/);
   });
 
   it("uses the time it arrives when updatedAt is left out", () => {
@@ -260,7 +261,7 @@ describe("checking a website order", () => {
   it("warns about lines without a SKU and another currency, and still accepts the order", () => {
     const { warnings } = ok(
       {
-        placedAt: "2026-12-16T18:00:00Z",
+        placedAt: "2026-11-16T18:00:00Z",
         status: "paid",
         currency: "USD",
         total: "27.12",
@@ -318,8 +319,8 @@ describe("turning a website order into order rows", () => {
     const { order } = websiteOrderRows(paid);
     expect(order).toMatchObject({
       orderId: "1042",
-      purchasedAt: "2026-12-16T14:30:00.000Z",
-      lastUpdatedAt: "2026-12-16T14:31:12.000Z",
+      purchasedAt: "2026-11-16T14:30:00.000Z",
+      lastUpdatedAt: "2026-11-16T14:31:12.000Z",
       status: "Unshipped",
       fulfillment: "merchant",
       currency: "CAD",
@@ -400,7 +401,7 @@ describe("turning a website order into order rows", () => {
       {
         orderId: "1042",
         adjustmentId: "re_1:1",
-        postedAt: "2026-12-21T10:14:50.000Z",
+        postedAt: "2026-11-21T10:14:50.000Z",
         sku: "MUG-BLUE",
         quantity: 1,
         amount: "24.4100",
@@ -412,11 +413,11 @@ describe("turning a website order into order rows", () => {
       refunds: [
         {
           id: "re_2",
-          refundedAt: "2026-12-21T10:00:00.000Z",
+          refundedAt: "2026-11-21T10:00:00.000Z",
           amount: "30.00",
           lines: [{ lineId: "2", quantity: 1, amount: "25.00" }],
         },
-        { id: "re_3", refundedAt: "2026-12-22T10:00:00.000Z", amount: "2.00" },
+        { id: "re_3", refundedAt: "2026-11-22T10:00:00.000Z", amount: "2.00" },
       ],
     }).refunds;
     expect(partial.map((r) => [r.adjustmentId, r.sku, r.quantity, r.amount])).toEqual([
@@ -442,5 +443,20 @@ describe("comparing copies", () => {
     expect(removedRefunds(refunded, shipped)).toEqual(["re_1"]);
     expect(removedRefunds(shipped, refunded)).toEqual([]);
     expect(removedRefunds(null, refunded)).toEqual([]);
+  });
+});
+
+describe("an order read back", () => {
+  it("has its fields in the documented order, however they were stored", () => {
+    const order = ok(WEBSITE_ORDER_REFUNDED).order;
+    const shuffled = JSON.parse(
+      JSON.stringify(order, (_k, v) =>
+        v && typeof v === "object" && !Array.isArray(v)
+          ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)))
+          : v,
+      ),
+    ) as WebsiteOrder;
+    const out = websiteOrderOut(shuffled);
+    expect(JSON.stringify(out)).toBe(JSON.stringify(order));
   });
 });
