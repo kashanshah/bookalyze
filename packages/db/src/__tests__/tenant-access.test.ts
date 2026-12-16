@@ -40,6 +40,7 @@ const REVIEWED_DIRECT_USE = [
   "app/account/api-keys/page.tsx", // api_keys via withUser(); listUserOrgs()
   "app/account/api-keys/actions.ts", // api_keys via withUser(); listUserOrgs()
   "server/api/core.ts", // api_key_lookup()/api_key_touch(), user; company data via getOrgContext() and withOrg()
+  "server/api/site-orders.ts", // channel_key_lookup()/channel_key_touch() for a site key; orders in withOrg()
   "app/oauth/authorize/actions.ts", // oauth_codes (no tenant data); api_keys via withUser(); listUserOrgs()
   "app/oauth/register/route.ts", // oauth_clients only (no tenant data)
   "app/oauth/token/route.ts", // oauth_codes; api_keys via withUser() and oauth_refresh()
