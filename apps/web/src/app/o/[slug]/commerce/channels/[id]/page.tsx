@@ -13,14 +13,17 @@ import {
 import {
   adsBroughtInThrough,
   channelRemovalBlockers,
+  countWebsiteOrders,
   describeBlockers,
   getChannel,
   getEbayConnection,
   getNoonConnection,
+  getOrdersApiConnection,
   getWalmartConnection,
   getWebsiteConnection,
   listAmazonAdsConnections,
   listAmazonConnections,
+  listChannelKeys,
   listWalmartAdsConnections,
   listWalmartSettlements,
   schema,
@@ -32,10 +35,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
+import { nowIn } from "@/lib/dates";
 import { inOrg } from "@/server/accounting";
 import { amazonAdsApp } from "@/server/amazon-ads";
 import { getCommerceContext } from "@/server/commerce";
 import { ebayApp } from "@/server/ebay";
+import { env } from "@/server/env";
 import { isOrgAdmin } from "@/server/org";
 import { walmartAdsApp } from "@/server/walmart-ads";
 import { AmazonAccount } from "../amazon";
@@ -133,6 +138,15 @@ export default async function ChannelPage({
             ) ?? null)
           : null,
       website: channel.kind === "website" ? await getWebsiteConnection(tx, channel.id) : null,
+      // A custom-built site's Orders API connection, live keys and the orders it sent.
+      custom:
+        channel.kind === "website" && channel.websitePlatform === "custom"
+          ? {
+              connection: await getOrdersApiConnection(tx, channel.id),
+              keys: (await listChannelKeys(tx, channel.id)).filter((k) => !k.revokedAt),
+              orders: await countWebsiteOrders(tx, channel.id),
+            }
+          : null,
       noon: channel.kind === "noon" ? await getNoonConnection(tx) : null,
       ebay: channel.kind === "ebay" ? await getEbayConnection(tx) : null,
       walmart:
@@ -367,6 +381,35 @@ export default async function ChannelPage({
             currency: ch.currency,
           }}
           connection={data.website ? websiteView(data.website) : null}
+          custom={
+            data.custom
+              ? {
+                  isActive: ch.isActive,
+                  today: nowIn(ctx.profile.timezone).date,
+                  site: {
+                    channelUrl: new URL(
+                      `/api/v1/companies/${slug}/channels/${ch.marketplaceId}`,
+                      env().BETTER_AUTH_URL,
+                    ).href,
+                    ordersFrom: ch.ordersFrom,
+                    connected: Boolean(
+                      data.custom.connection && data.custom.connection.status !== "disconnected",
+                    ),
+                    lastReceivedAt: data.custom.connection?.lastSyncedAt?.toISOString() ?? null,
+                    lastError: data.custom.connection?.lastError ?? null,
+                    orders: data.custom.orders,
+                    keys: data.custom.keys.map((k) => ({
+                      id: k.id,
+                      name: k.name,
+                      prefix: k.prefix,
+                      createdBy: k.createdByName,
+                      createdAt: k.createdAt.toISOString(),
+                      lastUsedAt: k.lastUsedAt?.toISOString() ?? null,
+                    })),
+                  },
+                }
+              : null
+          }
         />
       ) : null}
 

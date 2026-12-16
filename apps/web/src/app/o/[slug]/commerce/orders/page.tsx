@@ -165,7 +165,9 @@ export default async function OrdersPage({
     />
   );
 
-  if (!connections || !channels.length) {
+  // These screens are only for a company with no orders yet: a custom-built site sends its own
+  // (docs/ORDERS-API.md), with no connection Bookalyze reads from or start date to choose here.
+  if ((!connections || !channels.length) && !any) {
     return (
       <div className="grid gap-8">
         {header}
@@ -189,7 +191,7 @@ export default async function OrdersPage({
     );
   }
 
-  if (!syncing.length) {
+  if (!syncing.length && channels.length && !any) {
     const fy = fiscalYearFor(today, fiscalConfigOf(ctx.profile));
     const earliest = `${Number(today.slice(0, 4)) - 2}${today.slice(4)}`;
     return (
@@ -212,24 +214,27 @@ export default async function OrdersPage({
     <div className="grid gap-6">
       {header}
 
-      <p className="-mt-2 text-muted-foreground text-sm">
-        {[
-          lastSynced
-            ? `Up to date as of ${new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(lastSynced)}`
-            : "The first orders are on their way",
-          waiting
-            ? `item details still coming for ${waiting} ${waiting === 1 ? "order" : "orders"}, on their own (Amazon allows about 30 a minute)`
-            : null,
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-      </p>
+      {syncing.length ? (
+        <p className="-mt-2 text-muted-foreground text-sm">
+          {[
+            lastSynced
+              ? `Up to date as of ${new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(lastSynced)}`
+              : "The first orders are on their way",
+            waiting
+              ? `item details still coming for ${waiting} ${waiting === 1 ? "order" : "orders"}, on their own (Amazon allows about 30 a minute)`
+              : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      ) : null}
       {notStarted.length ? (
         <div className="-mt-2 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-primary/5 px-4 py-3 text-sm">
           <span>
-            {notStarted.map((c) => c.name).join(", ")} {notStarted.length === 1 ? "was" : "were"}{" "}
-            switched on later and {notStarted.length === 1 ? "isn't" : "aren't"} bringing orders in
-            yet.
+            {notStarted.map((c) => c.name).join(", ")}{" "}
+            {syncing.length
+              ? `${notStarted.length === 1 ? "was" : "were"} switched on later and ${notStarted.length === 1 ? "isn't" : "aren't"} bringing orders in yet.`
+              : `${notStarted.length === 1 ? "isn't" : "aren't"} bringing orders in yet.`}
           </span>
           {canManage ? <IncludeChannels slug={slug} /> : null}
         </div>

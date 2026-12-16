@@ -36,8 +36,14 @@ In Bookalyze, an owner or admin of the company:
 
 1. Opens **Commerce → Channels → Add a channel → Website**, types the site's address and chooses
    **Custom-built or something else**.
-2. On the channel's page, chooses **Connect your site**, then the first day to take orders from.
-3. Copies the two values shown. The key is shown once.
+2. On the channel's page, under **Connect the site**, chooses the first day to take orders from,
+   names the key (such as `Live site`) and chooses **Connect the site**.
+3. Copies the site key and the channel URL shown. The key is shown once. The screen also shows a
+   ready-made request to [check the connection](#2-check-the-connection).
+
+The channel's page then shows when the last order arrived and, if one was refused, why. It's also
+where you make more keys (up to five), revoke them, change the start date, delete test orders and
+disconnect the site.
 
 Put both in your server's environment. The key must never reach a browser or a mobile app.
 
@@ -1269,6 +1275,8 @@ they're delivered.
 - [ ] Temporary failures are retried, and permanent ones reach a person
 - [ ] A daily batch sends orders changed in the last two days
 - [ ] A test order with a coupon, shipping, tax and a refund matches in **Commerce → Orders**
+- [ ] Test orders are deleted: **Delete its orders** on the channel's page (it keeps the channel,
+      its keys and its start date)
 - [ ] SKUs are linked to products under **Inventory → Products**
 
 ## Troubleshooting

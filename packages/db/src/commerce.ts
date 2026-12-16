@@ -409,16 +409,23 @@ export async function getWebsiteConnection(tx: Transaction, channelId: string) {
   return row ?? null;
 }
 
-/** Every website channel's connection, by channel (the live one first), for the Channels list. */
+/**
+ * Every website channel's connection, by channel (the live one first), for the Channels list:
+ * Shopify, WooCommerce or a custom site's Orders API connection.
+ */
 export async function listWebsiteConnections(tx: Transaction) {
   const rows = await tx
     .select({
       id: connections.id,
-      status: connections.status,
+      // A custom site that last had an order refused needs attention, like a failing sync.
+      status: sql<
+        (typeof connections.$inferSelect)["status"]
+      >`case when ${connections.provider} = 'orders_api' and ${connections.status} = 'active' and ${connections.lastError} is not null then 'error' else ${connections.status} end`,
       channelId: sql<string>`${connections.settings}->>'channelId'`,
     })
     .from(connections)
-    .where(inArray(connections.provider, [...WEBSITE_PROVIDERS]))
+    // Custom-built sites too: their Orders API connection (docs/ORDERS-API.md).
+    .where(inArray(connections.provider, [...WEBSITE_PROVIDERS, "orders_api"]))
     .orderBy(sql`${connections.status} = 'disconnected'`, desc(connections.createdAt));
   const byChannel = new Map<string, { id: string; status: (typeof rows)[number]["status"] }>();
   for (const r of rows)
