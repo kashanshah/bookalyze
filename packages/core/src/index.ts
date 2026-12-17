@@ -1,4 +1,5 @@
 export * from "./accounting";
+export * from "./analytics";
 export * from "./banking";
 export * from "./billing";
 export * from "./commerce";
