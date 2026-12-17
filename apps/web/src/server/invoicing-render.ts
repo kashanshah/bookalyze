@@ -51,7 +51,7 @@ import type { PreviewDocument } from "@/lib/validation/invoicing-preview";
 import { inOrg } from "@/server/accounting";
 import { type BrandFile, type DocumentBrand, loadDocumentBrand } from "@/server/brand";
 import { env } from "@/server/env";
-import { hasInvoicingPro, type InvoicingContext } from "@/server/invoicing";
+import { hasInvoicingPro, type InvoicingContext, showsBadge } from "@/server/invoicing";
 import { inlineTemplateAssets, templateAssetPrefix } from "@/server/invoicing-templates";
 import { sellerOf } from "@/server/order-invoices";
 import { PDF_FONT_BASE, type PdfLetterhead, renderPdf } from "@/server/pdf-render";
@@ -215,7 +215,7 @@ async function renderBasics(tx: Transaction, ctx: InvoicingContext, target: Rend
     paymentInstructions: settings?.paymentInstructions ?? null,
     payNow: payNowReady ? { enabled: true, url: null } : null,
     labels: hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customFields) ? settings?.labels : null,
-    forceBadge: !hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.noBadge),
+    forceBadge: showsBadge(ctx, settings),
     // Without Pro a draft prints no custom fields (the independence rule); issued documents
     // print what was frozen when they were issued.
     customFieldDefs: hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customFields)

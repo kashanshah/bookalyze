@@ -130,6 +130,17 @@ export function hasInvoicingPro(
   return can(ctx.plan, ctx.enabledModules, feature);
 }
 
+/**
+ * Whether "Made with Bookalyze" shows on the company's documents, pages and emails: always
+ * without Invoicing Pro; with it, only when the company turned it on (`show_badge`).
+ */
+export function showsBadge(
+  ctx: Pick<OrgContext, "plan" | "enabledModules">,
+  settings: { showBadge?: boolean | null } | null | undefined,
+): boolean {
+  return !hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.noBadge) || settings?.showBadge === true;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Results
 
@@ -1481,6 +1492,22 @@ export async function saveLabelOverrides(ctx: InvoicingContext, input: unknown) 
       });
     },
   );
+}
+
+/** Turns "Made with Bookalyze" on or off (only Invoicing Pro can turn it off). */
+export async function saveBadgeSetting(ctx: InvoicingContext, input: unknown) {
+  const show = (input as { show?: unknown } | null)?.show;
+  if (typeof show !== "boolean") return fail("Say whether to show it.", "show");
+  if (!show && !hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.noBadge)) {
+    return needsPro(ctx, "Hiding “Made with Bookalyze”", "show");
+  }
+  return settingsWrite(ctx, "invoicing.badge_updated", { show }, async (tx) => {
+    await saveInvoicingSettings(tx, {
+      orgId: ctx.org.id,
+      userId: ctx.session.user.id,
+      patch: { showBadge: show },
+    });
+  });
 }
 
 export async function saveSeriesFor(ctx: InvoicingContext, input: unknown) {

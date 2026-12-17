@@ -25,7 +25,7 @@ import { cache } from "react";
 import { nowIn } from "@/lib/dates";
 import { inOrg } from "./accounting";
 import { loadDocumentBrand } from "./brand";
-import { hasInvoicingPro, type InvoicingContext } from "./invoicing";
+import { hasInvoicingPro, type InvoicingContext, showsBadge } from "./invoicing";
 import { renderBrandOf } from "./invoicing-render";
 import { loadSystemOrgContext } from "./org";
 
@@ -276,7 +276,7 @@ export const loadCustomerPortal = cache(
         ),
         documents,
         statement,
-        badge: !hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.noBadge),
+        badge: showsBadge(ctx, settings),
       },
     };
   },

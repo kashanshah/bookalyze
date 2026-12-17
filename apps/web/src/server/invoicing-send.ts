@@ -89,6 +89,7 @@ import {
   logged,
   needsPro,
   saveDocumentDraft,
+  showsBadge,
   today,
   validId,
   withoutLapsedPro,
@@ -385,7 +386,7 @@ async function deliver(
     ...parts,
     url,
     pdfAttached: attached,
-    badge: !hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.noBadge),
+    badge: showsBadge(ctx, settings),
     replyTo: settings?.sellerEmail ?? null,
   };
   try {
@@ -999,12 +1000,13 @@ export async function customerStatement(
     if (!contact) return null;
     const currencies = await customerCurrencies(tx, v.contactId);
     const currency = v.currency ?? currencies[0] ?? ctx.profile.baseCurrency;
-    const [entries, brand, seller] = await Promise.all([
+    const [entries, brand, seller, settings] = await Promise.all([
       statementEntries(tx, { contactId: v.contactId, currency, to: v.to }),
       loadDocumentBrand(tx),
       sellerOf(tx, ctx.profile),
+      getInvoicingSettings(tx),
     ]);
-    return { contact, currencies, currency, entries, brand, seller };
+    return { contact, currencies, currency, entries, brand, seller, settings };
   });
   if (!loaded) return fail("That customer wasn't found.", "contactId");
   const statement = buildStatement({
@@ -1030,7 +1032,7 @@ export async function customerStatement(
     },
     accentColor: rbrand.accentColor,
     logoUrl: rbrand.logoUrl,
-    badge: !hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.noBadge),
+    badge: showsBadge(ctx, loaded.settings),
   });
   return {
     ok: true,
@@ -1117,7 +1119,7 @@ export async function sendCustomerStatement(
     url: null,
     cta: "",
     pdfAttached: true,
-    badge: !hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.noBadge),
+    badge: showsBadge(ctx, loaded.settings),
     replyTo: loaded.settings?.sellerEmail ?? null,
   };
   try {

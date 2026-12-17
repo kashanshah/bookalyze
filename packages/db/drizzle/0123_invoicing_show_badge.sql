@@ -1,0 +1,1 @@
+ALTER TABLE "invoicing_settings" ADD COLUMN "show_badge" boolean DEFAULT false NOT NULL;
