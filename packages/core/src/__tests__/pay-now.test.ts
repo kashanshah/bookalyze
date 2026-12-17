@@ -129,7 +129,6 @@ describe("connected account", () => {
     country: "CA",
     default_currency: "cad",
     email: "owner@maple.example",
-    livemode: false,
     business_profile: { name: "Maple & Co." },
     settings: { dashboard: { display_name: "Maple" } },
     requirements: {

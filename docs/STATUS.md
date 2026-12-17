@@ -1380,7 +1380,10 @@ says card payments are coming); payments are recorded only with `STRIPE_CONNECT_
   `BETTER_AUTH_SECRET` naming the company, the person and a 30-minute expiry) → Stripe's OAuth for
   Standard accounts → `/api/stripe/connect/callback` (state, cookie, company and admin all checked
   before the code is exchanged). One Stripe account belongs to one company. Refresh reads the
-  account again; Disconnect deauthorizes and forgets it (taken payments stay).
+  account again; Disconnect deauthorizes and forgets it (taken payments stay). The "Test mode"
+  badge follows the platform's key (`stripeLiveMode()`: a live key allowed by `STRIPE_LIVE`), not
+  the account: Stripe's Account object has no `livemode`, so reading it showed "Test mode" on
+  every account until 2026-12-18.
 - **Pay now**: open, payable documents with something owed get a Pay button on the hosted page
   when the account takes payments. `/d/{token}/pay` (rate limited, bots and prefetch skipped)
   makes a Checkout Session on the connected account (direct charge) for what's owed, with
