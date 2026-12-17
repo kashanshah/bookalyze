@@ -170,7 +170,7 @@ export function AnalyticsDigest({
                       color: h.good === null ? brand.muted : h.good ? brand.up : brand.down,
                     }}
                   >
-                    {h.change} on the week before
+                    {h.change} vs last week
                   </Text>
                 ) : null}
               </Column>
@@ -273,7 +273,7 @@ AnalyticsDigest.PreviewProps = {
   headline: [
     { label: "Sales", value: "CA$4,812.40", change: "▲ 12%", good: true },
     { label: "Profit after ads", value: "CA$903.15", change: "▼ 4%", good: false },
-    { label: "Ad spend", value: "CA$611.90", change: "▲ 9%", good: false },
+    { label: "Ad spend", value: "CA$611.90", change: "▲ 9%", good: null },
   ],
   discontinue: [
     {
