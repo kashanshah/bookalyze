@@ -862,6 +862,13 @@
       "when": 1797549770236,
       "tag": "0122_contact_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1797551568709,
+      "tag": "0123_invoicing_show_badge",
+      "breakpoints": true
     }
   ]
 }

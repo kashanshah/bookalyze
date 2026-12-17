@@ -16,6 +16,7 @@ import {
   recordPayment,
   removePayment,
   removePreset,
+  saveBadgeSetting,
   saveCustomFieldDefs,
   saveDocumentDraft,
   saveItem,
@@ -229,6 +230,12 @@ export async function saveCustomFieldsAction(slug: string, input: unknown) {
 }
 
 /** Saves renamed or translated labels, for every kind or one kind (Invoicing Pro). */
+/** Shows or hides "Made with Bookalyze" (hiding needs Invoicing Pro). */
+export async function saveBadgeAction(slug: string, input: { show: boolean }) {
+  const ctx = await getInvoicingContext(slug);
+  return refresh(slug, await saveBadgeSetting(ctx, input));
+}
+
 export async function saveLabelsAction(slug: string, input: unknown) {
   const ctx = await getInvoicingContext(slug);
   return refresh(slug, await saveLabelOverrides(ctx, input));

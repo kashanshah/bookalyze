@@ -1963,11 +1963,19 @@ export const ACTION_CATALOG: CatalogAction[] = [
     fn: m27.saveCustomFieldsAction as unknown as ActionFn,
   },
   {
+    name: "saveBadgeAction",
+    area: "invoicing",
+    module: "invoicing",
+    params: ["input: { show: boolean }"],
+    doc: "Shows or hides \"Made with Bookalyze\" (hiding needs Invoicing Pro).",
+    fn: m27.saveBadgeAction as unknown as ActionFn,
+  },
+  {
     name: "saveLabelsAction",
     area: "invoicing",
     module: "invoicing",
     params: ["input: unknown"],
-    doc: "Saves renamed or translated labels, for every kind or one kind (Invoicing Pro).",
+    doc: "",
     fn: m27.saveLabelsAction as unknown as ActionFn,
   },
   {

@@ -137,6 +137,11 @@ export const invoicingSettings = pgTable(
     sellerWebsite: text("seller_website"),
     /** Send a copy of each emailed document to the sender. */
     copyMe: boolean("copy_me").notNull().default(false),
+    /**
+     * Print "Made with Bookalyze" with Invoicing Pro (it's always there without Pro). Off by
+     * default; some companies like to show it.
+     */
+    showBadge: boolean("show_badge").notNull().default(false),
     /** Stripe Connect: the company's own Stripe account, once connected. */
     stripeAccountId: text("stripe_account_id"),
     stripeAccountStatus: text("stripe_account_status"),

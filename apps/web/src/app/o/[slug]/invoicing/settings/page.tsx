@@ -21,6 +21,7 @@ import { inOrg } from "@/server/accounting";
 import { getInvoicingContext, hasInvoicingPro } from "@/server/invoicing";
 import { isOrgAdmin } from "@/server/org";
 import { loadPaymentsPanel } from "@/server/stripe-connect";
+import { BadgeSetting } from "../_components/badge-setting";
 import { EarlyDiscountSettings } from "../_components/early-discount-settings";
 import { PaymentsSettings } from "../_components/payments-settings";
 import { paymentsView } from "../_components/payments-view";
@@ -90,6 +91,12 @@ export default async function InvoicingSettingsPage({
                     sellerPhone: settings?.sellerPhone ?? "",
                     sellerWebsite: settings?.sellerWebsite ?? "",
                   }}
+                />
+                <BadgeSetting
+                  slug={slug}
+                  canManage={canManage}
+                  pro={hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.noBadge)}
+                  initial={settings?.showBadge ?? false}
                 />
                 <p className="border-t pt-6 text-muted-foreground text-sm">
                   Your logo, colour and Arabic name are on the{" "}

@@ -1644,6 +1644,9 @@ the invite form once the one place is taken.
 
 - **Badge:** `DEFAULT_DESIGN.badge` is now `false`, so the built-in templates (and new designs)
   print no "Made with Bookalyze" with Pro; free invoicing still forces it (`forceBadge`).
+  Since 2026-12-18 a Pro company can keep it: Invoicing settings → General → "Show “Made with
+  Bookalyze”" (`invoicing_settings.show_badge`, off by default; `showsBadge(ctx, settings)` decides
+  for documents, hosted pages, the portal and emails).
 - **Drafts after Pro ends:** `applyProExtras` keeps custom field values, a payment schedule and
   early-payment terms that are unchanged from the stored draft (the editor sends back what it
   loaded) and refuses only new or changed ones. A custom template already on the draft is kept

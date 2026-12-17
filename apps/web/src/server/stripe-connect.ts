@@ -73,6 +73,7 @@ import {
   hasInvoicingPro,
   type InvoicingContext,
   type InvoicingResult,
+  showsBadge,
 } from "./invoicing";
 import { emailBrandOf, hostedUrl, sellerName } from "./invoicing-send";
 import { logError, logInfo, logWarn } from "./log";
@@ -905,7 +906,7 @@ async function sendReceipt(ctx: InvoicingContext, documentId: string, amount: st
       url: hostedUrl(doc.shareToken),
       cta: `View ${info.label.toLowerCase()}`,
       pdfAttached: false,
-      badge: !hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.noBadge),
+      badge: showsBadge(ctx, settings),
       replyTo: settings?.sellerEmail ?? null,
     }),
     fromName: `${company.name} via Bookalyze`,

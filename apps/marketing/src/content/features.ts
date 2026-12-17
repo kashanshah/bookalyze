@@ -324,7 +324,7 @@ export const FEATURES: readonly Feature[] = [
     faq: [
       {
         q: "Are the built-in templates really free?",
-        a: "Yes, all six, with your logo and colours. Free documents carry a small “Made with Bookalyze” line in the footer; Invoicing Pro removes it.",
+        a: "Yes, all six, with your logo and colours. Free documents carry a small “Made with Bookalyze” line in the footer; Invoicing Pro removes it, or keeps it if you like.",
       },
       {
         q: "Can I use Arabic?",

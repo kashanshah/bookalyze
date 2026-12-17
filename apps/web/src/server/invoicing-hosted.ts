@@ -9,7 +9,6 @@ import {
   formatDecimal,
   formatDocumentDate,
   formatMoneyText,
-  INVOICING_PRO_FEATURES,
   type InvoiceDocumentKind,
   isOpen,
   nextMilestoneDue,
@@ -37,7 +36,7 @@ import { audit } from "./audit";
 import { loadDocumentBrand } from "./brand";
 import { sendEmail } from "./email";
 import { env } from "./env";
-import { hasInvoicingPro, type InvoicingContext } from "./invoicing";
+import { type InvoicingContext, showsBadge } from "./invoicing";
 import { renderBrandOf, renderDocument } from "./invoicing-render";
 import { logError } from "./log";
 import { loadSystemOrgContext, orgAdminEmails } from "./org";
@@ -262,7 +261,7 @@ export const loadHostedDocument = cache(async (token: string): Promise<HostedVie
               : null,
           }
         : null,
-    badge: !hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.noBadge),
+    badge: showsBadge(ctx, settings),
     pdfUrl: `/d/${token}/pdf`,
     files: files.map((f) => ({
       id: f.id,
