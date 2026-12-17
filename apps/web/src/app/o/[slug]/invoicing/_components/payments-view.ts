@@ -43,6 +43,8 @@ export function paymentsView(
     available: boolean;
     webhookReady: boolean;
     feePercent: string;
+    /** From the platform's Stripe key: Stripe's Account object has no livemode. */
+    livemode: boolean;
     account: {
       status: ConnectStatus;
       snapshot: ConnectAccountSnapshot | null;
@@ -79,7 +81,7 @@ export function paymentsView(
           requirements: [...new Set((s?.requirementsDue ?? []).map(requirementLabel))],
           checkedAt: s?.checkedAt ?? null,
           connectedOn: panel.account.connectedOn,
-          livemode: s?.livemode ?? true,
+          livemode: panel.livemode,
         }
       : null,
     payouts: panel.payouts.map((p) => ({

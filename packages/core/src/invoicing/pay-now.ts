@@ -212,7 +212,6 @@ export type ConnectAccountSnapshot = {
   defaultCurrency: string | null;
   name: string | null;
   email: string | null;
-  livemode: boolean;
   /** ISO time it was last read from Stripe. */
   checkedAt: string;
 };
@@ -249,7 +248,6 @@ export function accountSnapshot(account: unknown, checkedAt: Date): ConnectAccou
     defaultCurrency: str(a.default_currency)?.toUpperCase() ?? null,
     name: str(dashboard.display_name) ?? str(profile.name),
     email: str(a.email),
-    livemode: a.livemode === true,
     checkedAt: checkedAt.toISOString(),
   };
 }

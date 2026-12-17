@@ -33,6 +33,14 @@ export function stripeKey(): string | null {
   return key;
 }
 
+/**
+ * Whether Bookalyze talks to Stripe in live mode: a live key (allowed by STRIPE_LIVE). A connected
+ * account is used in the mode of the key, and Stripe's Account object doesn't say which.
+ */
+export function stripeLiveMode(): boolean {
+  return /^(sk|rk)_live_/.test(stripeKey() ?? "");
+}
+
 export function stripeConfigured(): boolean {
   return Boolean(stripeKey());
 }

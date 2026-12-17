@@ -89,6 +89,7 @@ import {
   type StripeChargeWithFee,
   StripeError,
   stripeKey,
+  stripeLiveMode,
 } from "./stripe";
 
 /**
@@ -275,6 +276,8 @@ export type PaymentsPanel = {
   available: boolean;
   /** Payments won't come back without the webhook secret (shown to admins as a note). */
   webhookReady: boolean;
+  /** Stripe is used in live mode (else "Test mode" shows on the account). */
+  livemode: boolean;
   account: {
     id: string;
     status: ConnectStatus;
@@ -293,6 +296,7 @@ export async function loadPaymentsPanel(ctx: InvoicingContext): Promise<Payments
   return {
     available: connectReady(),
     webhookReady: connectWebhookReady(),
+    livemode: stripeLiveMode(),
     account: settings?.stripeAccountId
       ? {
           id: settings.stripeAccountId,
