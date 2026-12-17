@@ -60,6 +60,7 @@ import {
   listOrderConnections,
   listWalmartSettlements,
   recordConnectionSync,
+  removeAmazonAccount,
   removeChannel,
   saveAmazonChannels,
   saveWalmartSettlement,
@@ -1041,6 +1042,45 @@ export async function disconnectAmazonAction(
   });
   revalidate(slug);
   return { ok: true };
+}
+
+/**
+ * Removes an Amazon account connected by mistake: its marketplaces, orders, settlements and the
+ * connection, while nothing of it is in the books (db `removeAmazonAccount` checks). Can't be
+ * undone.
+ */
+export async function removeAmazonAccountAction(
+  slug: string,
+  connectionId: string,
+): Promise<CommerceResult<{ name: string }>> {
+  const { ctx, denied } = await adminContext(slug, CONNECTION_AREA);
+  if (denied) return denied;
+  if (!z.string().uuid().safeParse(connectionId).success) {
+    return { ok: false, message: "Unknown connection." };
+  }
+  try {
+    const removed = await inOrg(ctx, async (tx) => {
+      const account = await removeAmazonAccount(tx, connectionId);
+      await audit(tx, {
+        orgId: ctx.org.id,
+        actorUserId: ctx.session.user.id,
+        action: "connection.removed",
+        entityType: "connection",
+        entityId: connectionId,
+        before: {
+          name: account.name,
+          marketplaces: account.marketplaces,
+          deleted: account.deleted,
+        },
+      });
+      return account;
+    });
+    revalidatePath(`/o/${slug}`, "layout");
+    return { ok: true, name: removed.name };
+  } catch (e) {
+    if (e instanceof ChannelRemovalError) return { ok: false, message: e.message };
+    throw e;
+  }
 }
 
 /** How long one "bring in orders" request may run; the screen calls again while there's more. */

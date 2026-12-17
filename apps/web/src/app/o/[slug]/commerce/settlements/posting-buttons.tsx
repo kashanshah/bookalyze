@@ -2,9 +2,17 @@
 
 import { BookCheck, RefreshCw, Undo2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
 import { postSettlementsAction, repostSettlementsAction, unpostSettlementAction } from "./actions";
 
@@ -34,29 +42,70 @@ export function PostSettlementButton({ slug, id }: { slug: string; id: string })
   );
 }
 
-/** "Take out of books": reverses the settlement's entry. */
-export function UnpostSettlementButton({ slug, id }: { slug: string; id: string }) {
+/**
+ * "Take out of books": reverses the settlement's entry. When its matched deposit is on a finished
+ * bank reconciliation (`reconciled`), it asks first: the deposit stays as the statement shows it.
+ */
+export function UnpostSettlementButton({
+  slug,
+  id,
+  reconciled = null,
+}: {
+  slug: string;
+  id: string;
+  reconciled?: { account: string; statement: string; clearing: string } | null;
+}) {
   const router = useRouter();
+  const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
+  const unpost = () =>
+    start(async () => {
+      const result = await unpostSettlementAction(slug, id, reconciled !== null);
+      if (!result.ok) return void toast.error(result.message);
+      setOpen(false);
+      toast.success("Taken out of your books", {
+        description: reconciled
+          ? `Its entry was reversed. The deposit is still in ${reconciled.clearing}.`
+          : "Its entry was reversed. You can post it again.",
+      });
+      router.refresh();
+    });
   return (
-    <Button
-      variant="ghost"
-      size="sm"
-      onClick={() =>
-        start(async () => {
-          const result = await unpostSettlementAction(slug, id);
-          if (!result.ok) return void toast.error(result.message);
-          toast.success("Taken out of your books", {
-            description: "Its entry was reversed. You can post it again.",
-          });
-          router.refresh();
-        })
-      }
-      disabled={pending}
-    >
-      {pending ? <Spinner /> : <Undo2 />}
-      Take out of books
-    </Button>
+    <>
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={() => (reconciled ? setOpen(true) : unpost())}
+        disabled={pending}
+      >
+        {pending ? <Spinner /> : <Undo2 />}
+        Take out of books
+      </Button>
+      {reconciled ? (
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Take it out and leave the deposit?</DialogTitle>
+              <DialogDescription>
+                Its deposit is reconciled in {reconciled.account}, on the statement of{" "}
+                {reconciled.statement}. The deposit and that reconciliation stay exactly as they
+                are; only the settlement's own entry is reversed. The deposit is then left in{" "}
+                {reconciled.clearing}: add a journal entry to move it to the account it belongs in.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="button" onClick={unpost} disabled={pending}>
+                {pending ? <Spinner /> : <Undo2 />}
+                Take out, leave the deposit
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      ) : null}
+    </>
   );
 }
 

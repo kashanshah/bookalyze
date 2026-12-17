@@ -234,7 +234,19 @@ export default async function SettlementPage({
                 {canPost ? (
                   <div className="flex flex-wrap gap-2">
                     <RepostSettlementButton slug={slug} id={s.id} />
-                    <UnpostSettlementButton slug={slug} id={s.id} />
+                    <UnpostSettlementButton
+                      slug={slug}
+                      id={s.id}
+                      reconciled={
+                        s.deposit && s.depositReconciled
+                          ? {
+                              account: s.deposit.accountName,
+                              statement: formatDate(s.depositReconciled, locale),
+                              clearing: clearingName ?? "the clearing account",
+                            }
+                          : null
+                      }
+                    />
                   </div>
                 ) : null}
               </div>

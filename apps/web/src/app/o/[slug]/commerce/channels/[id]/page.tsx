@@ -12,6 +12,8 @@ import {
 } from "@bookalyze/core";
 import {
   adsBroughtInThrough,
+  amazonAccountBlockers,
+  amazonAccountContents,
   channelRemovalBlockers,
   countWebsiteOrders,
   describeBlockers,
@@ -57,7 +59,7 @@ import {
 } from "../walmart";
 import { WalmartAdsPanel } from "../walmart-ads";
 import { type WebsiteConnectionView, WebsiteSite } from "../website";
-import { ChannelSwitch, RemoveChannel, StockSwitch } from "./channel-settings";
+import { ChannelSwitch, RemoveAmazonAccount, RemoveChannel, StockSwitch } from "./channel-settings";
 
 export const metadata: Metadata = { title: "Channel" };
 
@@ -107,6 +109,7 @@ export default async function ChannelPage({
   // Connection screens: a connection action re-renders this page in its own request, so it
   // passes the same area (Review requests only may use it).
   const ctx = await getCommerceContext(slug, CONNECTION_AREA);
+  const canManage = isOrgAdmin(ctx);
   const data = await inOrg(ctx, async (tx) => {
     const channel = await getChannel(tx, id);
     if (!channel) return null;
@@ -174,6 +177,14 @@ export default async function ChannelPage({
                 )
             )[0]
           : undefined,
+      // What removing the whole Amazon account would take, and what keeps it from going.
+      amazonRemoval:
+        channel.kind === "amazon" && channel.connectionId && canManage
+          ? {
+              blockers: await amazonAccountBlockers(tx, channel.connectionId),
+              contents: await amazonAccountContents(tx, channel.connectionId),
+            }
+          : null,
       blockers: channel.kind === "amazon" ? [] : await channelRemovalBlockers(tx, channel.id),
     };
   });
@@ -183,7 +194,6 @@ export default async function ChannelPage({
   if (ch.kind === "amazon" && (!data.amazon || data.amazon.status === "disconnected")) notFound();
 
   const { locale } = ctx.profile;
-  const canManage = isOrgAdmin(ctx);
   const base = `/o/${slug}/commerce`;
   const platform = PLATFORMS[ch.kind];
   const country = ch.country
@@ -335,6 +345,20 @@ export default async function ChannelPage({
             message={typeof sp.message === "string" ? sp.message : null}
           />
         </>
+      ) : null}
+
+      {ch.kind === "amazon" && data.amazon && data.amazonRemoval ? (
+        <RemoveAmazonAccount
+          slug={slug}
+          account={{
+            id: data.amazon.id,
+            name: data.amazon.name,
+            marketplaces: data.amazon.channels.map((c) => c.name),
+            anyActive: data.amazon.channels.some((c) => c.isActive),
+          }}
+          blockers={data.amazonRemoval.blockers}
+          contents={data.amazonRemoval.contents}
+        />
       ) : null}
 
       {ch.kind === "noon" ? (

@@ -1766,9 +1766,32 @@ test("commerce: connect Amazon Seller Central, choose marketplaces, test and dis
   await expect(page.getByRole("heading", { name: "Add your first channel" })).toBeVisible();
 });
 
+test("commerce: remove an Amazon account connected by mistake", async ({ page }) => {
+  await signIn(page, owner.email, owner.password);
+  await page.getByRole("link", { name: "Channels", exact: true }).click();
+  await page.getByRole("button", { name: /^Amazon/ }).click();
+  const connect = page.getByRole("dialog");
+  await connect
+    .getByLabel("LWA client ID")
+    .fill("amzn1.application-oa2-client.e2e0000000000000000000000000000");
+  await connect.getByLabel("LWA client secret").fill("e2e-client-secret-000000");
+  await connect.getByLabel("Refresh token").fill("Atzr|e2e-refresh-token-0000");
+  await connect.getByRole("button", { name: "Check and connect" }).click();
+  await expect(page.getByText("Amazon connected")).toBeVisible();
+  await page.getByRole("link", { name: /^Amazon\.ca/ }).click();
+
+  // It says what goes and what stays, then every marketplace on the account is gone.
+  await page.getByRole("button", { name: "Remove account" }).click();
+  const confirm = page.getByRole("dialog");
+  await expect(confirm.getByText(/issued invoices don't change/)).toBeVisible();
+  await confirm.getByRole("button", { name: "Remove account" }).click();
+  await expect(page.getByText("Amazon account removed")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Add your first channel" })).toBeVisible();
+});
+
 test("commerce: bring in Amazon orders, find one by SKU and open it", async ({ page }) => {
   await signIn(page, owner.email, owner.password);
-  // Reconnect (the test before disconnected): the marketplaces start as Amazon has them again.
+  // Connect again (the test before removed it): the marketplaces start as Amazon has them.
   await page.getByRole("link", { name: "Channels", exact: true }).click();
   await page.getByRole("button", { name: /^Amazon/ }).click();
   const dialog = page.getByRole("dialog");

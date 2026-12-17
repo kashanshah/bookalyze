@@ -691,6 +691,14 @@ export const ACTION_CATALOG: CatalogAction[] = [
     fn: m9.disconnectAmazonAction as unknown as ActionFn,
   },
   {
+    name: "removeAmazonAccountAction",
+    area: "commerce",
+    module: "commerce",
+    params: ["connectionId: string"],
+    doc: "Removes an Amazon account connected by mistake: its marketplaces, orders, settlements and the connection, while nothing of it is in the books (db `removeAmazonAccount` checks). Can't be undone.",
+    fn: m9.removeAmazonAccountAction as unknown as ActionFn,
+  },
+  {
     name: "startOrdersAction",
     area: "commerce",
     module: "commerce",
@@ -1118,8 +1126,8 @@ export const ACTION_CATALOG: CatalogAction[] = [
     name: "unpostSettlementAction",
     area: "commerce/settlements",
     module: "commerce",
-    params: ["id: string"],
-    doc: "",
+    params: ["id: string","keepDeposit = false"],
+    doc: "Takes a settlement out of the books (its entry is reversed). With `keepDeposit`, a matched deposit on a finished bank reconciliation stays as it is, left in the clearing account.",
     fn: m15.unpostSettlementAction as unknown as ActionFn,
   },
   {

@@ -1909,7 +1909,7 @@ segments lowercase-with-hyphens, or switching will treat them as IDs.
   the match). **Unmatch** (`unmatchSettlementDeposit`) reposts the original lines and turns the
   deposit down for the settlement; **Not this one** (`dismissSettlementDeposit`,
   `settlement_deposit_dismissals`). Taking a settlement out of the books waits until its deposit
-  is unmatched.
+  is unmatched, unless the deposit is reconciled (then it can be left as it is).
 - **Screens:** the settlement page's "Bank deposit" card: the match (date, bank account, entry)
   with Unmatch; else each possible deposit with where it's categorized now ("Now in Amazon
   Sales. Matching moves it to Amazon Clearing…"), Match and Not this one; else "No deposit of
@@ -3899,11 +3899,35 @@ Nothing is reachable from outside yet: the endpoints come in PR 2.
   posted cost of goods sold months, Noon or eBay months whose entry still stands, Noon payouts
   matched to a deposit. The button is off and says what to take out first; `removeChannel`
   checks again under a row lock. Months already taken out keep their reversed entries.
-- Amazon marketplaces aren't removed: they come from their account (connecting again adds them
-  back), so switching one off stays the way.
+- One Amazon marketplace isn't removed on its own: it comes from its account, which would list it
+  again. Remove the whole account (below), or switch the marketplace off.
 - `removeChannelAction` (audit `channel.removed`), `RemoveChannel` (channel-settings.tsx).
   Test: db `channel-removal.test.ts` (waits for a posted month, goes once it's reversed, takes its
   orders, items and SKU links; refuses Amazon and settlements; tenant isolation).
+
+### Removing an Amazon account connected to the wrong company
+
+- **An Amazon channel's page → "Remove this Amazon account"** (owners and admins; db
+  `removeAmazonAccount`, `removeAmazonAccountAction`, audit `connection.removed` with the counts):
+  every marketplace on the account with its orders, settlements, review requests, listing watches,
+  SKU links, stock movements and ad spend, then the connection itself, so no sync brings it back.
+  With no other account left in the region, its Amazon Ads logins are disconnected too (there'd be
+  no page to do it from). Issued invoices, products, purchase orders and stock lots stay.
+- **Waits while it's in the books** (`amazonAccountBlockers`): settlements whose entry stands and
+  cost of goods sold months, each with a link to where it's taken out. A settlement already out
+  of the books doesn't hold it. The dialog counts what goes (`amazonAccountContents`).
+- **"Take out of books" with a reconciled deposit** (`unpostSettlement` `keepDeposit`): a deposit
+  on a finished reconciliation can't always be unmatched (that replaces the bank entry), so the
+  settlement can be taken out leaving it. The bank entry and its tick don't change, only the link is
+  dropped; the clearing account keeps the deposit until a journal entry moves it (the dialog says so).
+- **Fixed on the way:** a deposit reconciled *before* it was matched stands as it was, with one
+  more entry moving it to clearing. The settlement page didn't show it (so no Unmatch), and
+  unmatching it with a "money in transit" clearing account replaced that entry instead of
+  reversing it. Both now look at whether the original deposit still stands.
+- Not covered: an account already **disconnected** has no channel page, so it can't be removed from
+  the app until it's connected again.
+- Tests: db `channel-removal.test.ts` (reconciled deposit left as it is, unmatching one
+  reconciled first, blockers, books unchanged, tenant isolation).
 
 ### Channels redesign: a list, "Add a channel", and a page per channel
 

@@ -615,17 +615,26 @@ export async function repostSettlementsAction(
   return { ok: true, reposted, failed, message, next };
 }
 
-export async function unpostSettlementAction(slug: string, id: string): Promise<SettlementResult> {
+/**
+ * Takes a settlement out of the books (its entry is reversed). With `keepDeposit`, a matched
+ * deposit on a finished bank reconciliation stays as it is, left in the clearing account.
+ */
+export async function unpostSettlementAction(
+  slug: string,
+  id: string,
+  keepDeposit = false,
+): Promise<SettlementResult> {
   const { ctx, allowed } = await settlementsContext(slug);
   if (!allowed) return { ok: false, message: "Settlements aren't part of this company's plan." };
   if (!isOrgAdmin(ctx)) return { ok: false, message: "Only owners and admins can do this." };
   if (!z.uuid().safeParse(id).success) return { ok: false, message: "Settlement not found." };
   try {
     await inOrg(ctx, async (tx) => {
-      await unpostSettlement(tx, {
+      const { depositKept } = await unpostSettlement(tx, {
         orgId: ctx.org.id,
         userId: ctx.session.user.id,
         settlementId: id,
+        keepDeposit: keepDeposit === true,
       });
       await audit(tx, {
         orgId: ctx.org.id,
@@ -633,6 +642,7 @@ export async function unpostSettlementAction(slug: string, id: string): Promise<
         action: "settlements.unposted",
         entityType: "settlement",
         entityId: id,
+        ...(depositKept ? { after: { depositKeptEntryId: depositKept } } : {}),
       });
     });
   } catch (error) {
