@@ -1,7 +1,11 @@
-import { type AnalyticsThresholds, DEFAULT_ANALYTICS_THRESHOLDS } from "@bookalyze/core";
-import { sql } from "drizzle-orm";
-import type { Transaction } from "./client";
-import { analyticsSettings } from "./schema/analytics";
+import {
+  type AnalyticsThresholds,
+  DEFAULT_ANALYTICS_THRESHOLDS,
+  type VerdictSnapshot,
+} from "@bookalyze/core";
+import { and, eq, sql } from "drizzle-orm";
+import type { Database, Transaction } from "./client";
+import { analyticsDigestOptOuts, analyticsDigests, analyticsSettings } from "./schema/analytics";
 import { productSkus } from "./schema/inventory";
 
 /**
@@ -79,4 +83,69 @@ export async function stockLotsByProduct(
     byProduct.set(r.product_id, lots);
   }
   return byProduct;
+}
+
+/** Companies with Analytics switched on (the weekly email checks each one's plan itself). */
+export async function analyticsDigestOrgIds(db: Database): Promise<string[]> {
+  const rows = await db.execute<{ organization_id: string }>(
+    sql`select organization_id from analytics_digest_orgs()`,
+  );
+  return rows.rows.map((r) => r.organization_id);
+}
+
+export type AnalyticsDigestState = { lastWeekOf: string; verdicts: VerdictSnapshot } | null;
+
+export async function getAnalyticsDigest(tx: Transaction): Promise<AnalyticsDigestState> {
+  const [row] = await tx
+    .select({ lastWeekOf: analyticsDigests.lastWeekOf, verdicts: analyticsDigests.verdicts })
+    .from(analyticsDigests)
+    .limit(1);
+  return row ?? null;
+}
+
+/** Records this week's digest as done, with each row's suggestion for next week's comparison. */
+export async function saveAnalyticsDigest(
+  tx: Transaction,
+  input: { orgId: string; weekOf: string; verdicts: VerdictSnapshot; sent: boolean },
+) {
+  const values = {
+    lastWeekOf: input.weekOf,
+    verdicts: input.verdicts,
+    updatedAt: new Date(),
+    ...(input.sent ? { sentAt: new Date() } : {}),
+  };
+  await tx
+    .insert(analyticsDigests)
+    .values({ organizationId: input.orgId, ...values })
+    .onConflictDoUpdate({ target: analyticsDigests.organizationId, set: values });
+}
+
+/** The people in the company who switched the weekly email off. */
+export async function digestOptOutUserIds(tx: Transaction): Promise<Set<string>> {
+  const rows = await tx
+    .select({ userId: analyticsDigestOptOuts.userId })
+    .from(analyticsDigestOptOuts);
+  return new Set(rows.map((r) => r.userId));
+}
+
+/** Turns the weekly email on or off for one person in the company. */
+export async function setDigestOptOut(
+  tx: Transaction,
+  input: { orgId: string; userId: string; optedOut: boolean },
+) {
+  if (input.optedOut) {
+    await tx
+      .insert(analyticsDigestOptOuts)
+      .values({ organizationId: input.orgId, userId: input.userId })
+      .onConflictDoNothing();
+  } else {
+    await tx
+      .delete(analyticsDigestOptOuts)
+      .where(
+        and(
+          eq(analyticsDigestOptOuts.organizationId, input.orgId),
+          eq(analyticsDigestOptOuts.userId, input.userId),
+        ),
+      );
+  }
 }

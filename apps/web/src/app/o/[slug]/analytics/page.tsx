@@ -1,5 +1,6 @@
 import {
   addDaysIso,
+  can,
   formatMoney,
   SKU_FLAG_LABELS,
   SKU_VERDICT_LABELS,
@@ -7,6 +8,7 @@ import {
   type SkuFlag,
   type SkuVerdict,
 } from "@bookalyze/core";
+import { digestOptOutUserIds } from "@bookalyze/db";
 import { ChartNoAxesCombined, PackageSearch } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -14,11 +16,14 @@ import { PageHeader } from "@/components/shell/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { nowIn } from "@/lib/dates";
+import { skuReason } from "@/lib/sku-reasons";
 import { cn } from "@/lib/utils";
+import { inOrg } from "@/server/accounting";
 import { fiscalConfigOf, isOrgAdmin } from "@/server/org";
 import { type ActRow, getAnalyticsContext, productsToActOn } from "@/server/sku-analytics";
 import { rangePresets, resolveRange } from "../accounting/reports/periods";
 import { RangeControls } from "../accounting/reports/report-controls";
+import { DigestEmail } from "./digest-email";
 import { ThresholdsDialog } from "./thresholds-dialog";
 
 export const metadata: Metadata = { title: "Products to act on" };
@@ -58,6 +63,10 @@ export default async function AnalyticsPage({
   );
   const verdict = SKU_VERDICTS.find((v) => v === sp.verdict) ?? null;
   const result = await productsToActOn(ctx, { from, to });
+  const showDigest = isOrgAdmin(ctx) && can(ctx.plan, ctx.enabledModules, "analytics.alerts");
+  const digestOn = showDigest
+    ? !(await inOrg(ctx, (tx) => digestOptOutUserIds(tx))).has(ctx.session.user.id)
+    : false;
   const { thresholds, counts } = result;
   const shown = verdict ? result.rows.filter((r) => r.assessment.verdict === verdict) : result.rows;
 
@@ -72,25 +81,7 @@ export default async function AnalyticsPage({
   const money = (v: string | null, currency: string | null) =>
     v === null || currency === null ? "—" : formatMoney(v, currency, locale);
 
-  const reason = (row: ActRow, flag: SkuFlag): string => {
-    const a = row.assessment;
-    switch (flag) {
-      case "losing":
-        return `Loses ${money(row.profitAfterAds?.replace(/^-/, "") ?? null, row.currency)} in the period, and would lose money even without ads.`;
-      case "ads_losing":
-        return `Its ad spend of ${money(row.adSpend, row.currency)} is more than it makes before ads.`;
-      case "low_margin":
-        return `Keeps ${a.margin === null ? "—" : pct.format(a.margin)} of its sales after ads, below your ${thresholds.minMarginPct}%.`;
-      case "low_roi":
-        return `Earns ${a.roi === null ? "—" : pct.format(a.roi)} on what it cost you, below your ${thresholds.minRoiPct}%.`;
-      case "not_selling":
-        return `${n.format(row.inStock ?? 0)} in stock and none sold in the period.`;
-      case "slow_mover":
-        return `${n.format(a.daysOfStock ?? 0)} days of stock at its pace, more than your ${thresholds.maxDaysOfStock}.`;
-      case "aged_stock":
-        return `Its oldest stock arrived ${n.format(a.stockAgeDays ?? 0)} days ago, longer than your ${thresholds.maxStockAgeDays}.`;
-    }
-  };
+  const reason = (row: ActRow, flag: SkuFlag) => skuReason(row, flag, thresholds, locale);
 
   return (
     <div className="grid gap-6">
@@ -100,6 +91,8 @@ export default async function AnalyticsPage({
         description="Which products to keep, which to fix and which to stop reordering, from their profit after fees, cost and ads, and how their stock is moving."
         actions={isOrgAdmin(ctx) ? <ThresholdsDialog slug={slug} thresholds={thresholds} /> : null}
       />
+
+      {showDigest ? <DigestEmail slug={slug} on={digestOn} email={ctx.session.user.email} /> : null}
 
       <RangeControls from={from} to={to} presets={presets} />
 

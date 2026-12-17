@@ -1,3 +1,4 @@
+import { AnalyticsDigest } from "./analytics-digest";
 import { ComplianceReminder } from "./compliance-reminder";
 import { Invitation } from "./invitation";
 import { CreditNoteEmail } from "./invoicing/credit-note-email";
@@ -20,6 +21,7 @@ export const emailTemplates = {
   invitation: { title: "Team invitation", component: Invitation },
   "compliance-reminder": { title: "Compliance reminder", component: ComplianceReminder },
   "listing-changes": { title: "Listing changes", component: ListingChanges },
+  "analytics-digest": { title: "Weekly analytics", component: AnalyticsDigest },
   "support-message": { title: "Support ticket message", component: SupportMessage },
   "invoicing-invoice": { title: "Invoicing: invoice", component: InvoiceEmail },
   "invoicing-quote": { title: "Invoicing: quote", component: QuoteEmail },

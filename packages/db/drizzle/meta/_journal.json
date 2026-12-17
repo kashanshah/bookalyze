@@ -848,6 +848,13 @@
       "when": 1797514010533,
       "tag": "0120_analytics_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 121,
+      "version": "7",
+      "when": 1797516674885,
+      "tag": "0121_analytics_digests",
+      "breakpoints": true
     }
   ]
 }

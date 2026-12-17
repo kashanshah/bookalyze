@@ -17,6 +17,7 @@ const REVIEWED_DIRECT_USE = [
   "server/amazon-orders.ts", // syncable_sales_channels() for the daily job; the rest in withOrg()
   "server/amazon-ledger.ts", // syncable_sales_channels() for the daily job; the rest in withOrg()
   "server/listing-watch.ts", // listing_watch_orgs() and the company name for the hourly job; watches are read in withOrg()
+  "server/analytics-digest.ts", // analytics_digest_orgs() and owners/admins (member, user) for the weekly email; the rest in withOrg()
   "server/amazon-settlements.ts", // syncable_amazon_connections() for the daily job; the rest in withOrg()
   "server/amount-fix.ts", // fx_rates (reference data); the rest runs in withOrg()
   "server/banking.ts", // syncable_connections() for the daily job; the rest runs in withOrg()

@@ -2421,9 +2421,30 @@ segments lowercase-with-hyphens, or switching will treat them as IDs.
 - **Thresholds** (`analytics_settings`, owners and admins, migration `0120_analytics_settings`):
   lowest margin 10%, lowest return on cost 30%, most days of stock 120, oldest stock 150 days
   (Amazon's long-term storage starts at 181), 5 units before judging profit.
-- Not yet: return rates (no per-SKU returns data yet), email alerts (`analytics.alerts`), and a
-  weekly digest.
+- Not yet: return rates (no per-SKU returns data yet).
 - Tests: core `sku-flags.test.ts`; db `analytics.test.ts`.
+
+### Analytics → the weekly email (phase 6, slice 2)
+
+- **What it is** (feature `analytics.alerts`, `server/analytics-digest.ts`, template
+  `emails/analytics-digest.tsx`): every Monday from 8 in the morning, company time, owners and
+  admins get the last seven days against the seven before (sales, profit after ads, ad spend, in
+  the main currency, from `productProfit`), the products **newly** to discontinue and to watch
+  (first reason with its number, from the same `skuReason` as the page; last 90 days), and the
+  Reorder planner's **Order now** products. Nothing new, no email.
+- **New since when** (core `analytics/digest.ts`): `analytics_digests` keeps the Monday of the last
+  week done and each row's suggestion then; a row is new when its suggestion is Discontinue or
+  Watch and was something else (or it wasn't there). The first email lists everything flagged.
+  `digestDue`: Monday from 8, or later in the week if a run was missed. A week where every send
+  fails isn't marked done, so the next run tries again.
+- **Who:** owners and admins, unless they switched it off (`analytics_digest_opt_outs`), with
+  "Email me every Monday" on Products to act on, which also has "Send me one now" (to yourself
+  only; it doesn't count as the week's email).
+- **Job:** `/api/cron/analytics` every 4 hours with the others (vercel.json); companies come from
+  the security-definer `analytics_digest_orgs()` (Analytics switched on), each opened with
+  `loadSystemOrgContext` and checked for the plan. Migration `0121_analytics_digests`.
+- Preview at `/dev/emails` ("Weekly analytics"). Tests: core `analytics-digest.test.ts`; db
+  `analytics.test.ts`.
 
 ### Home: "Needs your attention"
 

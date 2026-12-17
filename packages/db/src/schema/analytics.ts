@@ -1,5 +1,16 @@
+import type { VerdictSnapshot } from "@bookalyze/core";
 import { sql } from "drizzle-orm";
-import { check, integer, pgTable, smallint, timestamp, uuid } from "drizzle-orm/pg-core";
+import {
+  check,
+  date,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  smallint,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { organization, user } from "./auth";
 import { tenantIsolationPolicy } from "./tenancy";
 
@@ -29,5 +40,41 @@ export const analyticsSettings = pgTable(
         and ${t.minUnits} between 1 and 100000`,
     ),
     tenantIsolationPolicy("analytics_settings", t.organizationId),
+  ],
+);
+
+/**
+ * The weekly analytics email's memory: the Monday of the last week it went out for (or was due
+ * with nothing to say), and each row's suggestion then, so the next one lists only what's new.
+ */
+export const analyticsDigests = pgTable(
+  "analytics_digests",
+  {
+    organizationId: uuid("organization_id")
+      .primaryKey()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    lastWeekOf: date("last_week_of").notNull(),
+    verdicts: jsonb("verdicts").$type<VerdictSnapshot>().notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [tenantIsolationPolicy("analytics_digests", t.organizationId)],
+);
+
+/** Owners and admins who switched the weekly analytics email off for themselves. */
+export const analyticsDigestOptOuts = pgTable(
+  "analytics_digest_opt_outs",
+  {
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.organizationId, t.userId] }),
+    tenantIsolationPolicy("analytics_digest_opt_outs", t.organizationId),
   ],
 );

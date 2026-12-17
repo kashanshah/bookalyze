@@ -1,7 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  analyticsDigestOrgIds,
+  digestOptOutUserIds,
+  getAnalyticsDigest,
   getAnalyticsSettings,
+  saveAnalyticsDigest,
   saveAnalyticsSettings,
+  setDigestOptOut,
   skuProductLinks,
   stockLotsByProduct,
 } from "../analytics";
@@ -147,5 +152,66 @@ describe("analytics data", () => {
       { receivedOn: "2026-09-30", remaining: 12 },
     ]);
     expect((await scoped((tx) => stockLotsByProduct(tx), otherOrgId)).size).toBe(0);
+  });
+});
+
+describe("weekly analytics email", () => {
+  it("remembers the week and each row's suggestion, per company", async () => {
+    expect(await scoped((tx) => getAnalyticsDigest(tx))).toBeNull();
+    await scoped((tx) =>
+      saveAnalyticsDigest(tx, {
+        orgId,
+        weekOf: "2026-12-07",
+        verdicts: { a: "watch" },
+        sent: true,
+      }),
+    );
+    await scoped((tx) =>
+      saveAnalyticsDigest(tx, {
+        orgId,
+        weekOf: "2026-12-14",
+        verdicts: { a: "discontinue", b: "continue" },
+        sent: false,
+      }),
+    );
+    expect(await scoped((tx) => getAnalyticsDigest(tx))).toEqual({
+      lastWeekOf: "2026-12-14",
+      verdicts: { a: "discontinue", b: "continue" },
+    });
+    const [row] = await owner.db.select().from(schema.analyticsDigests);
+    // Saving a week with nothing sent keeps when the last email went out.
+    expect(row?.sentAt).not.toBeNull();
+    expect(await scoped((tx) => getAnalyticsDigest(tx), otherOrgId)).toBeNull();
+  });
+
+  it("lets each person switch it off and on", async () => {
+    const [person] = await owner.db
+      .insert(schema.user)
+      .values({
+        id: crypto.randomUUID(),
+        name: "Digest Reader",
+        email: `digest-${Date.now()}@example.test`,
+        emailVerified: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .returning({ id: schema.user.id });
+    const userId = person?.id ?? "";
+    await scoped((tx) => setDigestOptOut(tx, { orgId, userId, optedOut: true }));
+    await scoped((tx) => setDigestOptOut(tx, { orgId, userId, optedOut: true }));
+    expect(await scoped((tx) => digestOptOutUserIds(tx))).toEqual(new Set([userId]));
+    expect((await scoped((tx) => digestOptOutUserIds(tx), otherOrgId)).size).toBe(0);
+    await scoped((tx) => setDigestOptOut(tx, { orgId, userId, optedOut: false }));
+    expect((await scoped((tx) => digestOptOutUserIds(tx))).size).toBe(0);
+  });
+
+  it("finds the companies with Analytics switched on, from the runtime role", async () => {
+    await owner.db.insert(schema.organizationModules).values([
+      { organizationId: orgId, moduleKey: "analytics", enabled: true },
+      { organizationId: otherOrgId, moduleKey: "analytics", enabled: false },
+    ]);
+    const ids = await analyticsDigestOrgIds(app.db);
+    expect(ids).toContain(orgId);
+    expect(ids).not.toContain(otherOrgId);
   });
 });
