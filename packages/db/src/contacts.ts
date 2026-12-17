@@ -70,7 +70,11 @@ export async function listContacts(
   const search = filters.search?.trim();
   if (search) {
     const pattern = `%${search.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-    const match = or(ilike(contacts.name, pattern), ilike(contacts.email, pattern));
+    const match = or(
+      ilike(contacts.name, pattern),
+      ilike(contacts.contactName, pattern),
+      ilike(contacts.email, pattern),
+    );
     if (match) conditions.push(match);
   }
   const rows = await tx

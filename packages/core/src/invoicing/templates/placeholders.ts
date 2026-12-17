@@ -106,6 +106,7 @@ export function templateView(model: RenderModel): TemplateValue {
     customer: model.customer
       ? {
           name: model.customer.name,
+          contactName: model.customer.contactName,
           company: model.customer.company,
           address: model.customer.addressLines.join(", "),
           addressLines: model.customer.addressLines,
@@ -498,6 +499,13 @@ export const TEMPLATE_PLACEHOLDERS: readonly PlaceholderDoc[] = [
     path: "customer.phone",
     description: "Their phone.",
     example: "+971 50 000 0000",
+    type: "value",
+    group: "Customer",
+  },
+  {
+    path: "customer.contactName",
+    description: "A business customer's contact person (empty when none).",
+    example: "Layla Haddad",
     type: "value",
     group: "Customer",
   },
@@ -961,6 +969,7 @@ export const STARTER_HTML_TEMPLATE = {
     <div class="eyebrow">{{labels.billTo}}</div>
     {{#customer}}
       <div class="strong">{{name}}</div>
+      {{#if contactName}}<div class="muted">{{labels.attention}} {{contactName}}</div>{{/if}}
       {{#addressLines}}<div class="muted">{{.}}</div>{{/addressLines}}
       {{#if taxNumber}}<div class="muted">{{labels.taxNumber}} {{taxNumber}}</div>{{/if}}
     {{/customer}}

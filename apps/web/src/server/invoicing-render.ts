@@ -272,6 +272,7 @@ async function render(
     contact: contact
       ? {
           name: contact.name,
+          contactName: contact.contactName,
           email: contact.email,
           phone: contact.phone,
           taxNumber: contact.taxNumber,

@@ -179,6 +179,7 @@ export default async function InvoiceEditorDevPage({
         phone: null,
         address: "100 King St W\nToronto, ON M5X 1A9",
         taxNumber: null,
+        contactName: "Jordan Lee",
       },
       {
         id: "00000000-0000-4000-8000-000000000002",
@@ -187,6 +188,7 @@ export default async function InvoiceEditorDevPage({
         phone: null,
         address: null,
         taxNumber: null,
+        contactName: null,
       },
     ],
     vendors: [{ id: "00000000-0000-4000-8000-000000000003", name: "Office Depot" }],

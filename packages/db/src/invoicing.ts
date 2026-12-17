@@ -597,7 +597,7 @@ export type DocumentDetail = DocumentRow & {
   lines: DocumentLineRow[];
   payments: DocumentPaymentRow[];
   events: DocumentEventRow[];
-  contact: { id: string; name: string; email: string | null } | null;
+  contact: { id: string; name: string; contactName: string | null; email: string | null } | null;
 };
 
 export async function getDocument(tx: Transaction, id: string): Promise<DocumentDetail | null> {
@@ -621,7 +621,12 @@ export async function getDocument(tx: Transaction, id: string): Promise<Document
       .orderBy(asc(documentEvents.at)),
     doc.contactId
       ? tx
-          .select({ id: contacts.id, name: contacts.name, email: contacts.email })
+          .select({
+            id: contacts.id,
+            name: contacts.name,
+            contactName: contacts.contactName,
+            email: contacts.email,
+          })
           .from(contacts)
           .where(eq(contacts.id, doc.contactId))
       : Promise.resolve([]),

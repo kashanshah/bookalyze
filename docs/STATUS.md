@@ -4946,6 +4946,29 @@ Nothing is reachable from outside yet: the endpoints come in PR 2.
   required, lots at PO cost, weight and value splits, rebuilt in place, rate change, missing
   weight, tenant isolation), e2e "landed cost: freight on a delivery, then the stock lots".
 
+### Customers and vendors: a person or a business, with a contact person (2026-12-18)
+- **Database** (migration `0122_contact_kind`): `contacts.kind` (`person` or `business`; null on
+  contacts saved before it was asked, which print as before) and `contacts.contact_name` (a
+  business's contact person; a check keeps it empty unless `kind = 'business'`). `name` stays the
+  one name everywhere (the business's or the person's), so pickers, reports, the unique-name rule,
+  imports and the API are unchanged. Contact search also matches the contact person.
+- **Forms:** "Who is this? A person / A business" (`components/contact-kind.tsx`) on the contact
+  form and the invoice editor's New customer dialog. A business gets "Business name" and an
+  optional "Contact person"; a person gets "Full name". New contacts start as a business; older
+  ones stay unset until someone chooses. The contact's page shows the contact person.
+- **Documents:** "Attn: {contact person}" under the customer's name on every built-in design, the
+  starter HTML template (`{{customer.contactName}}`, label `attention`) and statements. Issued
+  documents keep the copy they were issued with (`data.customer.contactName`).
+- **Emails:** a new fill-in `{contact}` (the contact person, else the customer's name); the
+  default emails now open "Hi {contact},". `{customer}` is still the name, so companies' own
+  custom emails don't change.
+- **API:** `list_contacts` returns `kind` and `contactName`; `save_contact` takes them. Leaving
+  `kind` out (older callers, and the save action) keeps what's saved.
+- Tests: core `invoice-templates.test.ts` (Attn: on designs and HTML templates, nothing without
+  one, issued copy kept), `invoicing-sending.test.ts` ({contact} greeting). Checked in the app on
+  a scratch database: a business with a contact person, the live preview, quick-add as a person at
+  390 px in dark mode, and switching a business to a person clears its contact person.
+
 ---
 
 ## 3. Next up (in order)

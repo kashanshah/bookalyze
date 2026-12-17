@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { type ContactKind, KindChoice } from "@/components/contact-kind";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -23,6 +24,7 @@ export type NewCustomer = {
   phone: string | null;
   address: string | null;
   taxNumber: string | null;
+  contactName: string | null;
 };
 
 /** Adds a customer without leaving the editor: the name is all it needs. */
@@ -40,6 +42,7 @@ export function CustomerDialog({
   onAdded: (customer: NewCustomer) => void;
 }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [kind, setKind] = useState<ContactKind>("business");
   const [pending, start] = useTransition();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -58,7 +61,9 @@ export function CustomerDialog({
             event.preventDefault();
             const form = new FormData(event.currentTarget);
             const input = {
+              kind,
               name: String(form.get("name") ?? ""),
+              contactName: kind === "business" ? String(form.get("contactName") ?? "") : "",
               email: String(form.get("email") ?? ""),
               address: String(form.get("address") ?? ""),
               taxNumber: String(form.get("taxNumber") ?? ""),
@@ -78,15 +83,31 @@ export function CustomerDialog({
                 phone: null,
                 address: input.address || null,
                 taxNumber: input.taxNumber || null,
+                contactName: input.contactName.trim() || null,
               });
               toast.success(result.created ? `${result.name} added` : `${result.name} chosen`);
               onOpenChange(false);
             });
           }}
         >
-          <Field label="Name" htmlFor="customer-name" error={errors.name}>
+          <KindChoice kind={kind} onChange={setKind} />
+          <Field
+            label={kind === "business" ? "Business name" : "Full name"}
+            htmlFor="customer-name"
+            error={errors.name}
+          >
             <Input id="customer-name" name="name" defaultValue={initialName} required autoFocus />
           </Field>
+          {kind === "business" ? (
+            <Field
+              label="Contact person"
+              htmlFor="customer-person"
+              error={errors.contactName}
+              hint="Optional. Printed as “Attn:” under the business name."
+            >
+              <Input id="customer-person" name="contactName" autoComplete="off" />
+            </Field>
+          ) : null}
           <Field label="Email" htmlFor="customer-email" error={errors.email} hint="Optional">
             <Input id="customer-email" name="email" type="email" autoComplete="off" />
           </Field>

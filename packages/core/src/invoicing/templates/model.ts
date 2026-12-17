@@ -92,6 +92,8 @@ export type RenderLineInput = {
 /** A customer or ship-to address as printed. */
 export type RenderParty = {
   name: string;
+  /** A business customer's contact person, printed "Attn: …" under its name. */
+  contactName?: string | null;
   company?: string | null;
   email?: string | null;
   phone?: string | null;
@@ -272,6 +274,8 @@ export type RenderModel = {
   };
   customer: {
     name: string;
+    /** The contact person ("" when none). */
+    contactName: string;
     company: string;
     addressLines: string[];
     email: string;
@@ -365,6 +369,7 @@ export function readDocumentData(raw: unknown): DocumentData {
     if (!isObj(value) || !str(value.name)) return null;
     return {
       name: str(value.name),
+      contactName: str(value.contactName) || null,
       company: str(value.company) || null,
       email: str(value.email) || null,
       phone: str(value.phone) || null,
@@ -651,6 +656,7 @@ export function buildRenderModel(input: RenderInput): RenderModel {
   const customer = customerParty
     ? {
         name: customerParty.name.trim(),
+        contactName: str(customerParty.contactName),
         company: str(customerParty.company),
         addressLines: linesOf(customerParty.address),
         email: str(customerParty.email),

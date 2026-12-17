@@ -41,6 +41,7 @@ export const DOCUMENT_LABELS = {
   includesTax: { en: "Includes", ar: "يشمل" },
   pricesIncludeTax: { en: "Prices include tax.", ar: "الأسعار تشمل الضريبة." },
   taxNumber: { en: "Tax number", ar: "الرقم الضريبي" },
+  attention: { en: "Attn:", ar: "عناية:" },
   tradeLicense: { en: "Trade licence", ar: "الرخصة التجارية" },
   notes: { en: "Notes", ar: "ملاحظات" },
   howToPay: { en: "How to pay", ar: "طريقة الدفع" },

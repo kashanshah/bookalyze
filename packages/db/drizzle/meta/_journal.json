@@ -855,6 +855,13 @@
       "when": 1797516674885,
       "tag": "0121_analytics_digests",
       "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1797549770236,
+      "tag": "0122_contact_kind",
+      "breakpoints": true
     }
   ]
 }

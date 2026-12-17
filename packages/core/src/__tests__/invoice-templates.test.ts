@@ -572,3 +572,32 @@ describe("HTML templates", () => {
     }
   });
 });
+
+describe("a business customer's contact person", () => {
+  it("prints Attn: under the business name, in designs and HTML templates", () => {
+    const input = sampleRenderInput();
+    expect(buildRenderModel(input).customer?.contactName).toBe("Layla Haddad");
+    expect(designHtml(input)).toContain("Attn: Layla Haddad");
+    const html = renderDocumentHtml(buildRenderModel(input), {
+      engine: "html",
+      ...STARTER_HTML_TEMPLATE,
+    });
+    expect(html).toContain("Attn: Layla Haddad");
+  });
+
+  it("prints nothing extra without one", () => {
+    const input = sampleRenderInput();
+    const contact = input.contact ? { ...input.contact, contactName: null } : null;
+    expect(designHtml({ ...input, contact })).not.toContain("Attn:");
+  });
+
+  it("keeps the contact person an issued document was printed with", () => {
+    const input = sampleRenderInput();
+    const data = {
+      ...input.document.data,
+      customer: { name: "Atlas Interiors", contactName: "Omar Saleh" },
+    };
+    const model = buildRenderModel({ ...input, document: { ...input.document, data } });
+    expect(model.customer?.contactName).toBe("Omar Saleh");
+  });
+});

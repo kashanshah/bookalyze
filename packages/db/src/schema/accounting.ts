@@ -117,6 +117,10 @@ export const accounts = pgTable(
 export const CONTACT_TYPES = ["customer", "vendor", "both"] as const;
 export type ContactType = (typeof CONTACT_TYPES)[number];
 
+/** Whether a contact is a person or a business; null on contacts saved before it was asked. */
+export const CONTACT_KINDS = ["person", "business"] as const;
+export type ContactKind = (typeof CONTACT_KINDS)[number];
+
 /** Customers and vendors. Archived contacts keep their history but leave the pickers. */
 export const contacts = pgTable(
   "contacts",
@@ -126,7 +130,11 @@ export const contacts = pgTable(
       .notNull()
       .references(() => organization.id, { onDelete: "cascade" }),
     type: text("type", { enum: CONTACT_TYPES }).notNull(),
+    /** The person's name, or the business's name. */
     name: text("name").notNull(),
+    kind: text("kind", { enum: CONTACT_KINDS }),
+    /** A business's contact person, printed "Attn: …" under its name and greeted in emails. */
+    contactName: text("contact_name"),
     email: text("email"),
     phone: text("phone"),
     /** Their business or tax number (e.g. GST/HST or VAT number), as it appears on invoices. */
@@ -153,6 +161,11 @@ export const contacts = pgTable(
     }),
     check("contacts_type_valid", sql`${t.type} in (${inList(CONTACT_TYPES)})`),
     check("contacts_name_present", sql`length(trim(${t.name})) > 0`),
+    check("contacts_kind_valid", sql`${t.kind} is null or ${t.kind} in (${inList(CONTACT_KINDS)})`),
+    check(
+      "contacts_contact_name_business",
+      sql`${t.contactName} is null or ${t.kind} = 'business'`,
+    ),
     tenantIsolationPolicy("contacts", t.organizationId),
   ],
 );

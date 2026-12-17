@@ -119,6 +119,7 @@ export type EditorData = {
     phone: string | null;
     address: string | null;
     taxNumber: string | null;
+    contactName: string | null;
   }[];
   vendors: { id: string; name: string }[];
   items: EditorItem[];
