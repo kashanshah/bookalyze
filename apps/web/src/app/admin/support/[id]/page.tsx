@@ -61,7 +61,7 @@ export default async function DeskTicketPage({ params }: { params: Promise<{ id:
             <DeskReply ticketId={ticket.id} customerHasAccount={Boolean(ticket.orgId)} />
           </section>
         </div>
-        <aside className="grid content-start gap-4">
+        <aside className="grid content-start gap-4 lg:sticky lg:top-20 lg:self-start">
           <dl className="grid gap-3 rounded-2xl border bg-card p-5 text-sm shadow-xs">
             {facts.map(([label, value]) => (
               <div key={label} className="grid gap-0.5">
