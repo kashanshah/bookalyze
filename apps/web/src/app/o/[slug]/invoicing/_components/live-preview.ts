@@ -139,6 +139,7 @@ export function editorPreviewHtml(
       contact: customer
         ? {
             name: customer.name,
+            contactName: customer.contactName,
             email: customer.email,
             phone: customer.phone,
             taxNumber: customer.taxNumber,

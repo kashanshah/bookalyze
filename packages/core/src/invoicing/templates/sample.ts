@@ -199,6 +199,7 @@ export function sampleRenderInput(
     lines,
     contact: {
       name: "Atlas Interiors",
+      contactName: "Layla Haddad",
       company: "Atlas Interiors FZ-LLC",
       email: "accounts@atlas.example",
       phone: null,

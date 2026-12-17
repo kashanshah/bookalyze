@@ -1295,6 +1295,8 @@ export async function addCustomer(
     orgId: string;
     userId: string | null;
     name: string;
+    kind?: "person" | "business" | null;
+    contactName?: string | null;
     email?: string | null;
     address?: string | null;
     taxNumber?: string | null;
@@ -1325,6 +1327,8 @@ export async function addCustomer(
       organizationId: input.orgId,
       type: "customer",
       name,
+      kind: input.kind ?? null,
+      contactName: input.kind === "business" ? (input.contactName ?? null) : null,
       email: input.email ?? null,
       address: input.address ?? null,
       taxNumber: input.taxNumber ?? null,
@@ -1414,6 +1418,7 @@ export async function customerParties(tx: Transaction): Promise<
     phone: string | null;
     address: string | null;
     taxNumber: string | null;
+    contactName: string | null;
   }[]
 > {
   return tx
@@ -1421,6 +1426,7 @@ export async function customerParties(tx: Transaction): Promise<
       id: contacts.id,
       name: contacts.name,
       type: contacts.type,
+      contactName: contacts.contactName,
       email: contacts.email,
       phone: contacts.phone,
       address: contacts.address,

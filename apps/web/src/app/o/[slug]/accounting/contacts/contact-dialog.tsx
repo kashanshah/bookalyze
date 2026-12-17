@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { type ContactKind, KindChoice } from "@/components/contact-kind";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -25,6 +26,8 @@ export type EditableContact = {
   id: string;
   type: ContactType;
   name: string;
+  kind: ContactKind | null;
+  contactName: string | null;
   email: string | null;
   phone: string | null;
   taxNumber: string | null;
@@ -80,6 +83,8 @@ function ContactForm({
 }) {
   const router = useRouter();
   const [type, setType] = useState<ContactType>(contact?.type ?? defaultType);
+  // New contacts start as a business; older ones stay unset until someone chooses.
+  const [kind, setKind] = useState<ContactKind | null>(contact ? contact.kind : "business");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, startTransition] = useTransition();
 
@@ -94,7 +99,9 @@ function ContactForm({
           const result = await saveContactAction(slug, {
             id: contact?.id,
             type,
+            kind,
             name: text("name"),
+            contactName: text("contactName"),
             email: text("email"),
             phone: text("phone"),
             taxNumber: text("taxNumber"),
@@ -143,17 +150,44 @@ function ContactForm({
             ))}
           </div>
         </fieldset>
-        <Field label="Name" htmlFor="contact-name" error={errors.name}>
+        <KindChoice kind={kind} onChange={setKind} />
+        <Field
+          label={kind === "business" ? "Business name" : kind === "person" ? "Full name" : "Name"}
+          htmlFor="contact-name"
+          error={errors.name}
+        >
           <Input
             id="contact-name"
             name="name"
             required
             autoFocus
             defaultValue={contact?.name}
-            placeholder={type === "vendor" ? "e.g. Staples" : "e.g. Northwind Traders"}
+            placeholder={
+              kind === "person"
+                ? "e.g. Jane Smith"
+                : type === "vendor"
+                  ? "e.g. Staples"
+                  : "e.g. Northwind Traders"
+            }
             aria-invalid={Boolean(errors.name)}
           />
         </Field>
+        {kind === "business" ? (
+          <Field
+            label="Contact person (optional)"
+            htmlFor="contact-person"
+            error={errors.contactName}
+            hint="Printed as “Attn:” under the business name, and greeted in emails."
+          >
+            <Input
+              id="contact-person"
+              name="contactName"
+              defaultValue={contact?.contactName ?? ""}
+              placeholder="e.g. Jane Smith"
+              autoComplete="off"
+            />
+          </Field>
+        ) : null}
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label="Email (optional)" htmlFor="contact-email" error={errors.email}>
             <Input

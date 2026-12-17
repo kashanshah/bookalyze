@@ -510,6 +510,12 @@ describe("invoicing emails", () => {
     });
   });
 
+  it("greets a business's contact person by default, and {customer} stays its name", () => {
+    const text = invoicingEmailText("invoice", { ...vars, contact: "Jane" });
+    expect(text.body.startsWith("Hi Jane,")).toBe(true);
+    expect(fillEmailPlaceholders("{customer}", { ...vars, contact: "Jane" })).toBe("Northwind");
+  });
+
   it("picks the email for each kind", () => {
     expect(emailKindFor("debit_note")).toBe("invoice");
     expect(emailKindFor("sales_receipt")).toBe("receipt");

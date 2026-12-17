@@ -333,6 +333,7 @@ function partyHtml(
   heading: LabelPair,
   party: {
     name: string;
+    contactName?: string;
     company?: string;
     addressLines: string[];
     email?: string;
@@ -347,6 +348,7 @@ function partyHtml(
     return `<div class="party"><div class="eyebrow">${bi(heading, bilingual)}</div><div class="empty">${escapeHtml(model.labels.noCustomer)}</div></div>`;
   }
   const lines = [
+    party.contactName ? `${model.labels.attention} ${party.contactName}` : "",
     party.company && party.company !== party.name ? party.company : "",
     ...party.addressLines,
     block.showContactDetails ? (party.email ?? "") : "",

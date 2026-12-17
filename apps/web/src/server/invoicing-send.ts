@@ -161,6 +161,7 @@ function varsFor(ctx: InvoicingContext, doc: DocumentDetail, on: string, url: st
   const late = daysOverdue(doc.dueDate, on);
   return {
     customer: doc.contact?.name ?? "there",
+    contact: doc.contact?.contactName || doc.contact?.name || "there",
     company: sellerName(doc, ctx),
     number: doc.numberText ?? info.label,
     amount: formatMoneyText(amount, doc.currency),
@@ -980,7 +981,7 @@ export async function createRecurringForAgent(
 
 export type StatementResult = {
   statement: CustomerStatement;
-  customer: { id: string; name: string; email: string | null };
+  customer: { id: string; name: string; contactName: string | null; email: string | null };
   currencies: string[];
   html: string;
 };
@@ -1022,6 +1023,7 @@ export async function customerStatement(
     },
     customer: {
       name: loaded.contact.name,
+      contactName: loaded.contact.contactName,
       address: loaded.contact.address,
       email: loaded.contact.email,
       taxNumber: loaded.contact.taxNumber,
@@ -1033,7 +1035,12 @@ export async function customerStatement(
   return {
     ok: true,
     statement,
-    customer: { id: loaded.contact.id, name: loaded.contact.name, email: loaded.contact.email },
+    customer: {
+      id: loaded.contact.id,
+      name: loaded.contact.name,
+      contactName: loaded.contact.contactName,
+      email: loaded.contact.email,
+    },
     currencies: loaded.currencies,
     html,
   };
@@ -1083,7 +1090,12 @@ export async function sendCustomerStatement(
   const amount = formatMoneyText(statement.due, statement.currency);
   const text = invoicingEmailText(
     "statement",
-    { customer: customer.name, company: name, amount },
+    {
+      customer: customer.name,
+      contact: customer.contactName || customer.name,
+      company: name,
+      amount,
+    },
     customEmails(ctx, loaded.settings),
   );
   const { company, attachments } = emailBrandOf(loaded.brand, name);

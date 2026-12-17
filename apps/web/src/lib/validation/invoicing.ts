@@ -335,15 +335,24 @@ export const defaultTemplateSchema = z.object({
   template: z.union([z.enum(BUILTIN_TEMPLATE_NAMES), z.uuid()]),
 });
 
-export const quickCustomerSchema = z.object({
-  name: z.string().trim().min(1, "Enter the customer's name.").max(200),
-  email: z
-    .union([z.email("Enter an email like name@company.com."), z.literal("")])
-    .nullish()
-    .transform((v) => v || null),
-  address: text(1000),
-  taxNumber: text(60),
-});
+export const quickCustomerSchema = z
+  .object({
+    name: z.string().trim().min(1, "Enter the customer's name.").max(200),
+    /** Person or business; a business can have a contact person, printed "Attn: …". */
+    kind: z.enum(["person", "business"]).nullish(),
+    contactName: text(200),
+    email: z
+      .union([z.email("Enter an email like name@company.com."), z.literal("")])
+      .nullish()
+      .transform((v) => v || null),
+    address: text(1000),
+    taxNumber: text(60),
+  })
+  .transform((v) => ({
+    ...v,
+    kind: v.kind ?? null,
+    contactName: v.kind === "business" ? v.contactName : null,
+  }));
 
 export type QuickCustomerInput = z.input<typeof quickCustomerSchema>;
 

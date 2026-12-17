@@ -236,6 +236,8 @@ export function buildStatement(input: {
 
 export type StatementParty = {
   name: string;
+  /** A business's contact person, printed "Attn: …". */
+  contactName?: string | null;
   address?: string | null;
   email?: string | null;
   taxNumber?: string | null;
@@ -268,6 +270,7 @@ export function renderStatementHtml(input: {
   const party = (p: StatementParty) =>
     [
       `<strong>${escapeHtml(p.name)}</strong>`,
+      p.contactName ? `<span>Attn: ${escapeHtml(p.contactName)}</span>` : "",
       p.address ? `<span>${escapeMultiline(p.address)}</span>` : "",
       p.email ? `<span>${escapeHtml(p.email)}</span>` : "",
       p.taxNumber ? `<span>Tax number ${escapeHtml(p.taxNumber)}</span>` : "",

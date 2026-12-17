@@ -1,6 +1,15 @@
 import { fiscalYearFor, formatMoney } from "@bookalyze/core";
 import { contactTotals, formatEntryNumber, getContact, listTransactions } from "@bookalyze/db";
-import { ArrowLeft, ArrowRight, Mail, MapPin, Pencil, Phone, Receipt } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Mail,
+  MapPin,
+  Pencil,
+  Phone,
+  Receipt,
+  UserRound,
+} from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -103,8 +112,22 @@ export default async function ContactPage({
         ))}
       </div>
 
-      {contact.email || contact.phone || contact.taxNumber || contact.address || contact.notes ? (
+      {contact.contactName ||
+      contact.email ||
+      contact.phone ||
+      contact.taxNumber ||
+      contact.address ||
+      contact.notes ? (
         <dl className="grid gap-4 rounded-2xl border bg-card p-5 text-sm shadow-xs sm:grid-cols-2 sm:p-6">
+          {contact.contactName ? (
+            <div className="flex gap-2">
+              <UserRound className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+              <dd>
+                <span className="text-muted-foreground">Contact person </span>
+                {contact.contactName}
+              </dd>
+            </div>
+          ) : null}
           {contact.email ? (
             <div className="flex gap-2">
               <Mail className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
