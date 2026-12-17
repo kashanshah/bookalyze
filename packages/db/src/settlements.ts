@@ -355,13 +355,40 @@ export async function getSettlement(tx: Transaction, id: string) {
     .from(settlementLines)
     .where(eq(settlementLines.settlementId, id))
     .orderBy(sql`abs(${settlementLines.amount}) desc`, asc(settlementLines.amountDescription));
+  const { depositEntryId, depositOriginalEntryId } = row.settlement;
+  // Matched while reconciled: the deposit still stands, and `depositEntryId` only moved it to the
+  // clearing account (see moveDepositToClearing), so the deposit to show is the original.
+  const [standing] =
+    row.depositMatched && depositOriginalEntryId
+      ? await tx
+          .select({ id: journalEntries.id })
+          .from(journalEntries)
+          .where(
+            and(
+              eq(journalEntries.id, depositOriginalEntryId),
+              isNull(journalEntries.reversedByEntryId),
+            ),
+          )
+      : [];
+  const deposit = row.depositMatched
+    ? ((standing && (await depositOf(tx, standing.id))) ??
+      (await depositOf(tx, depositEntryId ?? "")))
+    : null;
   return {
     ...row.settlement,
     total: String(row.settlement.total),
     channelName: row.channelName,
     entryId: row.entryId,
     entryNumber: row.entryNumber,
-    deposit: row.depositMatched ? await depositOf(tx, row.settlement.depositEntryId ?? "") : null,
+    deposit,
+    /**
+     * The statement the matched deposit is ticked on, when that reconciliation is finished: the
+     * settlement can then be taken out leaving the deposit (`unpostSettlement` `keepDeposit`).
+     */
+    depositReconciled:
+      row.depositMatched && depositEntryId
+        ? await entryReconciledThrough(tx, depositEntryId)
+        : null,
     lines: lines.map((l) => ({ ...l, amount: String(l.amount) })),
   };
 }
@@ -588,18 +615,30 @@ export async function postClearingEntry(
   return done(await post(prepared.entry), "1", input.total);
 }
 
-/** Takes a settlement out of the books: its entry is reversed (on the same day). */
+/**
+ * Takes a settlement out of the books: its entry is reversed (on the same day). A matched deposit
+ * is unmatched first, unless it's on a finished bank reconciliation and `keepDeposit` is set:
+ * then the bank entry and its tick stay exactly as they are and only the link is dropped, so the
+ * clearing account is left with the deposit until it's moved by a journal entry. (Unmatching
+ * replaces the bank entry, which a reconciliation can refuse.)
+ */
 export async function unpostSettlement(
   tx: Transaction,
-  input: { orgId: string; userId: string | null; settlementId: string },
+  input: { orgId: string; userId: string | null; settlementId: string; keepDeposit?: boolean },
 ) {
   const [s] = await tx
-    .select({ entryId: settlements.journalEntryId })
+    .select({ entryId: settlements.journalEntryId, depositEntryId: settlements.depositEntryId })
     .from(settlements)
     .where(eq(settlements.id, input.settlementId))
     .for("update");
   if (!s?.entryId) throw new LedgerError("This settlement isn't in the books.");
-  if (await isDepositMatched(tx, input.settlementId)) {
+  const matched = await isDepositMatched(tx, input.settlementId);
+  const keep =
+    matched &&
+    input.keepDeposit === true &&
+    s.depositEntryId !== null &&
+    (await entryReconciledThrough(tx, s.depositEntryId)) !== null;
+  if (matched && !keep) {
     throw new LedgerError("Unmatch its bank deposit first, then take it out of the books.");
   }
   const [entry] = await tx
@@ -616,8 +655,12 @@ export async function unpostSettlement(
   }
   await tx
     .update(settlements)
-    .set({ journalEntryId: null })
+    .set({
+      journalEntryId: null,
+      ...(keep ? { depositEntryId: null, depositOriginalEntryId: null } : {}),
+    })
     .where(eq(settlements.id, input.settlementId));
+  return { depositKept: keep ? s.depositEntryId : null };
 }
 
 /** Settlements not in the books whose period ends on or after `from`, oldest first. */
@@ -1035,18 +1078,6 @@ export async function moveDepositToClearing(
   });
 }
 
-async function hasMoneyLine(tx: Transaction, entryId: string) {
-  const [row] = await tx
-    .select({ id: journalLines.id })
-    .from(journalLines)
-    .innerJoin(accounts, eq(accounts.id, journalLines.accountId))
-    .where(
-      and(eq(journalLines.journalEntryId, entryId), sql`${accounts.subtype} in (${moneyList})`),
-    )
-    .limit(1);
-  return Boolean(row);
-}
-
 /**
  * Puts a matched deposit back as it was before (`originalId`'s lines), replacing `currentId`; or,
  * when the match moved a reconciled deposit with an entry of its own, reverses that entry.
@@ -1064,9 +1095,9 @@ export async function restoreDeposit(
     .from(journalEntries)
     .where(eq(journalEntries.id, input.originalId));
   if (!current || !original) throw new LedgerError("This deposit no longer exists.");
-  if (current.id !== original.id && !(await hasMoneyLine(tx, current.id))) {
-    // Matched while reconciled (see moveDepositToClearing): the deposit was never replaced, so
-    // undoing the match reverses the entry that moved it to the clearing account.
+  if (current.id !== original.id && original.reversedByEntryId === null) {
+    // Matched while reconciled (see moveDepositToClearing): the deposit was never replaced (it
+    // still stands), so undoing the match reverses the entry that moved it to the clearing account.
     await reverseJournalEntry(tx, {
       orgId: input.orgId,
       userId: input.userId,

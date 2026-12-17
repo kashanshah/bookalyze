@@ -1,6 +1,7 @@
 "use client";
 
 import { Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -17,6 +18,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import {
+  removeAmazonAccountAction,
   removeChannelAction,
   setChannelActiveAction,
   setChannelShipsFromStockAction,
@@ -185,5 +187,136 @@ export function RemoveChannel({
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+const counted = (n: number, one: string, many = `${one}s`) =>
+  n ? [`${n.toLocaleString("en")} ${n === 1 ? one : many}`] : [];
+
+/**
+ * Removing an Amazon account connected to the wrong company: every marketplace on it, and
+ * everything brought in for them. Marketplaces don't go one at a time (Amazon would list them
+ * again). While anything of it is in the books, it says what to take out, and where.
+ */
+export function RemoveAmazonAccount({
+  slug,
+  account,
+  blockers,
+  contents,
+}: {
+  slug: string;
+  account: { id: string; name: string; marketplaces: string[]; anyActive: boolean };
+  blockers: { settlements: number; reconciled: number; cogsMonths: number };
+  contents: {
+    orders: number;
+    settlements: number;
+    reviewRequests: number;
+    listingWatches: number;
+    skuLinks: number;
+  };
+}) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [pending, start] = useTransition();
+  const blocked = blockers.settlements + blockers.cogsMonths > 0;
+  const names = new Intl.ListFormat("en", { type: "conjunction" }).format(account.marketplaces);
+  const gone = [
+    ...counted(contents.orders, "order"),
+    ...counted(contents.settlements, "settlement"),
+    ...counted(contents.reviewRequests, "review request"),
+    ...counted(contents.listingWatches, "listing watch", "listing watches"),
+    ...counted(contents.skuLinks, "SKU link"),
+  ];
+  const remove = () =>
+    start(async () => {
+      const result = await removeAmazonAccountAction(slug, account.id);
+      if (!result.ok) return void toast.error(result.message);
+      toast.success("Amazon account removed", {
+        description: "Nothing brought in from it counts anywhere now.",
+      });
+      setOpen(false);
+      router.push(`/o/${slug}/commerce/channels`);
+    });
+  return (
+    <section
+      aria-labelledby="remove-account-heading"
+      className="flex flex-wrap items-start gap-3 rounded-2xl border bg-card px-5 py-5 shadow-xs"
+    >
+      <div className="min-w-0 flex-1 basis-64">
+        <h2 id="remove-account-heading" className="font-semibold">
+          Remove this Amazon account
+        </h2>
+        <p className="text-muted-foreground text-sm">
+          For an account connected to the wrong company. {names || "Its marketplaces"} and
+          everything brought in from them go with it. To stop selling there, switch the marketplace
+          off instead.
+        </p>
+        {blocked ? (
+          <div className="mt-3 grid gap-2 rounded-xl bg-warning/10 px-4 py-3 text-sm">
+            <p className="font-medium">Some of it is in your books. Take that out first:</p>
+            <ul className="grid list-disc gap-1.5 ps-4">
+              {account.anyActive ? (
+                <li>Switch its marketplaces off, so settlements don't post again by themselves.</li>
+              ) : null}
+              {blockers.settlements ? (
+                <li>
+                  <Link
+                    href={`/o/${slug}/commerce/settlements`}
+                    className="font-medium text-primary underline-offset-4 hover:underline"
+                  >
+                    {counted(blockers.settlements, "posted settlement")}
+                  </Link>
+                  : open each one, unmatch its deposit, then choose Take out of books.
+                  {blockers.reconciled
+                    ? ` ${blockers.reconciled} ${blockers.reconciled === 1 ? "has a deposit" : "have deposits"} on a finished bank reconciliation: Take out of books can leave that deposit as it is.`
+                    : ""}
+                </li>
+              ) : null}
+              {blockers.cogsMonths ? (
+                <li>
+                  <Link
+                    href={`/o/${slug}/inventory/cogs`}
+                    className="font-medium text-primary underline-offset-4 hover:underline"
+                  >
+                    {counted(blockers.cogsMonths, "posted cost of goods sold month")}
+                  </Link>
+                  : undo them, newest first.
+                </li>
+              ) : null}
+            </ul>
+          </div>
+        ) : null}
+      </div>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogTrigger asChild>
+          <Button variant="outline" disabled={blocked}>
+            <Trash2 />
+            Remove account
+          </Button>
+        </DialogTrigger>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Remove {account.name}?</DialogTitle>
+            <DialogDescription>
+              {gone.length
+                ? `This deletes ${new Intl.ListFormat("en", { type: "conjunction" }).format(gone)}, with ad spend, stock movements and the saved credentials.`
+                : "This deletes its marketplaces and the saved credentials."}{" "}
+              Your books, products, purchase orders and issued invoices don't change. This can't be
+              undone. Connecting the account again brings back what Amazon still has, but not your
+              listing watches, SKU links or review request history.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+              Keep it
+            </Button>
+            <Button type="button" variant="destructive" onClick={remove} disabled={pending}>
+              {pending ? <Spinner /> : <Trash2 />}
+              Remove account
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </section>
   );
 }

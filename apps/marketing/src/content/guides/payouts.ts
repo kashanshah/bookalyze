@@ -85,7 +85,7 @@ export const PAYOUT_GUIDES: readonly Guide[] = [
         blocks: [
           {
             list: [
-              "**Take out of books** reverses an entry on its own date.",
+              "**Take out of books** reverses an entry on its own date. If an Amazon settlement's deposit is already on a finished bank reconciliation, you can leave the deposit as it is: it stays in the clearing account until you move it.",
               "**Post again** reverses and reposts with the accounts as they are now, keeping a matched deposit matched.",
               "A Noon or eBay month, or a Walmart settlement, that changes after posting shows **Changed since posted**; Post again brings it up to date.",
             ],

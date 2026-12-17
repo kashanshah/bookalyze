@@ -46,7 +46,7 @@ export const MARKETPLACE_GUIDES: readonly Guide[] = [
             tone: "caution",
           },
           {
-            p: "Amazon marketplaces can't be removed (they come from your account); switch them off instead.",
+            p: "Amazon marketplaces come from your account, so they go together: **Remove this Amazon account**, on any of its marketplaces' pages, deletes the account with everything brought in from it, after you take its settlements and cost of goods sold months out of the books. To stop selling in one marketplace, switch it off instead.",
           },
         ],
       },
