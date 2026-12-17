@@ -1,5 +1,6 @@
 export * from "./ads";
 export * from "./amount-fix";
+export * from "./analytics";
 export * from "./api-keys";
 export * from "./attachments";
 export * from "./banking";

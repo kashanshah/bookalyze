@@ -841,6 +841,13 @@
       "when": 1797433276596,
       "tag": "0119_website_orders_api",
       "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1797514010533,
+      "tag": "0120_analytics_settings",
+      "breakpoints": true
     }
   ]
 }

@@ -143,13 +143,14 @@ export const modules: Record<ModuleKey, ModuleManifest> = {
   analytics: {
     key: "analytics",
     label: "Analytics",
-    description: "SKU profitability and alerts.",
+    description:
+      "Which products to keep, fix or stop reordering: each one's warning signs (losing money, low margin or return on cost, slow or old stock) against your own thresholds.",
     basePath: "/analytics",
     phase: "6",
     requires: ["inventory"],
     features: ["analytics.profitability", "analytics.alerts"],
-    nav: [{ label: "Analytics", href: "/analytics" }],
-    status: "coming_soon",
+    nav: [{ label: "Products to act on", href: "/analytics" }],
+    status: "available",
   },
   entity: {
     key: "entity",

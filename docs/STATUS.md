@@ -2398,6 +2398,33 @@ segments lowercase-with-hyphens, or switching will treat them as IDs.
   your warehouse), and returns and losses not yet posted.
 - Tests: core `reorder.test.ts`; db `reorder.test.ts`; e2e "reorder: …".
 
+### Analytics → Products to act on (phase 6, slice 1)
+
+- **What it shows** (`app/o/[slug]/analytics`, feature `analytics.profitability`; the Analytics
+  module is now available, nav "Products to act on"): every marketplace SKU sold in the period,
+  plus every product in stock that sold nothing, with its warning signs, the numbers behind each,
+  and a suggestion: **Discontinue**, **Watch**, **Continue** or **Too early to tell**. Cards at
+  the top count each suggestion and filter the list (`?verdict=`). Period: last 90 days by
+  default, or any report period.
+- **The rules** (core `analytics/sku-flags.ts`, `assessSku`, PLAN.md §3.7): loses money before
+  ads; ads make it lose; margin after ads below the threshold; return on cost (profit after ads ÷
+  product cost) below the threshold; in stock and not selling; more days of stock than the
+  threshold at the reorder planner's pace; oldest unit in stock older than the threshold (FIFO:
+  units shipped but not yet costed come off the oldest lots, `oldestInStock`). Profit signs only
+  once it sold the minimum units and its cost is known. **Discontinue**: loses money before ads,
+  or not selling with old stock, or ads make it lose while its stock is slow or old; anything else
+  flagged is **Watch**.
+- **The data** (`server/sku-analytics.ts`): profit from `productProfit` (Profit by product, same
+  numbers), stock and pace from db `reorderProducts`, lot ages from db `stockLotsByProduct`, SKU →
+  product from `skuProductLinks`. A set (bundle) is judged by the component whose stock lasts
+  longest, and its oldest lot.
+- **Thresholds** (`analytics_settings`, owners and admins, migration `0120_analytics_settings`):
+  lowest margin 10%, lowest return on cost 30%, most days of stock 120, oldest stock 150 days
+  (Amazon's long-term storage starts at 181), 5 units before judging profit.
+- Not yet: return rates (no per-SKU returns data yet), email alerts (`analytics.alerts`), and a
+  weekly digest.
+- Tests: core `sku-flags.test.ts`; db `analytics.test.ts`.
+
 ### Home: "Needs your attention"
 
 - **One list on Home** (`app/o/[slug]/attention.tsx`, streamed in with `Suspense` so Home doesn't
