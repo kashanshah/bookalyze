@@ -5,6 +5,7 @@ import {
   type DocumentWrite,
   documentByToken,
   getDocument,
+  getDocumentRow,
   invoicingDueOrgs,
   markDocumentIssued,
 } from "../invoicing";
@@ -526,8 +527,17 @@ describe("recurring schedules", () => {
     );
     const { id } = await issued();
     expect(
-      await scoped((tx) => linkDocumentToRecurring(tx, { documentId: id, profileId: profile.id })),
+      await scoped((tx) =>
+        linkDocumentToRecurring(tx, {
+          documentId: id,
+          profileId: profile.id,
+          subscription: { frequency: "year", every: 1 },
+        }),
+      ),
     ).toBe(true);
+    const linked = await scoped((tx) => getDocumentRow(tx, id));
+    expect(linked?.data).toMatchObject({ subscription: { frequency: "year", every: 1 } });
+    expect(linked?.storageKey).toBeNull();
     // Already in a schedule: never moved to another.
     expect(
       await scoped((tx) => linkDocumentToRecurring(tx, { documentId: id, profileId: other.id })),

@@ -10,7 +10,11 @@ import {
 } from "@bookalyze/core";
 import { notFound } from "next/navigation";
 import { DocumentEditor } from "@/app/o/[slug]/invoicing/_components/editor";
-import type { EditorData, EditorLine } from "@/app/o/[slug]/invoicing/_components/editor-types";
+import {
+  type EditorData,
+  type EditorLine,
+  REPEAT_OFF,
+} from "@/app/o/[slug]/invoicing/_components/editor-types";
 import { referenceOptions } from "@/lib/reference-options";
 
 export const metadata = { title: "Invoice editor" };
@@ -41,7 +45,13 @@ const line = (patch: Partial<EditorLine> & { key: string }): EditorLine => ({
 export default async function InvoiceEditorDevPage({
   searchParams,
 }: {
-  searchParams: Promise<{ kind?: string; empty?: string; pro?: string; stripe?: string }>;
+  searchParams: Promise<{
+    kind?: string;
+    empty?: string;
+    pro?: string;
+    stripe?: string;
+    repeat?: string;
+  }>;
 }) {
   if (process.env.NODE_ENV === "production" && process.env.EMAIL_DEV_LOG !== "true") notFound();
   const query = await searchParams;
@@ -170,6 +180,11 @@ export default async function InvoiceEditorDevPage({
         ? { mode: "custom", percent: "2", days: "10" }
         : { mode: "default", percent: "", days: "" },
       payNow: true,
+      // `?repeat=subscription` opens the editor with a yearly subscription set up.
+      repeat:
+        query.repeat === "subscription"
+          ? { ...REPEAT_OFF, on: true, collection: "subscription", frequency: "year" }
+          : REPEAT_OFF,
     },
     customers: [
       {

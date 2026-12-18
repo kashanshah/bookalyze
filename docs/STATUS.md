@@ -1814,6 +1814,17 @@ Branch `claude/recurring-subscriptions`. Migration `0124_recurring_subscriptions
   and db `linkDocumentToRecurring` sets its `recurring_profile_id` (only when empty) with a
   `subscription_first` event. Its page then shows the subscription and the tick box; the company
   sends it again. API/MCP: `create_recurring_invoice` `startWithInvoice`.
+- **From the invoice editor** (same branch): an invoice draft has "Repeat this invoice, or make it a
+  subscription" (`data.repeat`, core `readDocumentRepeat`; `editor-repeat.tsx`). Issuing it calls
+  `startScheduleFromIssued` (from `issueDocumentNow`, so the editor, API and Issue and email all
+  get it) before any email, with the invoice as the schedule's first; `data.repeat` is dropped from
+  the issued snapshot. If the schedule can't start, the invoice stays issued and the editor shows why.
+  Copies never repeat.
+- **Price per period:** a subscription's invoices carry `data.subscription` ({frequency, every}: set
+  by `linkDocumentToRecurring`, which also drops the stored PDF, and on each scheduled run), and the
+  render model prints the total as "CA$50.00 / year" (`totals.total`, plus `totals.per` for HTML
+  templates). Drafts preview it from `data.repeat`; the customer's page shows "/ year" beside the
+  amount due.
 - **Not yet:** automatic retries of a declined renewal (the invoice's reminders and Pay now cover
   it), `payment_intent.payment_failed` for payments that fail after Stripe accepted them, telling the
   customer by email when the company cancels, and detaching the card from Stripe on cancel.

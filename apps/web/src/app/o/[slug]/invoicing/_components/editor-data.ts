@@ -18,6 +18,7 @@ import {
   payNowTurnedOff,
   readCustomFieldValues,
   readDocumentEarlyDiscount,
+  readDocumentRepeat,
   readSchedule,
 } from "@bookalyze/core";
 import {
@@ -37,7 +38,7 @@ import { inOrg } from "@/server/accounting";
 import { hasInvoicingPro, type InvoicingContext } from "@/server/invoicing";
 import { loadPreviewContext } from "@/server/invoicing-render";
 import { connectReady } from "@/server/stripe-connect";
-import type { EditorData, EditorValues } from "./editor-types";
+import { type EditorData, type EditorValues, editorRepeat, REPEAT_OFF } from "./editor-types";
 
 /** The editor's values for a stored draft. */
 export function valuesOfDocument(doc: DocumentDetail): EditorValues {
@@ -82,6 +83,7 @@ export function valuesOfDocument(doc: DocumentDetail): EditorValues {
     })),
     earlyDiscount: editorEarlyDiscount(data),
     payNow: !payNowTurnedOff(data),
+    repeat: doc.kind === "invoice" ? editorRepeat(readDocumentRepeat(data)) : REPEAT_OFF,
     paidIntoAccountId: "",
     paidMethod: "card",
     lines: doc.lines.map((l) => {
@@ -174,6 +176,7 @@ export async function loadEditorData(
         schedule: [],
         earlyDiscount: { mode: "default", percent: "", days: "" },
         payNow: true,
+        repeat: REPEAT_OFF,
         lines: [],
         paidIntoAccountId: "",
         paidMethod: "card",

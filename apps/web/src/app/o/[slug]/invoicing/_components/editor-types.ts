@@ -2,6 +2,7 @@ import {
   applyLineNa,
   BUILTIN_TEMPLATE_NAMES,
   type CustomFieldDef,
+  type DocumentRepeat,
   type InvoiceDocumentKind,
   type LineNaColumn,
   type LineType,
@@ -84,11 +85,51 @@ export type EditorValues = {
   earlyDiscount: { mode: "default" | "off" | "custom"; percent: string; days: string };
   /** Payable documents: show the Pay now link (online card payment) when Stripe is connected. */
   payNow: boolean;
+  /** Invoices: repeat it on a schedule (or as a subscription) once it's issued. */
+  repeat: EditorRepeat;
   lines: EditorLine[];
   /** Sales receipts: the bank or cash account it was paid into, and how. */
   paidIntoAccountId: string;
   paidMethod: "bank_transfer" | "card" | "cash" | "cheque" | "other";
 };
+
+export type EditorRepeat = {
+  on: boolean;
+  collection: "invoice" | "subscription";
+  frequency: "week" | "month" | "quarter" | "year";
+  every: string;
+  end: "never" | "after" | "on";
+  count: string;
+  endsOn: string;
+  cancelPolicy: "anytime" | "end_of_term";
+};
+
+/** No repeat: a new draft's, and a copy's. */
+export const REPEAT_OFF: EditorRepeat = {
+  on: false,
+  collection: "invoice",
+  frequency: "month",
+  every: "1",
+  end: "never",
+  count: "12",
+  endsOn: "",
+  cancelPolicy: "anytime",
+};
+
+/** A draft's stored choice, for the editor. */
+export function editorRepeat(stored: DocumentRepeat | null): EditorRepeat {
+  if (!stored) return REPEAT_OFF;
+  return {
+    on: true,
+    collection: stored.collection,
+    frequency: stored.frequency,
+    every: String(stored.every),
+    end: stored.end,
+    count: stored.count ? String(stored.count) : "12",
+    endsOn: stored.endsOn ?? "",
+    cancelPolicy: stored.cancelPolicy,
+  };
+}
 
 export type EditorItem = {
   id: string;
@@ -184,6 +225,18 @@ export function toDocumentInput(v: EditorValues): DocumentInput {
     schedule: v.schedule.length ? v.schedule : [],
     earlyDiscount: v.earlyDiscount,
     payNow: v.payNow,
+    repeat:
+      v.kind === "invoice" && v.repeat.on
+        ? {
+            collection: v.repeat.collection,
+            frequency: v.repeat.frequency,
+            every: Number.parseInt(v.repeat.every, 10) || 1,
+            end: v.repeat.end,
+            count: v.repeat.end === "after" ? Number.parseInt(v.repeat.count, 10) || null : null,
+            endsOn: v.repeat.end === "on" ? v.repeat.endsOn || null : null,
+            cancelPolicy: v.repeat.cancelPolicy,
+          }
+        : null,
     lines: v.lines.map(effectiveLine).map((l) => ({
       type: l.type,
       itemId: l.itemId || null,

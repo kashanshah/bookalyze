@@ -98,7 +98,7 @@ type InvoiceOption = {
 
 const SUBSCRIPTIONS_GUIDE = "https://bookalyze.com/guides/invoicing-subscriptions";
 
-const FREQUENCIES: { value: RecurringFrequency; label: string }[] = [
+export const FREQUENCIES: { value: RecurringFrequency; label: string }[] = [
   { value: "week", label: "Weeks" },
   { value: "month", label: "Months" },
   { value: "quarter", label: "Quarters" },
@@ -848,7 +848,7 @@ function amountFor(
  * A subscription's terms: whether the customer may cancel, and the exact words they'll agree to
  * on the first invoice's page, so the company sees what its customer sees.
  */
-function SubscriptionTermsFields({
+export function SubscriptionTermsFields({
   values,
   locale,
   dates,

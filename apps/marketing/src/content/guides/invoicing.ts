@@ -246,6 +246,10 @@ export const INVOICING_GUIDES: readonly Guide[] = [
             ],
           },
           {
+            note: 'Writing a new invoice? Turn on **Repeat this invoice, or make it a subscription** in the editor, choose **Subscription**, how often and whether they can cancel, then issue it. The subscription starts with that invoice, and its price shows per period, like "CA$50.00 / year".',
+            tone: "tip",
+          },
+          {
             note: "Already sent the first invoice? Open it, choose ··· → **Make it a subscription…** and leave **Start with** that invoice on. It becomes the subscription's first invoice: its page asks the customer to subscribe and pay it, and the schedule carries on from its date. Send it again so they see it.",
             tone: "tip",
           },

@@ -3,6 +3,7 @@ import {
   advanceRecurring,
   buildStatement,
   type CustomerStatement,
+  type DocumentRepeat,
   daysOverdue,
   documentKindInfo,
   type EmailVars,
@@ -91,6 +92,7 @@ import {
   issueDocumentNow,
   logged,
   needsPro,
+  type RepeatOutcome,
   saveDocumentDraft,
   showsBadge,
   today,
@@ -904,7 +906,15 @@ export async function saveRecurring(
         },
       });
       if (first) {
-        if (!(await linkDocumentToRecurring(tx, { documentId: first.id, profileId: saved.id }))) {
+        const linked = await linkDocumentToRecurring(tx, {
+          documentId: first.id,
+          profileId: saved.id,
+          subscription:
+            saved.collection === "subscription"
+              ? { frequency: saved.frequency, every: saved.every }
+              : null,
+        });
+        if (!linked) {
           throw new InvoicingError(
             "That invoice is already part of another schedule.",
             "sourceDocumentId",
@@ -929,6 +939,47 @@ export async function saveRecurring(
   } catch (error) {
     return friendly(error);
   }
+}
+
+/**
+ * An invoice was just issued with "Repeat this invoice": makes the schedule with it as the
+ * first invoice, named after the customer and how often. If it can't (no customer, card
+ * payments not connected…), the invoice stays issued and the reason comes back to show.
+ */
+export async function startScheduleFromIssued(
+  ctx: InvoicingContext,
+  documentId: string,
+  repeat: DocumentRepeat,
+): Promise<RepeatOutcome> {
+  const doc = await inOrg(ctx, (tx) => getDocumentRow(tx, documentId));
+  if (!doc?.contactId) {
+    return { ok: false, message: "It couldn't repeat: the invoice has no customer." };
+  }
+  const contact = await inOrg(ctx, (tx) => getContact(tx, doc.contactId as string));
+  const cadence = recurringLabel(repeat.frequency, repeat.every).toLowerCase();
+  const result = await saveRecurring(ctx, {
+    name: `${contact?.name ?? "Customer"}, ${cadence}`.slice(0, 120),
+    contactId: doc.contactId,
+    sourceDocumentId: doc.id,
+    presetId: null,
+    frequency: repeat.frequency,
+    every: repeat.every,
+    startsOn: doc.issueDate,
+    end: repeat.end,
+    count: repeat.end === "after" ? repeat.count : null,
+    endsOn: repeat.end === "on" ? repeat.endsOn : null,
+    autoSend: true,
+    collection: repeat.collection,
+    cancelPolicy: repeat.cancelPolicy,
+    firstInvoice: true,
+  });
+  if (!result.ok) {
+    return {
+      ok: false,
+      message: `It was issued, but couldn't be set to repeat: ${result.message}`,
+    };
+  }
+  return { ok: true, id: result.id, collection: repeat.collection, nextOn: result.nextOn };
 }
 
 async function recurringRuns(tx: Transaction, id: string): Promise<number> {
@@ -1022,7 +1073,13 @@ export async function runRecurringProfile(
     ? await saveDocumentDraft(ctx, withoutLapsedPro(ctx, values.data), undefined, {
         source: "recurring",
         recurringProfileId: profile.id,
-        data: { recurring: { profileId: profile.id, on } },
+        data: {
+          recurring: { profileId: profile.id, on },
+          // A subscription's invoice prints its price per period ("CA$50.00 / year").
+          ...(profile.collection === "subscription"
+            ? { subscription: { frequency: profile.frequency, every: profile.every } }
+            : {}),
+        },
       })
     : invalid(values.error);
   if (!saved.ok) {

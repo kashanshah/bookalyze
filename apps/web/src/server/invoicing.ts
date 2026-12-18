@@ -34,6 +34,7 @@ import {
   printedCustomFields,
   readCustomFieldValues,
   readDocumentEarlyDiscount,
+  readDocumentRepeat,
   readSchedule,
   resolveSchedule,
   type ScheduleMilestoneInput,
@@ -465,6 +466,9 @@ function applyProExtras(
   // Pay now is on unless turned off here (core `payNowTurnedOff`).
   if (info.payable && !values.payNow) data.payNow = false;
   else delete data.payNow;
+  // "Repeat this invoice": kept on the draft, acted on when it's issued.
+  if (values.kind === "invoice" && values.repeat) data.repeat = values.repeat;
+  else delete data.repeat;
   write.data = data;
   return null;
 }
@@ -772,6 +776,11 @@ function frozenEarlyDiscount(
   return { earlyDiscount: terms ?? { off: true } };
 }
 
+/** What issuing did with the invoice's "Repeat this invoice". */
+export type RepeatOutcome =
+  | { ok: true; id: string; collection: "invoice" | "subscription"; nextOn: string | null }
+  | { ok: false; message: string };
+
 /**
  * Issues a draft: numbers it, freezes what it prints (the company, the customer, the brand, the
  * template), posts it to the books when its kind does, and records it. A sales receipt is paid at
@@ -781,7 +790,14 @@ export async function issueDocumentNow(
   ctx: InvoicingContext,
   id: string,
   input: unknown = {},
-): Promise<InvoicingResult<{ numberText: string; journalEntryId: string | null }>> {
+): Promise<
+  InvoicingResult<{
+    numberText: string;
+    journalEntryId: string | null;
+    /** The schedule its "Repeat this invoice" made (or why it couldn't). */
+    repeat?: RepeatOutcome | null;
+  }>
+> {
   if (!validId(id)) return gone;
   const parsed = issueOptionsSchema.safeParse(input ?? {});
   if (!parsed.success) return invalid(parsed.error);
@@ -816,8 +832,11 @@ export async function issueDocumentNow(
       const printedDoc = printedCustomFields(defs, "document", docValues);
       const printedCustomer = printedCustomFields(defs, "customer", customerValues);
       await freezeLineCustomFields(tx, id, defs);
+      // "Repeat this invoice" is the draft's intent, acted on below; once issued, the invoice
+      // prints its period only if the subscription really starts (`data.subscription`).
+      const { repeat: _repeat, ...headData } = head.data as Record<string, unknown>;
       const data: Record<string, unknown> = {
-        ...head.data,
+        ...headData,
         ...(printedDoc.length ? { customFields: printedDoc } : {}),
         ...(printedCustomer.length ? { customerFields: printedCustomer } : {}),
         seller: {
@@ -875,10 +894,20 @@ export async function issueDocumentNow(
       source: result.document.source,
       template: head.templateId ? "custom" : (head.builtinTemplate ?? "default"),
     });
+    // "Repeat this invoice": the schedule starts now, with this invoice as its first, before
+    // anything is emailed (so the email already asks the customer to subscribe).
+    const repeat =
+      result.document.kind === "invoice" && !head.recurringProfileId
+        ? readDocumentRepeat(head.data)
+        : null;
+    const started = repeat
+      ? await (await import("./invoicing-send")).startScheduleFromIssued(ctx, id, repeat)
+      : null;
     return {
       ok: true,
       numberText: result.document.numberText ?? "",
       journalEntryId: result.journalEntryId,
+      repeat: started,
     };
   } catch (error) {
     return friendly(error);
@@ -1110,6 +1139,8 @@ export async function copyOf(
     earlyDiscount: { mode: "default", percent: "", days: "" },
     // A copy keeps its source's choice about Pay now.
     payNow: !payNowTurnedOff(data),
+    // A copy never repeats on its own.
+    repeat: null,
     lines: lines.map((l) => ({
       type: l.type as LineType,
       itemId: l.itemId,
