@@ -449,7 +449,7 @@ type ConnectSessionJson = {
 };
 
 /** Options that only shape the form: dropped and tried again if Stripe doesn't know one. */
-const COSMETIC_PARAMS = ["wallet_options", "adaptive_pricing"];
+const COSMETIC_PARAMS = ["wallet_options"];
 
 async function postConnectSession(
   account: string,
@@ -500,8 +500,9 @@ async function postConnectSession(
  * On the document's page it's Stripe's embedded form (`ui_mode: "form"`, only the payment
  * fields, drawn in our colours by Stripe.js "endive"); if Stripe refuses that for the account,
  * its full embedded page. Cards only, with Apple Pay and Google Pay: no Link button or
- * "save my information" sign-up, no currency switch (it's paid in the document's currency), and
- * an address only when the card needs one.
+ * "save my information" sign-up, and an address only when the card needs one. The
+ * customer may pay in their own currency (Stripe's Adaptive Pricing, if the account has it on);
+ * the session, its events and the payout stay in the document's currency.
  */
 export async function createConnectCheckoutSession(input: {
   account: string;
@@ -551,7 +552,6 @@ export async function createConnectCheckoutSession(input: {
     payment_method_types: ["card"],
     billing_address_collection: "auto",
     wallet_options: { link: { display: "never" } },
-    adaptive_pricing: { enabled: false },
     expires_at: Math.floor(Date.now() / 1000) + 60 * 60,
   };
 
