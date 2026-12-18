@@ -410,8 +410,20 @@ export const recurringInputSchema = z
     collection: z.enum(["invoice", "subscription"]).default("invoice"),
     /** A subscription's terms: cancel any time, or not before it ends. */
     cancelPolicy: z.enum(["anytime", "end_of_term"]).default("anytime"),
+    /**
+     * A new subscription from an open invoice: that invoice is its first one (the customer
+     * subscribes on its page) and the schedule carries on from the next date.
+     */
+    firstInvoice: z.boolean().default(false),
   })
   .superRefine((v, ctx) => {
+    if (v.firstInvoice && (v.collection !== "subscription" || !v.sourceDocumentId)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["sourceDocumentId"],
+        message: "Only a subscription made from an invoice can start with that invoice.",
+      });
+    }
     if (v.collection === "subscription" && v.cancelPolicy === "end_of_term" && v.end === "never") {
       ctx.addIssue({
         code: "custom",

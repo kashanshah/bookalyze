@@ -97,6 +97,10 @@ export function eventLabel(
       return typeof d.reason === "string" && d.reason
         ? `Subscription payment didn't go through: ${d.reason}`
         : "Subscription payment didn't go through";
+    case "subscription_first":
+      return typeof d.name === "string" && d.name
+        ? `Made the first invoice of the subscription ${d.name}`
+        : "Made the first invoice of a subscription";
     case "subscription_cancelled":
       return d.by === "customer"
         ? "Subscription cancelled by the customer"

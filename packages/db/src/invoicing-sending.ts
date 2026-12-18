@@ -479,6 +479,23 @@ export async function saveSubscriptionCard(
 }
 
 /**
+ * Makes an invoice that already exists the first one of a schedule (a subscription started from
+ * it): its page then asks the customer to subscribe. Only an invoice in no schedule yet; false
+ * otherwise.
+ */
+export async function linkDocumentToRecurring(
+  tx: Transaction,
+  input: { documentId: string; profileId: string },
+): Promise<boolean> {
+  const rows = await tx
+    .update(documents)
+    .set({ recurringProfileId: input.profileId })
+    .where(and(eq(documents.id, input.documentId), isNull(documents.recurringProfileId)))
+    .returning({ id: documents.id });
+  return rows.length === 1;
+}
+
+/**
  * Ends a subscription for good: no more invoices, no more payments. The saved card is forgotten
  * here (it stays on the company's Stripe account). Null when it wasn't a running subscription.
  */

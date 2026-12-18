@@ -1807,6 +1807,13 @@ Branch `claude/recurring-subscriptions`. Migration `0124_recurring_subscriptions
   Features, Pricing and AI invoicing.
 - **Previews:** `/dev/hosted-document?sub=pending|active|term|cancelled` and `/dev/recurring`
   (`?new=subscription`, `&stripe=0`).
+- **Starting from an invoice already sent** (follow-up, branch `claude/subscription-from-invoice`):
+  a new subscription made from an issued, unpaid invoice in no schedule can start with it
+  (`firstInvoice`; on by default from the invoice's "Make it a subscription…"). The schedule starts
+  on that invoice's date, `nextOn` is the run after it (never before today), a count includes it,
+  and db `linkDocumentToRecurring` sets its `recurring_profile_id` (only when empty) with a
+  `subscription_first` event. Its page then shows the subscription and the tick box; the company
+  sends it again. API/MCP: `create_recurring_invoice` `startWithInvoice`.
 - **Not yet:** automatic retries of a declined renewal (the invoice's reminders and Pay now cover
   it), `payment_intent.payment_failed` for payments that fail after Stripe accepted them, telling the
   customer by email when the company cancels, and detaching the card from Stripe on cancel.

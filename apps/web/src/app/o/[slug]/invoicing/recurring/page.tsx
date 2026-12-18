@@ -92,6 +92,9 @@ export default async function RecurringPage({
           contactName: d.contactName,
           total: String(d.total),
           currency: d.currency,
+          issueDate: d.issueDate,
+          // An issued invoice with nothing paid can be the first invoice of a subscription.
+          canStart: ["issued", "sent", "viewed"].includes(d.status) && Number(d.amountPaid) === 0,
         }))}
         presets={options.presets.map((p) => ({ id: p.id, name: p.name }))}
       />
