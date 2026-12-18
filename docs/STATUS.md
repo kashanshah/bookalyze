@@ -1399,10 +1399,12 @@ says card payments are coming); payments are recorded only with `STRIPE_CONNECT_
   page, as before. Cards only (`payment_method_types: ["card"]`, Apple Pay and Google Pay still
   show), address only when needed. Since the first live try: `wallet_options.link.display:
   "never"` (cards-only alone still showed Link and its "save my information" sign-up),
-  `adaptive_pricing.enabled: false` (it offered the customer's currency), and Stripe's embedded
+  Stripe's Adaptive Pricing left as the account has it (the customer may pay in their own
+  currency; on API basil and later the session and its events stay in the document's currency,
+  and a payment in another currency is ignored, `stripe_connect.currency_mismatch`), and Stripe's embedded
   *form* (`ui_mode: "form"`, API endive, Stripe.js endive) in the page's own colours and light or
   dark theme instead of the full embedded page, which stays the fallback if Stripe refuses the
-  form. An option Stripe doesn't know (400 on `wallet_options`/`adaptive_pricing`) is dropped and
+  form. An option Stripe doesn't know (400 on `wallet_options`) is dropped and
   the session made again, so looks never stop a payment. Our domain is listed on each
   connected account (`/v1/payment_method_domains`) on connect, on Refresh and once per server
   start before a customer's first payment, so wallets show in the embedded page.
