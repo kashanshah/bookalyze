@@ -1579,6 +1579,24 @@ right tab; the Stripe Connect start/callback routes now send `?tab=payments`. Ne
 `components/ui/tabs.tsx` (Radix): the pill style of the payout tabs, scrolling sideways on a phone
 with the open tab kept in view. "How to pay you" stays on General because it saves with that form.
 
+### Quick actions on the document lists (2026-12-18)
+
+Branch `claude/invoice-row-actions`. No migration. Every row of Invoices, Quotes and Other
+documents has a "⋯" menu (`_components/document-row-actions.tsx`) beside the row's link, never
+inside it, so opening it never opens the document. It offers what the document's own page does,
+by `allowedActions(kind, status)`: View, Edit (drafts), Download PDF, Copy (on phones, Share) the
+customer's link, Email to the customer / Email it again / Send a reminder (overdue; it opens the
+document's page with its Send form, `?send=1`), Mark as sent, Record a payment (the page's
+`PaymentDialog`), Mark accepted / declined, Duplicate, Turn into… (opens the new draft), Void (the
+page's `VoidForm`, reason required) and Delete draft (a confirm step). Results are toasts. No
+new server logic: the same actions in `invoicing/actions.ts`. A marketplace order's invoice gets
+only View and the PDF; while Invoicing is read-only on the plan (`mayChange`), only viewing.
+Document actions have no role check on the server (any member may), so neither does the menu,
+and none of them needs Invoicing Pro. Customer-link tokens come from `documentShareTokens`
+(db), kept out of `listDocuments` because the API returns its rows as they are. The list's
+columns were narrowed to make room, the issue date shows from 1280px wide (the due date always),
+and the status tabs no longer widen the page past a phone's screen.
+
 ### AI invoicing: invoicing from Claude, ChatGPT and other MCP clients (2026-11-30)
 
 Branch `claude/ai-invoicing`. No migration.

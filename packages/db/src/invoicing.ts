@@ -16,6 +16,7 @@ import {
   isNull,
   lt,
   lte,
+  ne,
   or,
   type SQL,
   sql,
@@ -756,6 +757,22 @@ export async function listDocuments(
       .where(where),
   ]);
   return { rows, total: Number(totals[0]?.n ?? 0) };
+}
+
+/**
+ * The customer-link tokens of issued documents among `ids`, by id (drafts have none). Kept out
+ * of `listDocuments`, whose rows the public API returns as they are.
+ */
+export async function documentShareTokens(
+  tx: Transaction,
+  ids: string[],
+): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const rows = await tx
+    .select({ id: documents.id, shareToken: documents.shareToken })
+    .from(documents)
+    .where(and(inArray(documents.id, ids), ne(documents.status, "draft")));
+  return new Map(rows.flatMap((r) => (r.shareToken ? [[r.id, r.shareToken] as const] : [])));
 }
 
 /** Counts per status for a set of kinds, for list tabs. */
