@@ -46,7 +46,7 @@ const FAQ: Question[] = [
   },
   {
     q: "Is invoicing really free?",
-    a: "Yes. Invoicing is $0 for good, no card required, and so are your books: every kind of document, six templates, email, reminders, recurring invoices and Pay now (with a 1% platform fee on card payments). Every paid plan includes it too. Invoicing Pro ($9 a month on its own, $6 more with Books Pro, and included when you tick Marketplaces, Stock and Review requests) adds your own templates, no badge, no platform fee and the extras for sending a lot of invoices.",
+    a: "Yes. Invoicing is $0 for good, no card required, and so are your books: every kind of document, six templates, email, reminders, recurring invoices, subscriptions and Pay now (with a 1% platform fee on card payments). Every paid plan includes it too. Invoicing Pro ($9 a month on its own, $6 more with Books Pro, and included when you tick Marketplaces, Stock and Review requests) adds your own templates, no badge, no platform fee and the extras for sending a lot of invoices.",
   },
   {
     q: "Can I invoice from ChatGPT or Claude on the free plan?",

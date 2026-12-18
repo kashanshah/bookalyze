@@ -88,7 +88,7 @@ const GROUPS: Group[] = [
   },
   {
     id: "invoicing",
-    pages: ["invoicing", "invoice-templates", "online-payments"],
+    pages: ["invoicing", "invoice-templates", "online-payments", "subscriptions"],
     picture: InvoiceLivePreview,
     icon: FileText,
     title: "Invoicing",
@@ -99,6 +99,7 @@ const GROUPS: Group[] = [
       "Six templates with your brand; your own designs with Invoicing Pro",
       "Email with the PDF, a page per document with view tracking, and reminders",
       "Pay now by card through your own Stripe account",
+      "Subscriptions: customers subscribe once and every invoice pays itself",
       "Any currency, exact totals and the right tax for your country, posted to your books",
       "Create and send invoices from Claude, ChatGPT or Cursor",
     ],

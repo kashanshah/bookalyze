@@ -1,19 +1,36 @@
 "use client";
 
 import {
+  type CancelPolicy,
   firstRecurringOn,
   formatMoney,
+  type RecurringCollection,
   type RecurringFrequency,
   recurringLabel,
   recurringPreview,
+  subscriptionConsentText,
 } from "@bookalyze/core";
-import { CalendarClock, MoreHorizontal, Pause, PencilLine, Play, Plus, Trash2 } from "lucide-react";
+import {
+  ArrowUpRight,
+  CalendarClock,
+  CalendarX,
+  FileText,
+  MoreHorizontal,
+  Pause,
+  PencilLine,
+  Play,
+  Plus,
+  Repeat,
+  Trash2,
+  Infinity as Unlimited,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ChoiceCards } from "@/components/ui/choice-card";
 import { Combobox } from "@/components/ui/combobox";
 import {
   Dialog,
@@ -55,6 +72,14 @@ export type RecurringListRow = {
   currency: string;
   lineCount: number;
   lastInvoice: { id: string; numberText: string | null; total: string; currency: string } | null;
+  /** `subscription`: the customer subscribes once and each invoice is paid with their card. */
+  collection: RecurringCollection;
+  cancelPolicy: CancelPolicy;
+  subscriptionStatus: string | null;
+  cardLabel: string | null;
+  /** YYYY-MM-DD. */
+  cancelledAt: string | null;
+  cancelledBy: string | null;
 };
 
 type Customer = { id: string; name: string; email: string | null };
@@ -66,6 +91,8 @@ type InvoiceOption = {
   total: string;
   currency: string;
 };
+
+const SUBSCRIPTIONS_GUIDE = "https://bookalyze.com/guides/invoicing-subscriptions";
 
 const FREQUENCIES: { value: RecurringFrequency; label: string }[] = [
   { value: "week", label: "Weeks" },
@@ -80,6 +107,9 @@ export function RecurringList({
   locale,
   today,
   startFrom,
+  startAsSubscription = false,
+  cardPayments,
+  companyName,
   rows,
   customers,
   invoices,
@@ -90,6 +120,12 @@ export function RecurringList({
   today: string;
   /** An invoice to start a new schedule from (the document's "Repeat on a schedule"). */
   startFrom: string | null;
+  /** The invoice's "Make it a subscription": the new schedule starts as one. */
+  startAsSubscription?: boolean;
+  /** Stripe takes card payments, so schedules can be subscriptions. */
+  cardPayments: boolean;
+  /** How the company is named on its invoices, for the terms the customer sees. */
+  companyName: string;
   rows: RecurringListRow[];
   customers: Customer[];
   invoices: InvoiceOption[];
@@ -116,9 +152,11 @@ export function RecurringList({
           ? `${row.name} paused`
           : state === "resume"
             ? `${row.name} resumed${"nextOn" in result && result.nextOn ? `; next on ${formatDate(result.nextOn, locale)}` : ""}`
-            : row.runs > 0
-              ? `${row.name} stopped. The invoices it made are kept.`
-              : `${row.name} deleted`,
+            : isRunningSubscription(row)
+              ? `${row.name} cancelled. The customer's card won't be charged again.`
+              : row.runs > 0
+                ? `${row.name} stopped. The invoices it made are kept.`
+                : `${row.name} deleted`,
       );
       setDeleting(null);
       router.refresh();
@@ -143,10 +181,11 @@ export function RecurringList({
           <span className="grid size-11 place-items-center rounded-full bg-primary/10 text-primary">
             <CalendarClock className="size-5" />
           </span>
-          <p className="font-medium">Repeat an invoice on a schedule</p>
+          <p className="font-medium">Repeat an invoice on a schedule, or bill a subscription</p>
           <p className="max-w-md text-muted-foreground text-sm">
             Pick an invoice you&apos;ve already made (or a preset), choose how often, and whether
-            each one is emailed straight away or kept as a draft for you to check.
+            each one is emailed straight away or kept as a draft for you to check. Or make it a
+            subscription: your customer subscribes once by card and every invoice pays itself.
           </p>
           <Button variant="outline" onClick={() => setEditing("new")}>
             Set one up
@@ -159,13 +198,29 @@ export function RecurringList({
               <div className="grid min-w-0 gap-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="truncate font-medium">{row.name}</p>
-                  <StatusBadge status={row.status} />
+                  <StatusBadge
+                    status={row.subscriptionStatus === "cancelled" ? "cancelled" : row.status}
+                  />
+                  {row.collection === "subscription" ? (
+                    <Badge variant="primary">
+                      <Repeat /> Subscription
+                    </Badge>
+                  ) : null}
                 </div>
                 <p className="text-muted-foreground text-sm">
                   {row.contactName ?? "A customer"} ·{" "}
                   {recurringLabel(row.frequency as RecurringFrequency, row.every)}
-                  {row.autoSend ? " · emailed" : " · kept as drafts"}
+                  {row.collection === "subscription"
+                    ? row.cancelPolicy === "anytime"
+                      ? " · customer can cancel any time"
+                      : " · fixed term, customer can't cancel"
+                    : row.autoSend
+                      ? " · emailed"
+                      : " · kept as drafts"}
                 </p>
+                {row.collection === "subscription" ? (
+                  <p className="text-sm">{subscriptionLine(row, locale)}</p>
+                ) : null}
                 <p className="text-sm">
                   {row.status === "active" && row.nextOn ? (
                     <>
@@ -184,7 +239,7 @@ export function RecurringList({
                     <span className="text-muted-foreground">
                       Paused. Resume it to carry on from the next date.
                     </span>
-                  ) : (
+                  ) : row.subscriptionStatus === "cancelled" ? null : (
                     <span className="text-muted-foreground">Finished.</span>
                   )}
                 </p>
@@ -245,7 +300,12 @@ export function RecurringList({
                       className="text-destructive focus:text-destructive"
                       onSelect={() => setDeleting(row)}
                     >
-                      <Trash2 /> {row.runs > 0 ? "Stop for good…" : "Delete…"}
+                      <Trash2 />{" "}
+                      {isRunningSubscription(row)
+                        ? "Cancel subscription…"
+                        : row.runs > 0
+                          ? "Stop for good…"
+                          : "Delete…"}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -266,6 +326,9 @@ export function RecurringList({
           customers={customers}
           invoices={invoices}
           presets={presets}
+          cardPayments={cardPayments}
+          companyName={companyName}
+          asSubscription={editing === "new" && startAsSubscription}
           onClose={() => {
             setEditing(null);
             if (startFrom) router.replace(`${base}/recurring`);
@@ -277,14 +340,18 @@ export function RecurringList({
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {deleting && deleting.runs > 0
-                ? `Stop ${deleting.name}?`
-                : `Delete ${deleting?.name}?`}
+              {deleting && isRunningSubscription(deleting)
+                ? `Cancel ${deleting.name}?`
+                : deleting && deleting.runs > 0
+                  ? `Stop ${deleting.name}?`
+                  : `Delete ${deleting?.name}?`}
             </DialogTitle>
             <DialogDescription>
-              {deleting && deleting.runs > 0
-                ? "No more invoices will be made. The ones it already made stay as they are, and the schedule stays listed as finished."
-                : "No invoices will be made. This can't be undone."}
+              {deleting && isRunningSubscription(deleting)
+                ? `${deleting.contactName ?? "The customer"}'s card won't be charged again and no more invoices will be made. Invoices already made stay as they are. Their invoice pages will say you ended it; let them know too. This can't be undone.`
+                : deleting && deleting.runs > 0
+                  ? "No more invoices will be made. The ones it already made stay as they are, and the schedule stays listed as finished."
+                  : "No invoices will be made. This can't be undone."}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -296,7 +363,11 @@ export function RecurringList({
               disabled={pending}
               onClick={() => deleting && act(deleting, "delete")}
             >
-              {deleting && deleting.runs > 0 ? "Stop it" : "Delete"}
+              {deleting && isRunningSubscription(deleting)
+                ? "Cancel subscription"
+                : deleting && deleting.runs > 0
+                  ? "Stop it"
+                  : "Delete"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -305,9 +376,35 @@ export function RecurringList({
   );
 }
 
+function isRunningSubscription(row: RecurringListRow): boolean {
+  return (
+    row.collection === "subscription" &&
+    row.subscriptionStatus === "active" &&
+    row.status !== "ended"
+  );
+}
+
+/** Where a subscription stands, for the company. */
+function subscriptionLine(row: RecurringListRow, locale: string): string {
+  if (row.subscriptionStatus === "cancelled") {
+    const on = row.cancelledAt ? ` on ${formatDate(row.cancelledAt, locale)}` : "";
+    return row.cancelledBy === "customer"
+      ? `Cancelled by the customer${on}.`
+      : `Cancelled by you${on}.`;
+  }
+  if (row.subscriptionStatus === "active") {
+    return `Subscribed${row.cardLabel ? `, paying with ${row.cardLabel}` : ""}. Each invoice is paid automatically.`;
+  }
+  if (row.status === "ended") return "Finished before the customer subscribed.";
+  return row.runs > 0
+    ? "Waiting for the customer to subscribe on their invoice page."
+    : "The customer subscribes on the first invoice's page.";
+}
+
 function StatusBadge({ status }: { status: string }) {
   if (status === "active") return <Badge variant="success">Running</Badge>;
   if (status === "paused") return <Badge variant="warning">Paused</Badge>;
+  if (status === "cancelled") return <Badge variant="secondary">Cancelled</Badge>;
   return <Badge variant="secondary">Finished</Badge>;
 }
 
@@ -321,6 +418,9 @@ function ScheduleDialog({
   customers,
   invoices,
   presets,
+  cardPayments,
+  companyName,
+  asSubscription = false,
   onClose,
 }: {
   slug: string;
@@ -331,6 +431,9 @@ function ScheduleDialog({
   customers: Customer[];
   invoices: InvoiceOption[];
   presets: { id: string; name: string }[];
+  cardPayments: boolean;
+  companyName: string;
+  asSubscription?: boolean;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -352,7 +455,11 @@ function ScheduleDialog({
     count: row?.remaining !== null && row?.remaining !== undefined ? String(row.remaining) : "12",
     endsOn: row?.endsOn ?? "",
     autoSend: row?.autoSend ?? true,
+    collection: (row?.collection ??
+      (asSubscription ? "subscription" : "invoice")) as RecurringCollection,
+    cancelPolicy: (row?.cancelPolicy ?? "anytime") as CancelPolicy,
   }));
+  const subscribed = row?.collection === "subscription" && row.subscriptionStatus === "active";
   const set = <K extends keyof typeof values>(key: K, value: (typeof values)[K]) =>
     setValues((v) => ({ ...v, [key]: value }));
 
@@ -372,6 +479,25 @@ function ScheduleDialog({
         4,
       )
     : [];
+  // Every run, for a subscription's terms ("until 1 Oct 2027 (11 more payments)").
+  const allDates =
+    validStart && values.collection === "subscription"
+      ? recurringPreview(
+          {
+            startsOn: values.startsOn,
+            frequency: values.frequency,
+            every,
+            endsOn: values.end === "on" && values.endsOn ? values.endsOn : null,
+            remaining:
+              values.end === "after" ? Math.max(0, Number.parseInt(values.count, 10) || 0) : null,
+          },
+          firstRecurringOn(
+            { startsOn: values.startsOn, frequency: values.frequency, every },
+            today,
+          ),
+          values.end === "never" ? 2 : 2000,
+        )
+      : [];
 
   const sourceOptions = [
     ...(row ? [{ value: "", label: "Keep what it bills now" }] : []),
@@ -421,6 +547,8 @@ function ScheduleDialog({
                       : null,
                   endsOn: values.end === "on" ? values.endsOn : null,
                   autoSend: values.autoSend,
+                  collection: values.collection,
+                  cancelPolicy: values.cancelPolicy,
                 },
                 row?.id ?? null,
               );
@@ -518,7 +646,7 @@ function ScheduleDialog({
                 onChange={(e) => set("startsOn", e.target.value)}
               />
             </Field>
-            <Field label="Ends" htmlFor="rec-end">
+            <Field label="Ends" htmlFor="rec-end" error={errors.end}>
               <Combobox
                 id="rec-end"
                 options={[
@@ -559,11 +687,64 @@ function ScheduleDialog({
             )}
           </div>
 
+          <div className="grid gap-2">
+            <p className="font-medium text-sm">How does the customer pay?</p>
+            <ChoiceCards
+              name="rec-collection"
+              value={values.collection}
+              onChange={(v) => set("collection", v as RecurringCollection)}
+              choices={[
+                {
+                  value: "invoice",
+                  label: "They pay each invoice",
+                  description:
+                    "Each invoice goes out with your payment details (and a Pay now button if you take cards).",
+                  icon: <FileText />,
+                },
+                {
+                  value: "subscription",
+                  label: "Subscription",
+                  description: cardPayments
+                    ? "They subscribe once on the first invoice, by card. After that each invoice is paid automatically and they get a receipt."
+                    : "Paid by card automatically. Connect Stripe in Settings → Payments to offer it.",
+                  icon: <Repeat />,
+                },
+              ]}
+            />
+            {errors.collection ? (
+              <p className="text-destructive text-sm">{errors.collection}</p>
+            ) : null}
+            <a
+              href={SUBSCRIPTIONS_GUIDE}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 justify-self-start text-muted-foreground text-xs hover:text-foreground"
+            >
+              How subscriptions work
+              <ArrowUpRight className="size-3" />
+            </a>
+          </div>
+
+          {values.collection === "subscription" ? (
+            <SubscriptionTermsFields
+              values={values}
+              locale={locale}
+              dates={allDates}
+              companyName={companyName}
+              amount={amountFor(values.source, row, invoices, locale)}
+              subscribed={subscribed}
+              errors={errors}
+              onPolicy={(p) => set("cancelPolicy", p)}
+            />
+          ) : null}
+
           <div className="flex items-center justify-between gap-4 rounded-xl border p-3">
             <Label htmlFor="rec-send" className="grid gap-0.5 font-normal">
               <span>Email each invoice to the customer</span>
               <span className="text-muted-foreground text-xs">
-                Otherwise it&apos;s issued and waits for you to send it.
+                {values.collection === "subscription"
+                  ? "Until they subscribe. After that they get a receipt for each payment instead; if a payment doesn't go through, the invoice is emailed so they can pay it."
+                  : "Otherwise it's issued and waits for you to send it."}
               </span>
             </Label>
             <Switch
@@ -602,5 +783,111 @@ function ScheduleDialog({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** What each payment is: the invoice or schedule it copies, or the invoice's total in words. */
+function amountFor(
+  source: string,
+  row: RecurringListRow | null,
+  invoices: InvoiceOption[],
+  locale: string,
+): string {
+  const [kind, id] = source.split(":");
+  const doc = kind === "doc" ? invoices.find((i) => i.id === id) : null;
+  if (doc) return formatMoney(doc.total, doc.currency, locale);
+  if (!source && row?.lastInvoice) {
+    return formatMoney(row.lastInvoice.total, row.lastInvoice.currency, locale);
+  }
+  return "the invoice total";
+}
+
+/**
+ * A subscription's terms: whether the customer may cancel, and the exact words they'll agree to
+ * on the first invoice's page, so the company sees what its customer sees.
+ */
+function SubscriptionTermsFields({
+  values,
+  locale,
+  dates,
+  companyName,
+  amount,
+  subscribed,
+  errors,
+  onPolicy,
+}: {
+  values: {
+    frequency: RecurringFrequency;
+    every: string;
+    end: "never" | "after" | "on";
+    cancelPolicy: CancelPolicy;
+  };
+  locale: string;
+  /** Every date the schedule runs on (just the first two when it never ends). */
+  dates: string[];
+  companyName: string;
+  amount: string;
+  /** The customer already agreed: their terms can't be made stricter. */
+  subscribed: boolean;
+  errors: Record<string, string>;
+  onPolicy: (policy: CancelPolicy) => void;
+}) {
+  const every = Math.max(1, Math.min(52, Number.parseInt(values.every, 10) || 1));
+  // After the first invoice (paid when they subscribe): how many more, and the last one's date.
+  const last = dates.at(-1);
+  const shown = subscriptionConsentText({
+    company: companyName,
+    amount,
+    frequency: values.frequency,
+    every,
+    policy: values.cancelPolicy,
+    end:
+      values.end !== "never" && last && dates.length > 1
+        ? { lastOn: formatDate(last, locale), payments: dates.length - 1 }
+        : null,
+  });
+  return (
+    <div className="grid gap-3">
+      <div className="grid gap-2">
+        <p className="font-medium text-sm">Can the customer cancel?</p>
+        <ChoiceCards
+          name="rec-cancel"
+          value={values.cancelPolicy}
+          onChange={(v) => {
+            if (!(subscribed && v === "end_of_term" && values.cancelPolicy === "anytime")) {
+              onPolicy(v as CancelPolicy);
+            }
+          }}
+          choices={[
+            {
+              value: "anytime",
+              label: "Yes, any time",
+              description:
+                "Every invoice page has a Cancel subscription button. Cancelling stops future payments; nothing already paid is refunded.",
+              icon: <Unlimited />,
+            },
+            {
+              value: "end_of_term",
+              label: "No, not before it ends",
+              description: subscribed
+                ? "They subscribed on terms that let them cancel any time, so this can't change now."
+                : "A fixed term: choose when it ends above. Their invoice pages say it can't be cancelled before then and to contact you.",
+              icon: <CalendarX />,
+            },
+          ]}
+        />
+        {errors.cancelPolicy ? (
+          <p className="text-destructive text-sm">{errors.cancelPolicy}</p>
+        ) : null}
+      </div>
+      <div className="grid gap-1 rounded-xl bg-muted/50 p-3 text-sm">
+        <p className="font-medium">What your customer agrees to</p>
+        <p className="text-muted-foreground leading-relaxed">“{shown}”</p>
+        <p className="text-muted-foreground text-xs">
+          They tick this on the first invoice&apos;s page, then pay it by card. Bookalyze keeps it
+          as the record of their agreement.
+        </p>
+      </div>
+    </div>
   );
 }

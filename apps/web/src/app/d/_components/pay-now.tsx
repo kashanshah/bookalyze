@@ -1,6 +1,6 @@
 "use client";
 
-import { CreditCard, Lock } from "lucide-react";
+import { CreditCard, Lock, Repeat } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { EmbeddedCheckout } from "@/components/stripe/embedded-checkout";
@@ -26,14 +26,22 @@ export function PayNow({
   amount,
   open = false,
   preview = false,
+  subscribe = null,
 }: {
   token: string;
   amount: string;
   open?: boolean;
   preview?: boolean;
+  /**
+   * The invoice belongs to a subscription: paying it keeps the card for the next invoices, so
+   * the customer ticks the terms (`consentText`) first. `first` until they've subscribed.
+   */
+  subscribe?: { consentText: string; first: boolean } | null;
 }) {
   const [form, setForm] = useState<Form | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [agreed, setAgreed] = useState(false);
+  const self = useRef<HTMLDivElement>(null);
   const [pending, start] = useTransition();
   const box = useRef<HTMLDivElement>(null);
   // The form follows the page's light or dark look, live.
@@ -42,9 +50,13 @@ export function PayNow({
 
   const begin = () => {
     if (preview) return;
+    if (subscribe && !agreed) {
+      setMessage("Tick the box to agree to the subscription first.");
+      return;
+    }
     setMessage(null);
     start(async () => {
-      const result = await startPaymentFromLinkAction(token);
+      const result = await startPaymentFromLinkAction(token, { agreed: Boolean(subscribe) });
       if (!result.ok) {
         setMessage(result.message);
       } else if ("embedded" in result) {
@@ -64,7 +76,9 @@ export function PayNow({
     const url = new URL(window.location.href);
     url.searchParams.delete("pay");
     window.history.replaceState(null, "", url);
-    begin();
+    // A subscription waits for the customer to read and tick the terms.
+    if (subscribe) self.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    else begin();
   }, [open]);
 
   useEffect(() => {
@@ -74,7 +88,9 @@ export function PayNow({
   if (form) {
     return (
       <div ref={box} className="grid scroll-mt-4 gap-2">
-        <h2 className="font-medium text-sm">Pay {amount}</h2>
+        <h2 className="font-medium text-sm">
+          {subscribe?.first ? `Subscribe: pay ${amount} today` : `Pay ${amount}`}
+        </h2>
         {form.ui === "elements" ? (
           <PayNowForm
             publishableKey={form.publishableKey}
@@ -104,10 +120,36 @@ export function PayNow({
   }
 
   return (
-    <div className="grid gap-2">
-      <Button size="lg" className="w-full" onClick={begin} disabled={pending}>
-        <CreditCard />
-        {pending ? "Opening the card form…" : `Pay ${amount}`}
+    <div ref={self} className="grid min-w-0 scroll-mt-4 gap-2">
+      {subscribe ? (
+        <label className="flex cursor-pointer gap-3 rounded-xl border p-3 text-sm leading-relaxed has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/30">
+          <input
+            type="checkbox"
+            checked={agreed}
+            onChange={(e) => {
+              setAgreed(e.target.checked);
+              if (e.target.checked) setMessage(null);
+            }}
+            className="mt-1 size-4 shrink-0 accent-primary"
+          />
+          <span className="min-w-0">{subscribe.consentText}</span>
+        </label>
+      ) : null}
+      <Button
+        size="lg"
+        // Long labels ("Subscribe and pay CA$12,140.43") wrap instead of widening the card.
+        className="h-auto min-h-10 w-full whitespace-normal text-balance py-2"
+        onClick={begin}
+        disabled={pending || (Boolean(subscribe) && !agreed && !preview)}
+      >
+        {subscribe ? <Repeat /> : <CreditCard />}
+        {pending
+          ? "Opening the card form…"
+          : subscribe?.first
+            ? `Subscribe and pay ${amount}`
+            : subscribe
+              ? `Pay ${amount} and keep this card`
+              : `Pay ${amount}`}
       </Button>
       {message ? (
         <p role="alert" className="text-center text-destructive text-sm">

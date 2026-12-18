@@ -6,6 +6,7 @@ import { FREE_VS_PAID_INVOICING_SOFTWARE } from "./free-vs-paid-invoicing-softwa
 import { GET_PAID_FASTER } from "./get-paid-faster";
 import { HOW_TO_CREATE_INVOICES_WITH_AI_AGENTS } from "./how-to-create-invoices-with-ai-agents";
 import { INTRODUCING_INVOICING } from "./introducing-invoicing";
+import { INTRODUCING_SUBSCRIPTIONS } from "./introducing-subscriptions";
 import { INVOICING_WITH_CLAUDE } from "./invoicing-with-claude";
 import { KAZOMO_CUSTOMER_STORY } from "./kazomo-customer-story";
 import { SHOPIFY_AND_WOOCOMMERCE_ORDERS } from "./shopify-and-woocommerce-orders";
@@ -16,6 +17,7 @@ export type { Post } from "./types";
 
 /** Every post, newest first. */
 export const POSTS: readonly Post[] = [
+  INTRODUCING_SUBSCRIPTIONS,
   FREE_BOOKKEEPING_SOFTWARE,
   SHOPIFY_AND_WOOCOMMERCE_ORDERS,
   KAZOMO_CUSTOMER_STORY,

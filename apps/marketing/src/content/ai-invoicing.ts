@@ -57,6 +57,10 @@ export const PROMPTS: readonly { ask: string; tool: string }[] = [
     ask: "Invoice Cedar Bookkeeping 450 on the 1st of every month for a year.",
     tool: "create_recurring_invoice",
   },
+  {
+    ask: "Make Harbour Studio's care plan a monthly subscription they can cancel any time.",
+    tool: "create_recurring_invoice",
+  },
   { ask: "Who owes me money, and how late is it?", tool: "ar_aging" },
   { ask: "Email Harbour Studio a statement for this year.", tool: "send_customer_statement" },
   { ask: "Void INV-0041, it went out twice.", tool: "void_document" },

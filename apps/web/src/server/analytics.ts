@@ -23,6 +23,9 @@ export type ProductEvent =
   | "document_pdf_downloaded"
   | "invoice_payment_recorded"
   | "invoice_paid_online"
+  /** A customer subscribed on a recurring schedule's invoice page, or a subscription ended. */
+  | "subscription_started"
+  | "subscription_cancelled"
   | "plan_checkout_started"
   | "plan_started_free"
   | "plan_changed"

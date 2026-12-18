@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import type { HostedView } from "@/server/invoicing-hosted";
 import { PayNow } from "./pay-now";
 import { QuoteAnswer } from "./quote-answer";
+import { SubscriptionPanel } from "./subscription-panel";
 import { ViewBeacon } from "./view-beacon";
 
 const STATE: Record<
@@ -171,12 +172,29 @@ export function HostedDocumentView({
             </div>
           ) : null}
 
+          {view.subscription ? (
+            <SubscriptionPanel
+              token={view.token}
+              subscription={view.subscription}
+              companyName={view.company.name}
+              preview={preview}
+            />
+          ) : null}
+
           {view.payNow && !justPaid ? (
             <PayNow
               token={view.token}
               amount={view.payAmount ?? view.amount}
               open={payReturn === "open"}
               preview={preview}
+              subscribe={
+                view.subscription?.consentText
+                  ? {
+                      consentText: view.subscription.consentText,
+                      first: view.subscription.status === "pending",
+                    }
+                  : null
+              }
             />
           ) : null}
 
@@ -267,7 +285,9 @@ function payNoticeFor(payReturn: PayReturn, view: HostedView): Notice | null {
         : {
             tone: "good",
             icon: CheckCircle2,
-            text: "Thank you, your payment went through. It can take a minute to show here, and a receipt is on its way.",
+            text: view.subscription?.consentText
+              ? "Thank you, your payment went through and your card is saved for this subscription. It can take a minute to show here, and a receipt is on its way."
+              : "Thank you, your payment went through. It can take a minute to show here, and a receipt is on its way.",
           };
     case "cancelled":
       return view.payNow

@@ -347,6 +347,27 @@ export const recurringProfiles = pgTable(
     autoSend: boolean("auto_send").notNull().default(true),
     status: text("status").notNull().default("active"),
     lastRunAt: timestamp("last_run_at", { withTimezone: true }),
+    /**
+     * How the customer pays: each invoice themselves (`invoice`), or as a subscription
+     * (`subscription`): they agree once on the first invoice's page, paying it by card, and each
+     * later invoice is paid with that saved card.
+     */
+    collection: text("collection").notNull().default("invoice"),
+    /** A subscription's terms: the customer may cancel `anytime`, or not before it ends. */
+    cancelPolicy: text("cancel_policy").notNull().default("anytime"),
+    /** A subscription's side: waiting for the customer, subscribed, or cancelled. */
+    subscriptionStatus: text("subscription_status"),
+    /** The saved card, on the company's connected Stripe account. */
+    stripeCustomerId: text("stripe_customer_id"),
+    stripePaymentMethodId: text("stripe_payment_method_id"),
+    /** "Visa ending 4242". */
+    cardLabel: text("card_label"),
+    subscribedAt: timestamp("subscribed_at", { withTimezone: true }),
+    /** What the customer agreed to, when, and on which invoice. */
+    consent: jsonb("consent").$type<{ text: string; at: string; documentId: string | null }>(),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    /** `customer` (from an invoice page) or `company`. */
+    cancelledBy: text("cancelled_by"),
     createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
@@ -370,6 +391,22 @@ export const recurringProfiles = pgTable(
     check("recurring_profiles_every_valid", sql`${t.every} between 1 and 52`),
     check("recurring_profiles_status_valid", sql`${t.status} in ('active', 'paused', 'ended')`),
     check("recurring_profiles_remaining_valid", sql`${t.remaining} is null or ${t.remaining} >= 0`),
+    check(
+      "recurring_profiles_collection_valid",
+      sql`${t.collection} in ('invoice', 'subscription')`,
+    ),
+    check(
+      "recurring_profiles_cancel_policy_valid",
+      sql`${t.cancelPolicy} in ('anytime', 'end_of_term')`,
+    ),
+    check(
+      "recurring_profiles_subscription_status_valid",
+      sql`${t.subscriptionStatus} is null or ${t.subscriptionStatus} in ('pending', 'active', 'cancelled')`,
+    ),
+    check(
+      "recurring_profiles_cancelled_by_valid",
+      sql`${t.cancelledBy} is null or ${t.cancelledBy} in ('customer', 'company')`,
+    ),
     tenantIsolationPolicy("recurring_profiles", t.organizationId),
   ],
 );

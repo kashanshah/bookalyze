@@ -519,6 +519,12 @@ export async function createConnectCheckoutSession(input: {
   description: string | null;
   customerEmail: string | null;
   metadata: Record<string, string>;
+  /**
+   * A subscription's payment: the card is kept on the connected account for the next invoices
+   * (`setup_future_usage: off_session`), on the customer it already has there or a new one.
+   * `terms` is what the customer agreed to, shown again above Stripe's own Pay button.
+   */
+  saveCard?: { customer: string | null; terms: string };
   /** On the document's own page (returns a client secret), or on Stripe's (returns a URL). */
   page:
     | { embedded: true; returnUrl: string }
@@ -546,11 +552,17 @@ export async function createConnectCheckoutSession(input: {
         },
       },
     ],
-    ...(input.customerEmail ? { customer_email: input.customerEmail } : {}),
+    ...(input.saveCard?.customer
+      ? { customer: input.saveCard.customer }
+      : {
+          ...(input.customerEmail ? { customer_email: input.customerEmail } : {}),
+          ...(input.saveCard ? { customer_creation: "always" } : {}),
+        }),
     payment_intent_data: {
       ...(input.applicationFeeMinor > 0n
         ? { application_fee_amount: input.applicationFeeMinor.toString() }
         : {}),
+      ...(input.saveCard ? { setup_future_usage: "off_session" } : {}),
       description: input.productName,
       metadata: input.metadata,
     },
@@ -599,6 +611,10 @@ export async function createConnectCheckoutSession(input: {
       {
         ...base,
         payment_method_types: ["card"],
+        // Stripe's own page shows the terms above its Pay button (our form shows them itself).
+        ...(input.saveCard
+          ? { custom_text: { submit: { message: input.saveCard.terms.slice(0, 1200) } } }
+          : {}),
         ...(input.page.embedded
           ? { ui_mode: "embedded", return_url: input.page.returnUrl }
           : { success_url: input.page.successUrl, cancel_url: input.page.cancelUrl }),
@@ -689,6 +705,144 @@ export async function getConnectedPaymentIntent(account: string, paymentIntentId
     CONNECT_VERSION,
     account,
   );
+}
+
+/** The card a PaymentIntent was paid with, and the customer it's kept on (for subscriptions). */
+export async function getConnectedPaymentCard(account: string, paymentIntentId: string) {
+  const pi = await call<{
+    id: string;
+    customer: string | { id: string } | null;
+    payment_method: {
+      id: string;
+      customer?: string | { id: string } | null;
+      card?: { brand?: string; last4?: string } | null;
+    } | null;
+  }>(
+    "GET",
+    `/v1/payment_intents/${encodeURIComponent(paymentIntentId)}`,
+    { expand: ["payment_method"] },
+    CONNECT_VERSION,
+    account,
+  );
+  const idOf = (v: string | { id: string } | null | undefined) =>
+    typeof v === "string" ? v : (v?.id ?? null);
+  const pm = pi.payment_method;
+  return {
+    customer: idOf(pi.customer) ?? idOf(pm?.customer),
+    paymentMethod: pm?.id ?? null,
+    brand: pm?.card?.brand ?? null,
+    last4: pm?.card?.last4 ?? null,
+  };
+}
+
+export type SavedCardCharge =
+  | { status: "succeeded" | "processing"; paymentIntentId: string }
+  | { status: "failed"; paymentIntentId: string | null; message: string; code: string | null };
+
+/**
+ * Charges a subscription's saved card for one invoice, while the customer is away
+ * (`off_session`), on the company's connected account with the platform fee. Stripe's
+ * `payment_intent.succeeded` then records it like any Pay now payment (same metadata). A decline,
+ * or a bank asking the customer to confirm, comes back as `failed` with Stripe's own words.
+ */
+export async function chargeSavedCard(input: {
+  account: string;
+  customer: string;
+  paymentMethod: string;
+  currency: string;
+  amountMinor: bigint;
+  applicationFeeMinor: bigint;
+  description: string;
+  metadata: Record<string, string>;
+  idempotencyKey: string;
+}): Promise<SavedCardCharge> {
+  const key = stripeKey();
+  if (!key) throw new StripeError("Card payments aren't set up.");
+  const base = env().STRIPE_API_URL ?? "https://api.stripe.com";
+  const params = {
+    amount: input.amountMinor.toString(),
+    currency: input.currency.toLowerCase(),
+    customer: input.customer,
+    payment_method: input.paymentMethod,
+    payment_method_types: ["card"],
+    off_session: "true",
+    confirm: "true",
+    description: input.description,
+    metadata: input.metadata,
+    ...(input.applicationFeeMinor > 0n
+      ? { application_fee_amount: input.applicationFeeMinor.toString() }
+      : {}),
+  };
+  const response = await fetch(`${base}/v1/payment_intents`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "Stripe-Version": CONNECT_VERSION,
+      "Stripe-Account": input.account,
+      "Idempotency-Key": input.idempotencyKey,
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: formEncode(params).toString(),
+    cache: "no-store",
+    signal: AbortSignal.timeout(30_000),
+  }).catch((error: unknown) => {
+    logError("stripe.unreachable", error, { path: "/v1/payment_intents", account: input.account });
+    throw new StripeError("Stripe couldn't be reached. Try again in a minute.");
+  });
+  const json = (await response.json().catch(() => null)) as {
+    id?: string;
+    status?: string;
+    error?: {
+      type?: string;
+      code?: string;
+      decline_code?: string;
+      message?: string;
+      payment_intent?: { id?: string };
+    };
+  } | null;
+  if (response.ok && json?.id) {
+    if (json.status === "succeeded" || json.status === "processing") {
+      return { status: json.status, paymentIntentId: json.id };
+    }
+    return {
+      status: "failed",
+      paymentIntentId: json.id,
+      code: json.status ?? null,
+      message: "The bank asked the customer to confirm this payment.",
+    };
+  }
+  // 402: the card was declined or needs the customer (Stripe's message is written for people).
+  if (response.status === 402 && json?.error) {
+    return {
+      status: "failed",
+      paymentIntentId: json.error.payment_intent?.id ?? null,
+      code: json.error.decline_code ?? json.error.code ?? null,
+      message:
+        json.error.code === "authentication_required"
+          ? "The bank asked the customer to confirm this payment."
+          : (json.error.message ?? "The card was declined."),
+    };
+  }
+  logError(
+    "stripe.saved_card_failed",
+    new Error(json?.error?.message ?? `HTTP ${response.status}`),
+    {
+      account: input.account,
+      status: response.status,
+      stripeError: json?.error?.code ?? json?.error?.type,
+    },
+  );
+  // A Stripe hiccup (5xx, rate limit): not the customer's card. The idempotency key makes a later
+  // try safe.
+  if (response.status >= 500 || response.status === 429) {
+    throw new StripeError("Stripe couldn't take the payment just now.", response.status);
+  }
+  return {
+    status: "failed",
+    paymentIntentId: null,
+    code: json?.error?.code ?? null,
+    message: "The saved card couldn't be charged.",
+  };
 }
 
 /** Connect's OAuth host (connect.stripe.com), or the tests' stand-in. */

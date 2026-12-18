@@ -17,7 +17,11 @@ Cursor, Copilot…).
     security@amazon.com within 24 hours): [`docs/SECURITY.md`](SECURITY.md).
   - The public site, pricing, billing and support tickets (in progress): [`docs/GROWTH-PLAN.md`](GROWTH-PLAN.md).
 
-_Last updated: 2026-12-16, free books (branch `claude/free-books`, plan in
+_Last updated: 2026-12-18, subscriptions on recurring schedules (branch
+`claude/recurring-subscriptions`): a schedule can be a subscription, which the customer starts on the
+first invoice's page by agreeing to clear terms and paying by card; later invoices are paid with the
+saved card, and the company chooses whether the customer can cancel (see "Invoicing: subscriptions
+on recurring schedules" below). Before that, 2026-12-16, free books (branch `claude/free-books`, plan in
 [`docs/FREE-BOOKS.md`](FREE-BOOKS.md)): the free plan is now invoicing **and** books for one
 person, no card (Accounting and Banking: transactions, statement uploads, reconciliation, reports,
 export, MCP). The $9 `books` part is now "Books Pro": the new plan-only module `books_pro`
@@ -1755,6 +1759,60 @@ Branch `claude/pay-now-toggle`. No migration: an invoice that turns it off keeps
 - Copies and conversions keep the choice. API/MCP `payNow` is optional and defaults to on, like
   `earlyDiscount` (an update that leaves it out turns it back on).
 - **Dev preview:** `/dev/invoice-editor?stripe=0` shows the not-connected hint.
+
+### Invoicing: subscriptions on recurring schedules (2026-12-18)
+
+Branch `claude/recurring-subscriptions`. Migration `0124_recurring_subscriptions` (new columns on
+`recurring_profiles`, all defaulted, so existing schedules are unchanged).
+
+- **What it is:** a recurring schedule's "How does the customer pay?" is **They pay each invoice**
+  (as before) or **Subscription**. A subscription needs Stripe connected and active. The customer
+  subscribes on the first invoice's page: they tick the terms (core `subscriptionConsentText`: the
+  amount today, then the amount and cadence, until when, and whether they can cancel) and pay it with
+  Pay now; that Checkout uses `setup_future_usage: off_session` and a customer on the connected
+  account (`customer_creation: always`, or the one already kept). Every later run issues the invoice
+  and charges the saved card off-session (`chargeSavedCard`, a PaymentIntent with Pay now's
+  metadata, idempotency key per invoice and amount); `payment_intent.succeeded` records it like any
+  Pay now payment and sends the receipt, so no invoice email goes out. A decline (or a bank asking for
+  the customer) adds `subscription_charge_failed`, emails the company Stripe's reason and sends the
+  invoice email (even on a schedule that keeps drafts) with **Subscribe and pay**/Pay; paying it
+  keeps the new card. Never framed as "auto-charge": the words are subscription, subscribe, receipt.
+- **Cancel policy** (`cancel_policy`): `anytime` (a Cancel subscription button on every invoice page
+  of the schedule, `cancelSubscriptionFromLink`, rate limited, emails the company) or `end_of_term`
+  (needs an end: a count or a date; the page and the terms say it can't be cancelled before then and
+  to contact the company). Terms a customer agreed to with `anytime` can't be changed to
+  `end_of_term`. The company can always cancel (Recurring → ··· → Cancel subscription…, which ends
+  the schedule instead of deleting it). Cancelling forgets the payment method id here (the card stays
+  on the company's Stripe account) and a cancelled subscription never takes a card again.
+- **Data:** `collection`, `cancel_policy`, `subscription_status` (pending, active, cancelled),
+  `stripe_customer_id`, `stripe_payment_method_id`, `card_label` ("Visa ending 4242"),
+  `subscribed_at`, `consent` (text, time, invoice), `cancelled_at`, `cancelled_by`. db
+  `saveSubscriptionCard` (locks the row so a payment's two Stripe events count one first subscribe)
+  and `cancelSubscription`. The consent text also travels in the Checkout metadata (`consent`, 500
+  characters) and the audit log (`invoicing.subscription_started`).
+- **Customer page:** a Subscription box (Not started yet / Active / Cancelled / Finished, the card,
+  the next payment, the cancel wording) above Pay now; Pay now on a subscription's invoice shows the
+  terms with a tick box and **Subscribe and pay …** (or **Pay … and keep this card** once active);
+  the email's `/pay` link scrolls to the terms instead of opening the form. Invoice emails of a
+  running subscription carry a Subscription row and **Subscribe and pay** until they've subscribed.
+- **Company side:** the schedule dialog (choice cards for how they pay and whether they can cancel,
+  the customer's exact words, a link to the guide), Subscription badges and status lines on the list,
+  "Make it a subscription…" on an invoice's ··· menu (`/recurring?from=…&as=subscription`), a "Now you
+  can bill subscriptions" tile in Settings → Card payments, timeline events (`subscribed`,
+  `subscription_charged`, `subscription_charge_failed`, `subscription_cancelled`) and company emails
+  (`PaymentNotice` kinds `subscribed`, `subscription_cancelled`, `charge_failed`). API/MCP:
+  `create_recurring_invoice` takes `subscription` and `cancelPolicy`.
+- **Site:** a Subscriptions feature page (`/features/subscriptions`, in the Features menu), the guide
+  `invoicing-subscriptions`, the post `introducing-subscriptions`, and mentions on Home, Invoicing,
+  Features, Pricing and AI invoicing.
+- **Previews:** `/dev/hosted-document?sub=pending|active|term|cancelled` and `/dev/recurring`
+  (`?new=subscription`, `&stripe=0`).
+- **Not yet:** automatic retries of a declined renewal (the invoice's reminders and Pay now cover
+  it), `payment_intent.payment_failed` for payments that fail after Stripe accepted them, telling the
+  customer by email when the company cancels, and detaching the card from Stripe on cancel.
+- **Tests:** core `invoicing-subscription.test.ts` (wording, end dates, who can cancel, card names,
+  metadata); db `invoicing-sending.test.ts` (first subscribe counted once, cancel once, no card after
+  cancelling or on a non-subscription schedule).
 
 ### Switching companies keeps your place (2026-12-09)
 

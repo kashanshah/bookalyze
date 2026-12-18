@@ -124,7 +124,15 @@ export default function InvoicingPage() {
             </p>
             <p className="text-muted-foreground">
               And any of them on a schedule: recurring invoices run weekly, monthly or yearly, stop
-              when you say, and send themselves.
+              when you say, and send themselves. Or make one a{" "}
+              <Link
+                href="/features/subscriptions"
+                className="text-foreground underline underline-offset-4"
+              >
+                subscription
+              </Link>
+              : the customer subscribes once by card, on terms you choose, and every invoice after
+              that pays itself.
             </p>
           </div>
           <InView>
@@ -279,7 +287,7 @@ export default function InvoicingPage() {
             {
               icon: CreditCard,
               title: "Paid by card",
-              body: `Pay now through your own Stripe account. The payment is recorded and posted on its own. ${FREE_PLATFORM_FEE_PERCENT}% platform fee on free; none on Pro.`,
+              body: `Pay now through your own Stripe account, once or as a subscription. The payment is recorded and posted on its own. ${FREE_PLATFORM_FEE_PERCENT}% platform fee on free; none on Pro.`,
             },
           ].map((s, i) => (
             <div

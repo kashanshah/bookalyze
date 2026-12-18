@@ -406,8 +406,27 @@ export const recurringInputSchema = z
     count: z.coerce.number().int().min(1, "At least 1.").max(500, "At most 500.").nullish(),
     endsOn: isoDate.nullish().or(z.literal("").transform(() => null)),
     autoSend: z.boolean().default(true),
+    /** `subscription`: the customer subscribes once and each invoice is paid with their card. */
+    collection: z.enum(["invoice", "subscription"]).default("invoice"),
+    /** A subscription's terms: cancel any time, or not before it ends. */
+    cancelPolicy: z.enum(["anytime", "end_of_term"]).default("anytime"),
   })
   .superRefine((v, ctx) => {
+    if (v.collection === "subscription" && v.cancelPolicy === "end_of_term" && v.end === "never") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["end"],
+        message:
+          "A subscription that can't be cancelled needs an end: a number of invoices or a date.",
+      });
+    }
+    if (v.collection === "subscription" && v.end === "after" && v.count === 1) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["count"],
+        message: "A subscription needs at least 2 invoices. For one, send a single invoice.",
+      });
+    }
     if (v.end === "after" && !v.count) {
       ctx.addIssue({ code: "custom", path: ["count"], message: "How many invoices?" });
     }

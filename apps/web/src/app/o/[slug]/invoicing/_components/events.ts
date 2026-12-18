@@ -85,6 +85,22 @@ export function eventLabel(
       return typeof d.reason === "string" && d.reason
         ? `Made by a recurring schedule but kept as a draft: ${d.reason}`
         : "Made by a recurring schedule but kept as a draft";
+    case "subscribed":
+      return typeof d.card === "string" && d.card
+        ? `Customer subscribed, paying with ${d.card}`
+        : "Customer subscribed";
+    case "subscription_charged":
+      return typeof d.card === "string" && d.card
+        ? `Subscription payment taken from ${d.card}`
+        : "Subscription payment taken";
+    case "subscription_charge_failed":
+      return typeof d.reason === "string" && d.reason
+        ? `Subscription payment didn't go through: ${d.reason}`
+        : "Subscription payment didn't go through";
+    case "subscription_cancelled":
+      return d.by === "customer"
+        ? "Subscription cancelled by the customer"
+        : "Subscription cancelled";
     default:
       return event.type.replaceAll("_", " ");
   }

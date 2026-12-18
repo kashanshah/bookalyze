@@ -3,7 +3,11 @@ import {
   builtinDesign,
   formatMoneyText,
   renderDocumentHtml,
+  type SubscriptionTerms,
   sampleRenderInput,
+  subscriptionCancelText,
+  subscriptionConsentText,
+  subscriptionSummary,
 } from "@bookalyze/core";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -35,6 +39,8 @@ export default async function HostedDocumentPreview({
     return?: string;
     files?: string;
     early?: string;
+    /** A subscription's invoice: waiting to subscribe, subscribed, a fixed term, cancelled. */
+    sub?: string;
   }>;
 }) {
   if (process.env.NODE_ENV === "production" && process.env.EMAIL_DEV_LOG !== "true") notFound();
@@ -142,6 +148,32 @@ export default async function HostedDocumentPreview({
             { id: "f2", name: "Site photo, before.jpg", size: "1.2 MB", url: "#" },
           ],
   };
+  const sub = ["pending", "active", "term", "cancelled"].includes(sp.sub ?? "") ? sp.sub : null;
+  if (sub && !quote) {
+    const terms: SubscriptionTerms = {
+      company: view.company.name,
+      amount: total,
+      ...(view.payAmount ? { today: view.payAmount } : {}),
+      frequency: "month",
+      every: 1,
+      policy: sub === "term" ? "end_of_term" : "anytime",
+      end: sub === "term" ? { lastOn: "1 Oct 2027", payments: 11 } : null,
+    };
+    const status = sub === "term" ? "active" : (sub as "pending" | "active" | "cancelled");
+    view.subscription = {
+      status,
+      cadence: "Every month",
+      summary: subscriptionSummary(terms),
+      card: status === "active" ? "Visa ending 4242" : null,
+      nextOn: status === "cancelled" ? null : "1 Dec 2026",
+      policy: terms.policy,
+      cancelText: subscriptionCancelText(terms),
+      consentText: status === "cancelled" ? null : subscriptionConsentText(terms),
+      canCancel: status === "active" && terms.policy === "anytime",
+      cancelledOn: status === "cancelled" ? "20 Nov 2026" : null,
+      cancelledBy: status === "cancelled" ? "customer" : null,
+    };
+  }
   const payReturn: PayReturn =
     (["paid", "cancelled", "unavailable", "busy"] as const).find((r) => r === sp.return) ?? null;
   return (
@@ -169,6 +201,16 @@ export default async function HostedDocumentPreview({
         <Link href={`/dev/hosted-document?state=${sample}&pay=0`} className="text-muted-foreground">
           no Stripe
         </Link>
+        <span className="text-muted-foreground">·</span>
+        {(["pending", "active", "term", "cancelled"] as const).map((x) => (
+          <Link
+            key={x}
+            href={`/dev/hosted-document?state=${sample}&sub=${x}`}
+            className={x === sub ? "font-semibold text-foreground" : "text-muted-foreground"}
+          >
+            subscription: {x}
+          </Link>
+        ))}
       </nav>
       <HostedDocumentView view={view} preview payReturn={payReturn} />
     </div>

@@ -1,7 +1,8 @@
 "use client";
 
 import { formatDocumentDate } from "@bookalyze/core";
-import { ArrowUpRight, CreditCard, Landmark, Lock, RefreshCw } from "lucide-react";
+import { ArrowUpRight, CreditCard, Landmark, Lock, RefreshCw, Repeat } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -198,6 +199,22 @@ export function PaymentsSettings({
                 <ArrowUpRight className="size-3.5" />
               </a>
             </div>
+          ) : null}
+
+          {account.status === "active" ? (
+            <Link
+              href={`/o/${slug}/invoicing/recurring`}
+              className="flex items-start gap-3 rounded-xl border p-3 text-sm transition-colors hover:bg-muted/50"
+            >
+              <Repeat className="mt-0.5 size-4 shrink-0 text-primary" />
+              <span className="grid gap-0.5">
+                <span className="font-medium">Now you can bill subscriptions</span>
+                <span className="text-muted-foreground text-xs">
+                  Make a recurring invoice a subscription: your customer subscribes once by card,
+                  and every invoice after that is paid automatically. Invoicing → Recurring.
+                </span>
+              </span>
+            </Link>
           ) : null}
 
           {!view.webhookReady ? (

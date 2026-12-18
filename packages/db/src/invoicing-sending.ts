@@ -1,6 +1,6 @@
 import type { InvoiceDocumentKind, StatementDocument, StatementPayment } from "@bookalyze/core";
 import { documentKindInfo, INVOICE_DOCUMENT_KINDS } from "@bookalyze/core";
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import type { Transaction } from "./client";
 import { InvoicingError, type RecurringProfileRow } from "./invoicing";
 import { contacts } from "./schema/accounting";
@@ -353,6 +353,11 @@ export type RecurringWrite = {
   endsOn: string | null;
   remaining: number | null;
   autoSend: boolean;
+  /** `invoice` (the customer pays each one, the default) or `subscription`. */
+  collection?: "invoice" | "subscription";
+  cancelPolicy?: "anytime" | "end_of_term";
+  /** Null for `invoice` schedules. */
+  subscriptionStatus?: "pending" | "active" | "cancelled" | null;
 };
 
 export async function getRecurringProfile(
@@ -425,6 +430,81 @@ export async function deleteRecurringProfile(tx: Transaction, id: string): Promi
     return;
   }
   await tx.delete(recurringProfiles).where(eq(recurringProfiles.id, id));
+}
+
+/**
+ * The customer subscribed (or paid a later invoice with a new card): keeps the card for the
+ * schedule's next invoices. A cancelled subscription never takes a card again; only subscription
+ * schedules take one. Null when there's no such schedule. `firstTime`: they just subscribed.
+ */
+export async function saveSubscriptionCard(
+  tx: Transaction,
+  input: {
+    id: string;
+    stripeCustomerId: string;
+    stripePaymentMethodId: string;
+    cardLabel: string | null;
+    consent: { text: string; at: string; documentId: string | null } | null;
+  },
+): Promise<{ row: RecurringProfileRow; firstTime: boolean } | null> {
+  // Locked first, so a payment's two Stripe events can't both count as the first subscribe.
+  const [before] = await tx
+    .select({ subscribedAt: recurringProfiles.subscribedAt })
+    .from(recurringProfiles)
+    .where(eq(recurringProfiles.id, input.id))
+    .for("update");
+  if (!before) return null;
+  const [row] = await tx
+    .update(recurringProfiles)
+    .set({
+      stripeCustomerId: input.stripeCustomerId,
+      stripePaymentMethodId: input.stripePaymentMethodId,
+      cardLabel: input.cardLabel,
+      subscriptionStatus: "active",
+      subscribedAt: sql`coalesce(${recurringProfiles.subscribedAt}, now())`,
+      ...(input.consent ? { consent: input.consent } : {}),
+    })
+    .where(
+      and(
+        eq(recurringProfiles.id, input.id),
+        eq(recurringProfiles.collection, "subscription"),
+        or(
+          isNull(recurringProfiles.subscriptionStatus),
+          ne(recurringProfiles.subscriptionStatus, "cancelled"),
+        ),
+      ),
+    )
+    .returning();
+  return row ? { row, firstTime: before.subscribedAt === null } : null;
+}
+
+/**
+ * Ends a subscription for good: no more invoices, no more payments. The saved card is forgotten
+ * here (it stays on the company's Stripe account). Null when it wasn't a running subscription.
+ */
+export async function cancelSubscription(
+  tx: Transaction,
+  input: { id: string; by: "customer" | "company" },
+): Promise<RecurringProfileRow | null> {
+  const [row] = await tx
+    .update(recurringProfiles)
+    .set({
+      status: "ended",
+      nextOn: null,
+      subscriptionStatus: "cancelled",
+      stripePaymentMethodId: null,
+      cancelledAt: new Date(),
+      cancelledBy: input.by,
+    })
+    .where(
+      and(
+        eq(recurringProfiles.id, input.id),
+        eq(recurringProfiles.collection, "subscription"),
+        ne(recurringProfiles.status, "ended"),
+      ),
+    )
+    .returning();
+  return row ?? null;
 }
 
 /**

@@ -262,6 +262,10 @@ export const INVOICING_GUIDES: readonly Guide[] = [
               "Changing the schedule changes future invoices only. Ones already issued stay as they are.",
             ],
           },
+          {
+            note: "Want each invoice paid automatically? Make the schedule a **subscription**: the customer subscribes once by card and every invoice after that pays itself. See [Subscriptions](https://bookalyze.com/guides/invoicing-subscriptions).",
+            tone: "tip",
+          },
         ],
       },
       {
@@ -277,7 +281,151 @@ export const INVOICING_GUIDES: readonly Guide[] = [
         ],
       },
     ],
-    related: ["invoicing-first-invoice", "invoicing-reminders", "invoicing-get-paid-online"],
+    related: ["invoicing-subscriptions", "invoicing-reminders", "invoicing-get-paid-online"],
+  },
+  {
+    slug: "invoicing-subscriptions",
+    category: "invoicing",
+    title: "Subscriptions: invoices paid automatically",
+    summary:
+      "Turn a recurring schedule into a subscription. Your customer subscribes once on the first invoice, by card, and every invoice after that is paid automatically with a receipt. You decide whether they can cancel any time or not before a fixed term ends, and both of you see the same, plain terms.",
+    sections: [
+      {
+        heading: "Before you start",
+        blocks: [
+          {
+            p: "Subscriptions are paid by card through **your own Stripe account**, so connect Stripe first (see [Get paid online with Pay now](https://bookalyze.com/guides/invoicing-get-paid-online)). Until Stripe is connected and taking payments, the Subscription choice says so and can't be picked.",
+          },
+          {
+            table: {
+              head: ["", "Recurring invoices", "Subscription"],
+              rows: [
+                ["Who pays", "The customer, each time", "Their saved card, automatically"],
+                [
+                  "What they receive",
+                  "Each invoice by email",
+                  "The first invoice, then a receipt for each payment",
+                ],
+                [
+                  "Getting started",
+                  "Nothing to do",
+                  "They subscribe once, on the first invoice's page",
+                ],
+                [
+                  "Cancelling",
+                  "You stop the schedule",
+                  "Your choice: they can cancel any time, or not before it ends",
+                ],
+              ],
+            },
+          },
+        ],
+      },
+      {
+        heading: "Set up a subscription",
+        blocks: [
+          { where: "Invoicing → Recurring → New schedule" },
+          {
+            steps: [
+              {
+                title: "Set up the schedule as usual",
+                body: "The customer, the invoice or preset to bill, how often, the first date and when it ends. Each invoice copies it, as with any recurring invoice.",
+              },
+              {
+                title: "Choose Subscription",
+                body: "Under **How does the customer pay?**, choose **Subscription** instead of **They pay each invoice**.",
+              },
+              {
+                title: "Choose whether they can cancel",
+                body: "**Yes, any time**: every invoice page has a **Cancel subscription** button. **No, not before it ends**: a fixed term, so choose an end above (a number of invoices or a date). You can't make a subscription that can't be cancelled and never ends.",
+              },
+              {
+                title: "Read what your customer agrees to",
+                body: "The box at the bottom shows, word for word, the terms your customer will tick: the amount, how often, until when, and whether they can cancel. Then **Start schedule**.",
+              },
+            ],
+          },
+          {
+            p: "An example, made up: Cedar Bookkeeping bills a client 120.00 every month for 12 months, which the client can't cancel early. The client sees: \"I agree that Cedar Bookkeeping will charge 120.00 to this card today, then 120.00 every month until 1 Dec 2027 (11 more payments). I understand this subscription can't be cancelled before it ends.\"",
+          },
+        ],
+      },
+      {
+        heading: "What your customer sees",
+        blocks: [
+          {
+            steps: [
+              {
+                title: "The first invoice",
+                body: "It's emailed as usual, with a **Subscribe and pay** button. Its page shows a **Subscription** box: the amount and how often, the next date, and whether they can cancel.",
+              },
+              {
+                title: "They subscribe",
+                body: 'They tick the terms, then pay the first invoice by card (or Apple Pay or Google Pay). Stripe keeps the card on **your** Stripe account; Bookalyze only keeps its name, such as "Visa ending 4242".',
+              },
+              {
+                title: "Every invoice after",
+                body: "Made on its date, paid with the saved card the same morning, and posted to your books. The customer gets a receipt instead of an invoice to pay.",
+              },
+            ],
+          },
+          {
+            p: "Every invoice of the subscription shows the same box afterwards: **Active**, the card it's paid with, the next payment, and either a **Cancel subscription** button or the line saying it can't be cancelled before its end date (and to contact you).",
+          },
+        ],
+      },
+      {
+        heading: "When a payment doesn't go through",
+        blocks: [
+          {
+            list: [
+              "The invoice is emailed to the customer like any other, with a link to pay it. Paying it there saves the new card for next time.",
+              "You get an email with the reason Stripe gave (a declined card, say, or a bank asking the customer to confirm).",
+              "Reminders follow as usual, and the subscription carries on: the next invoice is tried with the saved card again.",
+              "The invoice's history shows each step: subscribed, payment taken, or payment didn't go through.",
+            ],
+          },
+        ],
+      },
+      {
+        heading: "Cancelling",
+        blocks: [
+          {
+            list: [
+              "**The customer**, when you allow it: **Cancel subscription** on any of its invoice pages, then **Yes, cancel it**. You get an email.",
+              "**You**, always: Invoicing → Recurring → ··· → **Cancel subscription…**. Their invoice pages then say you ended it; let them know too.",
+              "Either way no more invoices are made or charged. Invoices already made stay as they are (an open one still needs paying), and nothing already paid is refunded.",
+              "Once a customer has subscribed on terms that let them cancel any time, you can't change them to a fixed term: start a new schedule they can agree to.",
+            ],
+          },
+          {
+            note: "Changing the amount or the lines of a running subscription changes what the customer's card is charged from the next invoice. Tell them first.",
+            tone: "caution",
+          },
+        ],
+      },
+      {
+        heading: "Fees and your books",
+        blocks: [
+          {
+            p: "Subscription payments are Pay now payments: Stripe's usual fees, plus Bookalyze's 1% platform fee on free invoicing and none with Invoicing Pro. Each one is recorded against its invoice, posts through Stripe clearing, and is matched to Stripe's payout like any other.",
+          },
+        ],
+      },
+      {
+        heading: "What you should see",
+        blocks: [
+          {
+            check: [
+              'The schedule in Invoicing → Recurring with a **Subscription** badge and "The customer subscribes on the first invoice\'s page"',
+              'After they subscribe: "Subscribed, paying with Visa ending …" and an email to you',
+              "Each later invoice **Paid** on its own date, with a receipt sent to the customer",
+            ],
+          },
+        ],
+      },
+    ],
+    related: ["invoicing-recurring", "invoicing-get-paid-online", "invoicing-reminders"],
   },
   {
     slug: "invoicing-reminders",
@@ -417,7 +565,13 @@ export const INVOICING_GUIDES: readonly Guide[] = [
         ],
       },
     ],
-    related: ["invoicing-reminders", "invoicing-statements", "reconcile", "currencies"],
+    related: [
+      "invoicing-subscriptions",
+      "invoicing-reminders",
+      "invoicing-statements",
+      "reconcile",
+      "currencies",
+    ],
   },
   {
     slug: "invoicing-credit-notes",
