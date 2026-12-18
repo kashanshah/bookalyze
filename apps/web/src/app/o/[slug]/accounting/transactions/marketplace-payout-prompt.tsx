@@ -39,10 +39,10 @@ export function MarketplacePayoutPrompt({
   return (
     <section
       aria-label={`${name} payouts`}
-      className="fade-in-0 slide-in-from-top-1 flex animate-in flex-wrap items-center gap-3 rounded-xl border border-primary/25 bg-primary/5 px-4 py-3 text-sm"
+      className="fade-in-0 slide-in-from-top-1 relative grid animate-in grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-3 rounded-xl border border-primary/25 bg-primary/5 py-3 ps-4 pe-12 text-sm sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center"
     >
-      <Store className="size-4 shrink-0 text-primary" />
-      <p className="min-w-0 flex-1">
+      <Store className="mt-0.5 size-4 shrink-0 text-primary sm:mt-0" />
+      <p className="min-w-0">
         <span className="font-medium">
           Split your {list(marketplaces)} payouts into sales, fees and tax with {name}.
         </span>{" "}
@@ -50,32 +50,31 @@ export function MarketplacePayoutPrompt({
           Every order comes in on its own and each payout is matched to its deposit here.
         </span>
       </p>
-      <div className="flex items-center gap-1">
-        <Button asChild size="sm">
-          <BooksProPromptLink
-            href={marketplacesUpgradePath(slug, UPGRADE_MOMENTS.marketplacePayout)}
-            prompt={prompt}
-          >
-            See {name}
-          </BooksProPromptLink>
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label="Close"
-          onClick={() => {
-            setClosed(true);
-            try {
-              window.localStorage.setItem(storageKey, "1");
-            } catch {
-              // Private browsing: it stays closed until the page reloads.
-            }
-          }}
+      <Button asChild size="sm" className="col-start-2 justify-self-start sm:col-start-auto">
+        <BooksProPromptLink
+          href={marketplacesUpgradePath(slug, UPGRADE_MOMENTS.marketplacePayout)}
+          prompt={prompt}
         >
-          <X />
-        </Button>
-      </div>
+          See {name}
+        </BooksProPromptLink>
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        aria-label="Close"
+        className="absolute end-1.5 top-1.5 sm:top-1/2 sm:-translate-y-1/2"
+        onClick={() => {
+          setClosed(true);
+          try {
+            window.localStorage.setItem(storageKey, "1");
+          } catch {
+            // Private browsing: it stays closed until the page reloads.
+          }
+        }}
+      >
+        <X />
+      </Button>
       <BooksProPromptSeen {...prompt} />
     </section>
   );
