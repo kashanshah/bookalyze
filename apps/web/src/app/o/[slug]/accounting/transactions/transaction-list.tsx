@@ -221,17 +221,20 @@ export function TransactionList({
   }
 
   const addButtons = (
-    <div className="flex flex-wrap gap-2">
+    <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
       <Button
+        className="max-sm:px-2"
         onClick={() =>
           setDialog({ mode: "create", kind: "deposit", moneyAccountId: filterAccount ?? undefined })
         }
       >
         <ArrowDownLeft />
-        Add income
+        <span className="sm:hidden">Income</span>
+        <span className="max-sm:hidden">Add income</span>
       </Button>
       <Button
         variant="outline"
+        className="max-sm:px-2"
         onClick={() =>
           setDialog({
             mode: "create",
@@ -241,9 +244,14 @@ export function TransactionList({
         }
       >
         <ArrowUpRight />
-        Add expense
+        <span className="sm:hidden">Expense</span>
+        <span className="max-sm:hidden">Add expense</span>
       </Button>
-      <Button variant="ghost" onClick={() => setDialog({ mode: "create", kind: "transfer" })}>
+      <Button
+        variant="ghost"
+        className="max-sm:border max-sm:px-2"
+        onClick={() => setDialog({ mode: "create", kind: "transfer" })}
+      >
         <ArrowRightLeft />
         Transfer
       </Button>
