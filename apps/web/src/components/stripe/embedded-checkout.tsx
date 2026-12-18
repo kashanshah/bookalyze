@@ -6,7 +6,7 @@ import { Spinner } from "@/components/ui/spinner";
 
 export type CheckoutTheme = "light" | "dark";
 
-type Appearance = {
+export type Appearance = {
   theme: "stripe" | "night";
   variables: Record<string, string>;
 };
@@ -54,7 +54,7 @@ declare global {
 }
 
 /** Stripe.js matching the API version each kind of session is created with (server/stripe.ts). */
-const STRIPE_JS = {
+export const STRIPE_JS = {
   form: "https://js.stripe.com/endive/stripe.js",
   page: "https://js.stripe.com/basil/stripe.js",
 } as const;
@@ -63,7 +63,7 @@ const STRIPE_JS = {
  * The embedded form in the app's colours: hex copies of globals.css (`--card`, `--foreground`,
  * `--primary`…; Stripe takes no oklch or CSS variables) and Geist, which Stripe loads itself.
  */
-const FORM_APPEARANCE: Record<CheckoutTheme, Appearance> = {
+export const FORM_APPEARANCE: Record<CheckoutTheme, Appearance> = {
   light: {
     theme: "stripe",
     variables: {
@@ -92,7 +92,9 @@ const FORM_APPEARANCE: Record<CheckoutTheme, Appearance> = {
   },
 };
 
-const FONTS = [{ cssSrc: "https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600" }];
+export const FONTS = [
+  { cssSrc: "https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600" },
+];
 
 const stripeJs = new Map<string, Promise<StripeFactory>>();
 
@@ -100,7 +102,7 @@ const stripeJs = new Map<string, Promise<StripeFactory>>();
  * Stripe.js must come from js.stripe.com (PCI), so it's loaded here, once per version, not
  * bundled. Each version's `Stripe` is kept as it loads, in case the other one loads later.
  */
-function loadStripe(src: string): Promise<StripeFactory> {
+export function loadStripe(src: string): Promise<StripeFactory> {
   let loading = stripeJs.get(src);
   if (loading) return loading;
   loading = new Promise((resolve, reject) => {

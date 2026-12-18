@@ -30,7 +30,7 @@ export async function startPaymentFromLinkAction(token: string): Promise<
         clientSecret: string;
         publishableKey: string;
         account: string;
-        ui: "form" | "page";
+        ui: "elements" | "page";
       };
     }
   | { ok: true; url: string }

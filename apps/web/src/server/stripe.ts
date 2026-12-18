@@ -438,6 +438,12 @@ export async function getConnectedAccount(account: string) {
   );
 }
 
+/**
+ * Where a Pay now card is taken: our own form on the document's page (Stripe Elements on a
+ * `ui_mode: "elements"` session), Stripe's full embedded page, or Stripe's own page.
+ */
+export type ConnectCheckoutUi = "elements" | "page" | "hosted";
+
 /** Set once Stripe refuses the embedded form for connected accounts: the full page from then on. */
 let connectFormRefused = false;
 
@@ -497,9 +503,9 @@ async function postConnectSession(
  * Checkout on the connected account (a direct charge): one line for what's owed, the platform
  * fee as `application_fee_amount`, our metadata on both the session and its PaymentIntent.
  *
- * On the document's page it's Stripe's embedded form (`ui_mode: "form"`, only the payment
- * fields, drawn in our colours by Stripe.js "endive"); if Stripe refuses that for the account,
- * its full embedded page. Cards only, with Apple Pay and Google Pay: no Link button or
+ * On the document's page it's our own form (`ui_mode: "elements"`: Stripe's wallet buttons and
+ * card fields in our layout and colours, Stripe.js "endive", pay-now-form.tsx); if Stripe refuses
+ * that for the account, its full embedded page. Cards only, with Apple Pay and Google Pay: no Link button or
  * "save my information" sign-up, and an address only when the card needs one. The
  * customer may pay in their own currency (Stripe's Adaptive Pricing, if the account has it on);
  * the session, its events and the payout stay in the document's currency.
@@ -523,7 +529,7 @@ export async function createConnectCheckoutSession(input: {
   id: string;
   url: string | null;
   clientSecret: string | null;
-  ui: CheckoutUi;
+  ui: ConnectCheckoutUi;
 }> {
   const base: Record<string, unknown> = {
     mode: "payment",
@@ -556,13 +562,13 @@ export async function createConnectCheckoutSession(input: {
   };
 
   let result: Awaited<ReturnType<typeof postConnectSession>> | null = null;
-  let ui: CheckoutUi = input.page.embedded ? "form" : "hosted";
+  let ui: ConnectCheckoutUi = input.page.embedded ? "elements" : "hosted";
   if (input.page.embedded && !connectFormRefused) {
     result = await postConnectSession(
       input.account,
-      { ...base, ui_mode: "form", return_url: input.page.returnUrl },
+      { ...base, ui_mode: "elements", return_url: input.page.returnUrl },
       FORM_CHECKOUT_VERSION,
-      `${input.idempotencyKey}:form`,
+      `${input.idempotencyKey}:elements`,
     );
     if (!result.ok && result.status >= 400 && result.status < 500) {
       const param = result.json?.error?.param ?? "";

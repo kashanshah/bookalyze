@@ -430,7 +430,7 @@ export type PayNowStart =
         publishableKey: string;
         account: string;
         /** Stripe's embedded form, or its full embedded page when the form was refused. */
-        ui: "form" | "page";
+        ui: "elements" | "page";
       };
     }
   | { ok: false; message: string };
@@ -512,7 +512,7 @@ export async function startPayNow(
           clientSecret: session.clientSecret,
           publishableKey,
           account: settings.stripeAccountId,
-          ui: session.ui === "page" ? "page" : "form",
+          ui: session.ui === "page" ? "page" : "elements",
         },
       };
     }
