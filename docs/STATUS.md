@@ -1391,6 +1391,15 @@ says card payments are coming); payments are recorded only with `STRIPE_CONNECT_
   idempotency key per 5 minutes, and back to `?paid=1` or `?cancelled=1`. With a payment
   schedule (PR 5), Pay now charges what's left of the next milestone (`payNowCharge`).
   `get_invoice_document` returns `payNowUrl`.
+  **On the page since 2026-12-18:** with `STRIPE_PUBLISHABLE_KEY` set, the Pay button opens
+  Stripe's embedded Checkout page (`ui_mode: "embedded"`, Stripe.js basil with `stripeAccount`)
+  on the document page itself (`d/_components/pay-now.tsx` → `startPaymentFromLinkAction`), back
+  to `?paid=1`. The `/pay` link (emails, PDFs, API) then just opens `/d/{token}?pay=open`, and the
+  page asks for the session, so link scanners never start one. Without the key it's Stripe's own
+  page, as before. Cards only (`payment_method_types: ["card"]`: no Link sign-up or button;
+  Apple Pay and Google Pay still show), address only when needed. Our domain is listed on each
+  connected account (`/v1/payment_method_domains`) on connect, on Refresh and once per server
+  start before a customer's first payment, so wallets show in the embedded page.
 - **Webhook** `/api/stripe/connect/webhook` ("Events on Connected accounts"): signature checked
   with `STRIPE_CONNECT_WEBHOOK_SECRET`; the company comes from the event's account
   (`invoicing_org_for_stripe_account()`), and the metadata's company must match. Each event is

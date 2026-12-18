@@ -2,7 +2,7 @@ import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { stripeKeysPair } from "@bookalyze/core";
 import { env } from "./env";
-import { logError, logWarn } from "./log";
+import { logError, logInfo, logWarn } from "./log";
 
 /**
  * Stripe's REST API, the few calls billing needs (no SDK). Test mode unless the owner has set
@@ -452,11 +452,16 @@ export async function createConnectCheckoutSession(input: {
   description: string | null;
   customerEmail: string | null;
   metadata: Record<string, string>;
-  successUrl: string;
-  cancelUrl: string;
+  /**
+   * On the document's own page (Stripe's embedded page, returns a client secret), or on
+   * Stripe's (returns a URL).
+   */
+  page:
+    | { embedded: true; returnUrl: string }
+    | { embedded: false; successUrl: string; cancelUrl: string };
   /** Repeat clicks within a few minutes get the same session. */
   idempotencyKey: string;
-}) {
+}): Promise<{ id: string; url: string | null; clientSecret: string | null }> {
   const key = stripeKey();
   if (!key) throw new StripeError("Pay now isn't set up yet.");
   const base = env().STRIPE_API_URL ?? "https://api.stripe.com";
@@ -484,8 +489,13 @@ export async function createConnectCheckoutSession(input: {
       metadata: input.metadata,
     },
     metadata: input.metadata,
-    success_url: input.successUrl,
-    cancel_url: input.cancelUrl,
+    // Cards only (Apple Pay and Google Pay come with them): no Link sign-up or button, and the
+    // fewest fields. An address is asked for only when the card needs one.
+    payment_method_types: ["card"],
+    billing_address_collection: "auto",
+    ...(input.page.embedded
+      ? { ui_mode: "embedded", return_url: input.page.returnUrl }
+      : { success_url: input.page.successUrl, cancel_url: input.page.cancelUrl }),
     expires_at: Math.floor(Date.now() / 1000) + 60 * 60,
   }).toString();
   const response = await fetch(`${base}/v1/checkout/sessions`, {
@@ -510,9 +520,10 @@ export async function createConnectCheckoutSession(input: {
   const json = (await response.json().catch(() => null)) as {
     id?: string;
     url?: string | null;
+    client_secret?: string | null;
     error?: { message?: string; type?: string; code?: string; param?: string };
   } | null;
-  if (!response.ok || !json?.url) {
+  if (!response.ok || !(input.page.embedded ? json?.client_secret : json?.url)) {
     logError(
       "stripe.checkout_failed",
       new Error(json?.error?.message ?? `HTTP ${response.status}`),
@@ -531,7 +542,11 @@ export async function createConnectCheckoutSession(input: {
           : "Payment couldn't be started. Try again in a minute.",
     );
   }
-  return { id: json.id ?? "", url: json.url };
+  return {
+    id: json?.id ?? "",
+    url: json?.url ?? null,
+    clientSecret: json?.client_secret ?? null,
+  };
 }
 
 export type StripeBalanceTransaction = {
@@ -547,6 +562,29 @@ export type StripeChargeWithFee = {
   payment_intent: string | null;
   balance_transaction: StripeBalanceTransaction | string | null;
 };
+
+/**
+ * Registers our domain on a connected account, so Apple Pay (and Google Pay) show in the card
+ * form on the document page: Stripe asks each account that takes the payment to list the
+ * domains its embedded form runs on. Already listed is fine.
+ */
+export async function registerConnectedPaymentDomain(account: string, domain: string) {
+  try {
+    await call(
+      "POST",
+      "/v1/payment_method_domains",
+      { domain_name: domain },
+      CONNECT_VERSION,
+      account,
+    );
+  } catch (error) {
+    if (error instanceof StripeError && error.status && error.status < 500) {
+      logInfo("stripe_connect.domain_not_added", { account, domain, status: error.status });
+      return;
+    }
+    throw error;
+  }
+}
 
 /** A charge on a connected account, with its balance transaction (the fees) when known. */
 export async function getConnectedCharge(account: string, chargeId: string) {

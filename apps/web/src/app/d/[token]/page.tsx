@@ -41,6 +41,6 @@ export default async function HostedDocumentPage({
 function payReturnOf(sp: { paid?: string; cancelled?: string; pay?: string }): PayReturn {
   if (sp.paid === "1") return "paid";
   if (sp.cancelled === "1") return "cancelled";
-  if (sp.pay === "unavailable" || sp.pay === "busy") return sp.pay;
+  if (sp.pay === "unavailable" || sp.pay === "busy" || sp.pay === "open") return sp.pay;
   return null;
 }
