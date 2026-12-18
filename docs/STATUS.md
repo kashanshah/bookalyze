@@ -1409,7 +1409,10 @@ says card payments are coming); payments are recorded only with `STRIPE_CONNECT_
   page's colours and theme, and our Pay button (`actions.confirm()`, then Stripe goes to
   `?paid=1`). The card fields stay in Stripe's small frames (PCI). Stripe's full embedded page
   stays the fallback if Stripe refuses `ui_mode: "elements"` for an account (the `ui_mode`
-  refusal is remembered until restart). An option Stripe doesn't know (400 on `wallet_options`) is dropped and
+  refusal is remembered until restart). On endive "cards only" is `allowed_payment_method_types`
+  (`payment_method_types` is refused there); the basil fallback keeps `payment_method_types`.
+  `expires_at` sits on the idempotency key's 5-minute grid, so a repeat click sends the same
+  parameters and gets the same session (a changing expiry made Stripe refuse the reused key). An option Stripe doesn't know (400 on `wallet_options`) is dropped and
   the session made again, so looks never stop a payment. Our domain is listed on each
   connected account (`/v1/payment_method_domains`) on connect, on Refresh and once per server
   start before a customer's first payment, so wallets show in the embedded page.
