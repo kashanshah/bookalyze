@@ -39,6 +39,7 @@ import { eventLabel } from "../../_components/events";
 import { PaymentList } from "../../_components/payment-list";
 import { PreviewFrame } from "../../_components/preview-frame";
 import { DocumentStatusBadge } from "../../_components/status-badge";
+import { trimAmount } from "../../_components/trim-amount";
 
 export const metadata: Metadata = { title: "Document" };
 
@@ -195,7 +196,7 @@ export default async function DocumentPage({
           numberText={doc.numberText}
           currency={doc.currency}
           baseCurrency={baseCurrency}
-          balance={trim(balance)}
+          balance={trimAmount(balance)}
           today={today}
           issueDate={doc.issueDate}
           actions={actions}
@@ -404,11 +405,4 @@ function Figure({ label, children }: { label: string; children: React.ReactNode 
       <dd>{children}</dd>
     </div>
   );
-}
-
-/** "120.5000" → "120.50": a balance as people type it. */
-function trim(value: string): string {
-  const [whole, frac = ""] = value.split(".");
-  const kept = frac.replace(/0+$/, "");
-  return kept.length ? `${whole}.${kept.padEnd(2, "0")}` : (whole ?? "0");
 }

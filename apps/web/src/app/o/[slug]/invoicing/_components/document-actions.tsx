@@ -93,6 +93,23 @@ const METHODS = [
 ];
 
 /**
+ * Shares or copies the customer's link from a menu item. Call it straight from `onSelect`:
+ * phones open the share sheet (with Copy), others copy.
+ */
+export function shareCustomerLink(url: string, title: string, event: Event) {
+  void shareOrCopy(
+    { url, title },
+    (event.currentTarget as Element | null)?.closest("[role=menu]"),
+  ).then((result) => {
+    if (result === "copied") {
+      toast.success("Link copied. Anyone with it can view this document.");
+    } else if (result === "failed") {
+      toast.error("Couldn't copy the link. Open the document's page and copy it from there.");
+    }
+  });
+}
+
+/**
  * What can be done with the document now (`allowedActions`): the next step as the main button,
  * the rest in a menu, each confirmed with a toast.
  */
@@ -254,22 +271,7 @@ export function DocumentActions(props: DocumentActionsProps) {
           ) : null}
           {props.hostedUrl ? (
             <DropdownMenuItem
-              onSelect={(event) => {
-                const url = props.hostedUrl ?? "";
-                // Straight from the tap: phones open the share sheet (with Copy), others copy.
-                void shareOrCopy(
-                  { url, title: label },
-                  (event.currentTarget as Element | null)?.closest("[role=menu]"),
-                ).then((result) => {
-                  if (result === "copied") {
-                    toast.success("Link copied. Anyone with it can view this document.");
-                  } else if (result === "failed") {
-                    toast.error(
-                      "Couldn't copy the link. Open the document's page and copy it from there.",
-                    );
-                  }
-                });
-              }}
+              onSelect={(event) => shareCustomerLink(props.hostedUrl ?? "", label, event)}
             >
               <Link2 /> {isTouchDevice() ? "Share the customer's link" : "Copy the customer's link"}
             </DropdownMenuItem>
@@ -442,7 +444,7 @@ export function DocumentActions(props: DocumentActionsProps) {
   );
 }
 
-function VoidForm({
+export function VoidForm({
   onCancel,
   onSubmit,
   pending,
@@ -505,10 +507,21 @@ function useRate(slug: string, currency: string, baseCurrency: string, date: str
   return hint;
 }
 
+export type PaymentDialogProps = Pick<
+  DocumentActionsProps,
+  | "slug"
+  | "id"
+  | "kind"
+  | "numberText"
+  | "currency"
+  | "baseCurrency"
+  | "balance"
+  | "today"
+  | "moneyAccounts"
+> & { open: boolean; onOpenChange: (open: boolean) => void };
+
 /** Money received: how much, when, how, and the account it went into. */
-function PaymentDialog(
-  props: DocumentActionsProps & { open: boolean; onOpenChange: (open: boolean) => void },
-) {
+export function PaymentDialog(props: PaymentDialogProps) {
   const router = useRouter();
   const [values, setValues] = useState({
     amount: props.balance,

@@ -4,10 +4,17 @@ import {
   formatDecimal,
   INVOICE_DOCUMENT_KIND_INFO,
   type InvoiceDocumentKind,
+  isMarketplaceSource,
+  mayChange,
   parseDecimal,
   readPaging,
 } from "@bookalyze/core";
-import { documentStatusCounts, listDocuments } from "@bookalyze/db";
+import {
+  documentShareTokens,
+  documentStatusCounts,
+  invoicingAccountOptions,
+  listDocuments,
+} from "@bookalyze/db";
 import { Search } from "lucide-react";
 import Link from "next/link";
 import { Amount } from "@/components/accounting/amount";
@@ -18,10 +25,13 @@ import { formatDate, nowIn } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { inOrg } from "@/server/accounting";
 import { getInvoicingContext } from "@/server/invoicing";
+import { hostedUrl } from "@/server/invoicing-send";
 import { documentListQuery, type ListScope, OPEN } from "./document-list-scopes";
+import { DocumentRowActions } from "./document-row-actions";
 import { ListExportMenu } from "./list-export-menu";
 import { NewDocumentMenu } from "./new-document-menu";
 import { DocumentStatusBadge } from "./status-badge";
+import { trimAmount } from "./trim-amount";
 
 /** One of the three document lists (Invoices, Quotes, Other documents). */
 export async function DocumentListPage({
@@ -43,17 +53,25 @@ export async function DocumentListPage({
     searchParams,
     today,
   );
-  const { rows, total, counts } = await inOrg(ctx, async (tx) => {
-    const [list, counts] = await Promise.all([
+  const { rows, total, counts, tokens, accounts } = await inOrg(ctx, async (tx) => {
+    const [list, counts, accounts] = await Promise.all([
       listDocuments(tx, {
         ...filter,
         limit: paging.perPage,
         offset: paging.offset,
       }),
       documentStatusCounts(tx, kinds, today),
+      invoicingAccountOptions(tx),
     ]);
-    return { ...list, counts };
+    // For each row's "Copy the customer's link".
+    const tokens = await documentShareTokens(
+      tx,
+      list.rows.map((r) => r.id),
+    );
+    return { ...list, counts, tokens, accounts };
   });
+  // Read-only Invoicing (a lapsed plan) refuses writes, so the row menus offer none.
+  const canManage = mayChange(ctx.billing, "invoicing");
 
   const base = `/o/${slug}/invoicing/${scope}`;
   const href = (patch: Record<string, string | null>) => {
@@ -95,7 +113,7 @@ export async function DocumentListPage({
         </div>
       ) : (
         <>
-          <div className="grid gap-3">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <nav
                 aria-label={`${config.title} by status`}
@@ -181,15 +199,16 @@ export async function DocumentListPage({
             <div className="overflow-hidden rounded-2xl border bg-card">
               <div
                 className={cn(
-                  "hidden gap-4 border-b px-5 py-2.5 font-medium text-muted-foreground text-xs md:grid",
+                  "hidden gap-3 border-b py-2.5 ps-5 pe-14 font-medium text-muted-foreground text-xs md:grid",
                   showBalance
-                    ? "grid-cols-[7.5rem_minmax(0,1.5fr)_6.5rem_7rem_7rem_minmax(0,1fr)_minmax(0,1fr)]"
-                    : "grid-cols-[7.5rem_minmax(0,1.5fr)_6.5rem_7rem_7rem_minmax(0,1fr)]",
+                    ? "grid-cols-[6.5rem_minmax(0,1.5fr)_6.5rem_6.5rem_minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[6.5rem_minmax(0,1.5fr)_6.5rem_6.5rem_6.5rem_minmax(0,1fr)_minmax(0,1fr)]"
+                    : "grid-cols-[6.5rem_minmax(0,1.5fr)_6.5rem_6.5rem_minmax(0,1fr)] xl:grid-cols-[6.5rem_minmax(0,1.5fr)_6.5rem_6.5rem_6.5rem_minmax(0,1fr)]",
                 )}
               >
                 <span>Number</span>
                 <span>Customer</span>
-                <span>Date</span>
+                {/* The issue date needs the room of a wide screen; the due date matters more. */}
+                <span className="hidden xl:block">Date</span>
                 <span>{scope === "quotes" ? "Valid until" : "Due"}</span>
                 <span>Status</span>
                 <span className="text-end">Total</span>
@@ -207,16 +226,16 @@ export async function DocumentListPage({
                   return (
                     <li
                       key={doc.id}
-                      className="fade-in-0 animate-in fill-mode-both"
+                      className="fade-in-0 flex animate-in items-center fill-mode-both transition-colors hover:bg-accent/40"
                       style={{ animationDelay: `${Math.min(i, 12) * 20}ms` }}
                     >
                       <Link
                         href={`/o/${slug}/invoicing/documents/${doc.id}`}
                         className={cn(
-                          "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3.5 transition-colors hover:bg-accent/40 sm:px-5",
+                          "grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-3.5 ps-4 pe-2 outline-none focus-visible:bg-accent/40 sm:ps-5 md:gap-x-3",
                           showBalance
-                            ? "md:grid-cols-[7.5rem_minmax(0,1.5fr)_6.5rem_7rem_7rem_minmax(0,1fr)_minmax(0,1fr)]"
-                            : "md:grid-cols-[7.5rem_minmax(0,1.5fr)_6.5rem_7rem_7rem_minmax(0,1fr)]",
+                            ? "md:grid-cols-[6.5rem_minmax(0,1.5fr)_6.5rem_6.5rem_minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[6.5rem_minmax(0,1.5fr)_6.5rem_6.5rem_6.5rem_minmax(0,1fr)_minmax(0,1fr)]"
+                            : "md:grid-cols-[6.5rem_minmax(0,1.5fr)_6.5rem_6.5rem_minmax(0,1fr)] xl:grid-cols-[6.5rem_minmax(0,1.5fr)_6.5rem_6.5rem_6.5rem_minmax(0,1fr)]",
                         )}
                       >
                         <span className="min-w-0 truncate font-medium text-sm">
@@ -232,7 +251,7 @@ export async function DocumentListPage({
                             <span className="text-muted-foreground">No customer yet</span>
                           )}
                         </span>
-                        <span className="tabular hidden text-muted-foreground text-sm md:block">
+                        <span className="tabular hidden text-muted-foreground text-sm xl:block">
                           {formatDate(doc.issueDate, locale)}
                         </span>
                         <span
@@ -269,6 +288,28 @@ export async function DocumentListPage({
                           </span>
                         ) : null}
                       </Link>
+                      {/* Beside the link, not in it, so opening the menu never opens the document. */}
+                      <div className="shrink-0 pe-2 sm:pe-3">
+                        <DocumentRowActions
+                          slug={slug}
+                          id={doc.id}
+                          kind={doc.kind as InvoiceDocumentKind}
+                          status={doc.status as DocumentStatus}
+                          numberText={doc.numberText}
+                          currency={doc.currency}
+                          baseCurrency={ctx.profile.baseCurrency}
+                          balance={trimAmount(balance)}
+                          today={today}
+                          hasSent={Boolean(doc.sentAt)}
+                          overdue={late > 0 && open && info.payable}
+                          hostedUrl={
+                            tokens.has(doc.id) ? hostedUrl(tokens.get(doc.id) ?? "") : null
+                          }
+                          moneyAccounts={accounts.money}
+                          marketplace={isMarketplaceSource(doc.source)}
+                          canManage={canManage}
+                        />
+                      </div>
                     </li>
                   );
                 })}
