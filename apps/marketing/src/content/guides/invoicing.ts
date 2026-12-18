@@ -246,6 +246,10 @@ export const INVOICING_GUIDES: readonly Guide[] = [
             ],
           },
           {
+            note: "Already sent the first invoice? Open it, choose ··· → **Make it a subscription…** and leave **Start with** that invoice on. It becomes the subscription's first invoice: its page asks the customer to subscribe and pay it, and the schedule carries on from its date. Send it again so they see it.",
+            tone: "tip",
+          },
+          {
             p: "An example, made up: Cedar Bookkeeping bills a client 450.00 on the 1st of each month for 12 months, emailed each time.",
           },
         ],

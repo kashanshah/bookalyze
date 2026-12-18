@@ -784,6 +784,11 @@ export const invoicingOperations = [
         .enum(["anytime", "end_of_term"])
         .optional()
         .describe("A subscription's terms: cancel any time (default), or not before it ends."),
+      startWithInvoice: boolish
+        .optional()
+        .describe(
+          "A subscription only: the invoice (issued, unpaid) is its first one, so its page asks the customer to subscribe; the schedule starts on its date. Send it again afterwards.",
+        ),
     }),
     run: async ({ input: { company: slug, ...value } }) => {
       const ctx = await getInvoicingContext(slug);

@@ -43,6 +43,7 @@ import {
   getRecurringProfile,
   InvoicingError,
   type InvoicingSettingsRow,
+  linkDocumentToRecurring,
   listPresets,
   listRecurringProfiles,
   markDocumentEmailed,
@@ -822,15 +823,44 @@ export async function saveRecurring(
               : (current.subscriptionStatus as "pending" | "active")
             : "pending";
 
+      // Started from an open invoice: that invoice is the first, so the schedule starts on its
+      // date and its next run is the one after (never earlier than today).
+      const first =
+        v.firstInvoice && !id && v.sourceDocumentId
+          ? await getDocumentRow(tx, v.sourceDocumentId)
+          : null;
+      if (v.firstInvoice && !id) {
+        if (
+          first?.kind !== "invoice" ||
+          !isOpen(first.status as never) ||
+          parseDecimal(String(first.amountPaid)) !== 0n ||
+          first.recurringProfileId ||
+          first.contactId !== v.contactId
+        ) {
+          throw new InvoicingError(
+            "That invoice can't start the subscription: it needs to be issued, unpaid, for this customer and in no other schedule.",
+            "sourceDocumentId",
+          );
+        }
+      }
+      const startsOn = first ? first.issueDate : v.startsOn;
       const schedule = {
-        startsOn: v.startsOn,
+        startsOn,
         frequency: v.frequency as RecurringFrequency,
         every: v.every,
       };
-      const ran = current ? await recurringRuns(tx, current.id) : 0;
+      const ran = current ? await recurringRuns(tx, current.id) : first ? 1 : 0;
       const remaining = v.end === "after" && v.count ? Math.max(0, v.count - ran) : null;
       const endsOn = v.end === "on" ? (v.endsOn ?? null) : null;
       let nextOn: string | null = firstRecurringOn(schedule, today(ctx));
+      if (first) {
+        const after = recurringPreview(
+          { ...schedule, endsOn: null, remaining: null },
+          first.issueDate,
+          2,
+        )[1] as string;
+        nextOn = nextOn > first.issueDate && nextOn > after ? nextOn : after;
+      }
       if (current?.lastRunAt && current.nextOn && current.nextOn > nextOn) nextOn = current.nextOn;
       if ((endsOn && nextOn > endsOn) || remaining === 0) nextOn = null;
 
@@ -843,7 +873,7 @@ export async function saveRecurring(
           blueprint,
           frequency: v.frequency,
           every: v.every,
-          startsOn: v.startsOn,
+          startsOn,
           nextOn,
           endsOn,
           remaining,
@@ -870,8 +900,24 @@ export async function saveRecurring(
           autoSend: saved.autoSend,
           collection: saved.collection,
           cancelPolicy: saved.cancelPolicy,
+          firstDocumentId: first?.id ?? null,
         },
       });
+      if (first) {
+        if (!(await linkDocumentToRecurring(tx, { documentId: first.id, profileId: saved.id }))) {
+          throw new InvoicingError(
+            "That invoice is already part of another schedule.",
+            "sourceDocumentId",
+          );
+        }
+        await addDocumentEvent(tx, {
+          orgId: ctx.org.id,
+          documentId: first.id,
+          type: "subscription_first",
+          userId: actor(ctx).userId,
+          data: { name: saved.name },
+        });
+      }
       return saved;
     });
     return {
@@ -1035,6 +1081,7 @@ export async function createRecurringForAgent(
     autoSend?: boolean;
     subscription?: boolean;
     cancelPolicy?: "anytime" | "end_of_term";
+    startWithInvoice?: boolean;
   },
 ): Promise<InvoicingResult<{ id: string; nextOn: string | null; preview: string[] }>> {
   if (!validId(input.documentId)) return fail("That document wasn't found.", "documentId");
@@ -1056,6 +1103,7 @@ export async function createRecurringForAgent(
     autoSend: input.autoSend ?? true,
     collection: input.subscription ? "subscription" : "invoice",
     cancelPolicy: input.cancelPolicy ?? "anytime",
+    firstInvoice: Boolean(input.subscription && input.startWithInvoice),
   };
   return saveRecurring(ctx, body);
 }

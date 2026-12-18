@@ -90,6 +90,10 @@ type InvoiceOption = {
   contactName: string | null;
   total: string;
   currency: string;
+  /** YYYY-MM-DD. */
+  issueDate?: string | null;
+  /** Issued and unpaid: a subscription can start with it. */
+  canStart?: boolean;
 };
 
 const SUBSCRIPTIONS_GUIDE = "https://bookalyze.com/guides/invoicing-subscriptions";
@@ -458,45 +462,48 @@ function ScheduleDialog({
     collection: (row?.collection ??
       (asSubscription ? "subscription" : "invoice")) as RecurringCollection,
     cancelPolicy: (row?.cancelPolicy ?? "anytime") as CancelPolicy,
+    // From an invoice's "Make it a subscription": that invoice is the first one.
+    firstInvoice: !row && asSubscription && Boolean(fromInvoice?.canStart),
   }));
   const subscribed = row?.collection === "subscription" && row.subscriptionStatus === "active";
   const set = <K extends keyof typeof values>(key: K, value: (typeof values)[K]) =>
     setValues((v) => ({ ...v, [key]: value }));
 
   const every = Math.max(1, Math.min(52, Number.parseInt(values.every, 10) || 1));
-  const validStart = /^\d{4}-\d{2}-\d{2}$/.test(values.startsOn);
+  // The invoice a new subscription can start with: the one it copies, if it's issued and unpaid.
+  const sourceInvoice = values.source.startsWith("doc:")
+    ? invoices.find((i) => `doc:${i.id}` === values.source)
+    : undefined;
+  const startInvoice =
+    !row &&
+    values.collection === "subscription" &&
+    sourceInvoice?.canStart &&
+    sourceInvoice.issueDate
+      ? sourceInvoice
+      : null;
+  const firstInvoice = Boolean(startInvoice && values.firstInvoice);
+  const startsOn =
+    firstInvoice && startInvoice?.issueDate ? startInvoice.issueDate : values.startsOn;
+  const validStart = /^\d{4}-\d{2}-\d{2}$/.test(startsOn);
+  // Where the dates start: that invoice's own date (it's the first), or the first run from today.
+  const firstOn = firstInvoice
+    ? startsOn
+    : firstRecurringOn({ startsOn, frequency: values.frequency, every }, today);
+  const scheduleNow = {
+    startsOn,
+    frequency: values.frequency,
+    every,
+    endsOn: values.end === "on" && values.endsOn ? values.endsOn : null,
+    remaining: values.end === "after" ? Math.max(0, Number.parseInt(values.count, 10) || 0) : null,
+  };
+  // The invoices still to be made (after the first, when an existing invoice is the first).
   const preview = validStart
-    ? recurringPreview(
-        {
-          startsOn: values.startsOn,
-          frequency: values.frequency,
-          every,
-          endsOn: values.end === "on" && values.endsOn ? values.endsOn : null,
-          remaining:
-            values.end === "after" ? Math.max(0, Number.parseInt(values.count, 10) || 0) : null,
-        },
-        firstRecurringOn({ startsOn: values.startsOn, frequency: values.frequency, every }, today),
-        4,
-      )
+    ? recurringPreview(scheduleNow, firstOn, firstInvoice ? 5 : 4).slice(firstInvoice ? 1 : 0)
     : [];
   // Every run, for a subscription's terms ("until 1 Oct 2027 (11 more payments)").
   const allDates =
     validStart && values.collection === "subscription"
-      ? recurringPreview(
-          {
-            startsOn: values.startsOn,
-            frequency: values.frequency,
-            every,
-            endsOn: values.end === "on" && values.endsOn ? values.endsOn : null,
-            remaining:
-              values.end === "after" ? Math.max(0, Number.parseInt(values.count, 10) || 0) : null,
-          },
-          firstRecurringOn(
-            { startsOn: values.startsOn, frequency: values.frequency, every },
-            today,
-          ),
-          values.end === "never" ? 2 : 2000,
-        )
+      ? recurringPreview(scheduleNow, firstOn, values.end === "never" ? 2 : 2000)
       : [];
 
   const sourceOptions = [
@@ -536,7 +543,7 @@ function ScheduleDialog({
                   presetId: kind === "preset" ? sourceId : null,
                   frequency: values.frequency,
                   every,
-                  startsOn: values.startsOn,
+                  startsOn,
                   end: values.end,
                   // The server counts the invoices already made against the total.
                   count:
@@ -549,6 +556,7 @@ function ScheduleDialog({
                   autoSend: values.autoSend,
                   collection: values.collection,
                   cancelPolicy: values.cancelPolicy,
+                  firstInvoice,
                 },
                 row?.id ?? null,
               );
@@ -557,11 +565,22 @@ function ScheduleDialog({
                 if (!result.errors) toast.error(result.message);
                 return;
               }
-              toast.success(
-                result.nextOn
-                  ? `Saved. The next invoice is made on ${formatDate(result.nextOn, locale)}.`
-                  : "Saved.",
-              );
+              if (firstInvoice && startInvoice) {
+                const doc = startInvoice;
+                toast.success(`${doc.label} now asks the customer to subscribe`, {
+                  description: `Send it again so they see it.${result.nextOn ? ` The next invoice is made on ${formatDate(result.nextOn, locale)}.` : ""}`,
+                  action: {
+                    label: `Open ${doc.label}`,
+                    onClick: () => router.push(`/o/${slug}/invoicing/documents/${doc.id}`),
+                  },
+                });
+              } else {
+                toast.success(
+                  result.nextOn
+                    ? `Saved. The next invoice is made on ${formatDate(result.nextOn, locale)}.`
+                    : "Saved.",
+                );
+              }
               onClose();
               router.refresh();
             });
@@ -637,12 +656,17 @@ function ScheduleDialog({
               label="First invoice on"
               htmlFor="rec-start"
               error={errors.startsOn}
-              hint="Later ones fall on the same day of the month (or the last day, in shorter months)."
+              hint={
+                firstInvoice && startInvoice
+                  ? `${startInvoice.label}'s date. Later ones fall on the same day.`
+                  : "Later ones fall on the same day of the month (or the last day, in shorter months)."
+              }
             >
               <Input
                 id="rec-start"
                 type="date"
-                value={values.startsOn}
+                value={startsOn}
+                disabled={firstInvoice}
                 onChange={(e) => set("startsOn", e.target.value)}
               />
             </Field>
@@ -725,6 +749,24 @@ function ScheduleDialog({
             </a>
           </div>
 
+          {startInvoice ? (
+            <div className="flex items-center justify-between gap-4 rounded-xl border p-3">
+              <Label htmlFor="rec-first" className="grid gap-0.5 font-normal">
+                <span>Start with {startInvoice.label}</span>
+                <span className="text-muted-foreground text-xs">
+                  {firstInvoice
+                    ? `${startInvoice.label} becomes the first invoice: its page asks the customer to subscribe and pay it${preview[0] ? `, and the next one is made on ${formatDate(preview[0], locale)}` : ""}. Send it again afterwards so they see it.`
+                    : `${startInvoice.label} stays a one-off invoice; the subscription starts with the first invoice the schedule makes.`}
+                </span>
+              </Label>
+              <Switch
+                id="rec-first"
+                checked={values.firstInvoice}
+                onCheckedChange={(on) => set("firstInvoice", on)}
+              />
+            </div>
+          ) : null}
+
           {values.collection === "subscription" ? (
             <SubscriptionTermsFields
               values={values}
@@ -756,9 +798,9 @@ function ScheduleDialog({
 
           <div className="grid gap-1 rounded-xl bg-muted/50 p-3 text-sm" aria-live="polite">
             <p className="font-medium">
-              {recurringLabel(values.frequency, every)}
-              {preview.length ? ", starting " : ""}
-              {preview[0] ? formatDate(preview[0], locale) : ""}
+              {firstInvoice && startInvoice
+                ? `${recurringLabel(values.frequency, every)}: ${startInvoice.label} first, then ${preview[0] ? formatDate(preview[0], locale) : "no more"}`
+                : `${recurringLabel(values.frequency, every)}${preview[0] ? `, starting ${formatDate(preview[0], locale)}` : ""}`}
             </p>
             <p className="text-muted-foreground">
               {preview.length === 0

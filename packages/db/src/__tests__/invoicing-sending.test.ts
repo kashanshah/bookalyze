@@ -19,6 +19,7 @@ import {
   deleteRecurringProfile,
   getRecurringProfile,
   lateFeesApplied,
+  linkDocumentToRecurring,
   markDocumentEmailed,
   nextChaseCursor,
   recordDocumentViewed,
@@ -498,6 +499,40 @@ describe("recurring schedules", () => {
       await scoped((tx) => cancelSubscription(tx, { id: profile.id, by: "company" })),
     ).toBeNull();
     expect(await scoped((tx) => saveSubscriptionCard(tx, card))).toBeNull();
+  });
+
+  it("makes an existing invoice the first of a subscription, once", async () => {
+    const profile = await scoped((tx) =>
+      saveRecurringProfile(tx, {
+        orgId,
+        userId: null,
+        id: null,
+        profile: {
+          ...write,
+          name: "Yearly hosting",
+          contactId: customerId,
+          collection: "subscription",
+          subscriptionStatus: "pending",
+        },
+      }),
+    );
+    const other = await scoped((tx) =>
+      saveRecurringProfile(tx, {
+        orgId,
+        userId: null,
+        id: null,
+        profile: { ...write, name: "Another", contactId: customerId },
+      }),
+    );
+    const { id } = await issued();
+    expect(
+      await scoped((tx) => linkDocumentToRecurring(tx, { documentId: id, profileId: profile.id })),
+    ).toBe(true);
+    // Already in a schedule: never moved to another.
+    expect(
+      await scoped((tx) => linkDocumentToRecurring(tx, { documentId: id, profileId: other.id })),
+    ).toBe(false);
+    expect((await scoped((tx) => recurringRunCounts(tx))).get(profile.id)).toBe(1);
   });
 
   it("doesn't keep a card on a schedule that isn't a subscription", async () => {

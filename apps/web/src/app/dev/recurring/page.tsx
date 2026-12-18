@@ -114,6 +114,8 @@ export default async function RecurringPreview({
             contactName: "Northwind Traders",
             total: "450.00",
             currency: "CAD",
+            issueDate: "2026-11-28",
+            canStart: true,
           },
         ]}
         presets={[]}
