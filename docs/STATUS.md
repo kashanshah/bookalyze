@@ -1401,10 +1401,15 @@ says card payments are coming); payments are recorded only with `STRIPE_CONNECT_
   "never"` (cards-only alone still showed Link and its "save my information" sign-up),
   Stripe's Adaptive Pricing left as the account has it (the customer may pay in their own
   currency; on API basil and later the session and its events stay in the document's currency,
-  and a payment in another currency is ignored, `stripe_connect.currency_mismatch`), and Stripe's embedded
-  *form* (`ui_mode: "form"`, API endive, Stripe.js endive) in the page's own colours and light or
-  dark theme instead of the full embedded page, which stays the fallback if Stripe refuses the
-  form. An option Stripe doesn't know (400 on `wallet_options`) is dropped and
+  and a payment in another currency is ignored, `stripe_connect.currency_mismatch`), and **our
+  own form** (`ui_mode: "elements"`, API endive, Stripe.js endive `initCheckoutElementsSdk`,
+  `d/_components/pay-now-form.tsx`): Stripe's Currency Selector (Adaptive Pricing, only when
+  offered), Express Checkout Element (Apple Pay and Google Pay, Link off), "or pay by card", an
+  email field only when the session has none (`actions.updateEmail`), the Payment Element in the
+  page's colours and theme, and our Pay button (`actions.confirm()`, then Stripe goes to
+  `?paid=1`). The card fields stay in Stripe's small frames (PCI). Stripe's full embedded page
+  stays the fallback if Stripe refuses `ui_mode: "elements"` for an account (the `ui_mode`
+  refusal is remembered until restart). An option Stripe doesn't know (400 on `wallet_options`) is dropped and
   the session made again, so looks never stop a payment. Our domain is listed on each
   connected account (`/v1/payment_method_domains`) on connect, on Refresh and once per server
   start before a customer's first payment, so wallets show in the embedded page.

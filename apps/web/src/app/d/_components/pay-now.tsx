@@ -6,11 +6,18 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { EmbeddedCheckout } from "@/components/stripe/embedded-checkout";
 import { Button } from "@/components/ui/button";
 import { startPaymentFromLinkAction } from "../[token]/actions";
+import { PayNowForm } from "./pay-now-form";
 
-type Form = { clientSecret: string; publishableKey: string; account: string; ui: "form" | "page" };
+type Form = {
+  clientSecret: string;
+  publishableKey: string;
+  account: string;
+  ui: "elements" | "page";
+};
 
 /**
- * Pay now on the document's page: the button opens Stripe's card form right here, on the
+ * Pay now on the document's page: the button opens our payment form right here (Apple Pay,
+ * Google Pay and card, pay-now-form.tsx; Stripe's full embedded page if Stripe refused that), on the
  * company's own Stripe account. Paying sends the customer back to this page (`?paid=1`).
  * `open` shows the form straight away (the Pay now link from an email or the PDF).
  */
@@ -67,20 +74,30 @@ export function PayNow({
   if (form) {
     return (
       <div ref={box} className="grid scroll-mt-4 gap-2">
-        <h2 className="font-medium text-sm">Pay {amount} by card</h2>
-        <div className={form.ui === "page" ? "overflow-hidden rounded-xl bg-white" : undefined}>
-          <EmbeddedCheckout
+        <h2 className="font-medium text-sm">Pay {amount}</h2>
+        {form.ui === "elements" ? (
+          <PayNowForm
             publishableKey={form.publishableKey}
             clientSecret={form.clientSecret}
-            stripeAccount={form.account}
-            ui={form.ui}
+            account={form.account}
+            amount={amount}
             theme={theme}
-            failedHint="reload the page"
           />
-        </div>
+        ) : (
+          <div className="overflow-hidden rounded-xl bg-white">
+            <EmbeddedCheckout
+              publishableKey={form.publishableKey}
+              clientSecret={form.clientSecret}
+              stripeAccount={form.account}
+              ui="page"
+              theme={theme}
+              failedHint="reload the page"
+            />
+          </div>
+        )}
         <p className="flex items-center justify-center gap-1.5 text-muted-foreground text-xs">
           <Lock className="size-3" />
-          Secure card payment with Stripe
+          Payments are processed securely by Stripe
         </p>
       </div>
     );
