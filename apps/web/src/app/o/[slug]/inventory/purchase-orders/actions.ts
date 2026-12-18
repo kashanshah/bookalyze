@@ -23,6 +23,7 @@ import {
   saveDeliveryCosts,
   savePaymentPlan,
   savePurchaseSettings,
+  setPurchaseOrderArchived,
   settleOrder,
   undoSettlement,
   updatePurchaseOrder,
@@ -171,6 +172,37 @@ export async function cancelPurchaseOrderAction(slug: string, id: string) {
 
 export async function deletePurchaseOrderAction(slug: string, id: string) {
   return step(slug, id, "deleted");
+}
+
+/**
+ * Archives a finished order (all arrived, or cancelled), or brings it back. Nothing in the books
+ * changes: it only leaves (or rejoins) the purchase order lists.
+ */
+export async function archivePurchaseOrderAction(
+  slug: string,
+  id: string,
+  archived: boolean,
+): Promise<PurchaseOrderActionResult> {
+  const ctx = await getInventoryContext(slug, FEATURE);
+  if (!validId(id)) return gone;
+  if (typeof archived !== "boolean") return { ok: false, message: "Choose archive or restore." };
+  try {
+    await inOrg(ctx, async (tx) => {
+      const changed = await setPurchaseOrderArchived(tx, id, archived);
+      if (!changed) return;
+      await audit(tx, {
+        orgId: ctx.org.id,
+        actorUserId: ctx.session.user.id,
+        action: archived ? "purchase_order.archived" : "purchase_order.restored",
+        entityType: "purchase_order",
+        entityId: id,
+      });
+    });
+    revalidatePath(base(slug), "layout");
+    return { ok: true };
+  } catch (error) {
+    return friendly(error);
+  }
 }
 
 /** Records a delivery: how many of each line arrived, and when. */

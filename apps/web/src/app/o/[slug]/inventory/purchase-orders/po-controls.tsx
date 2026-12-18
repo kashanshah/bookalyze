@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, PackageCheck, Pencil, Send, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Ban, PackageCheck, Pencil, Send, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  archivePurchaseOrderAction,
   cancelPurchaseOrderAction,
   deletePurchaseOrderAction,
   markOrderedAction,
@@ -90,6 +91,7 @@ export function PurchaseOrderActions({
   id,
   number,
   status,
+  archived = false,
   lines,
   today,
   orderDate,
@@ -101,6 +103,8 @@ export function PurchaseOrderActions({
   id: string;
   number: string;
   status: Status;
+  /** Archived: out of the lists (only finished orders can be). */
+  archived?: boolean;
   lines: { id: string; name: string; quantity: number; received: number }[];
   today: string;
   orderDate: string;
@@ -111,6 +115,47 @@ export function PurchaseOrderActions({
   const router = useRouter();
   const [pending, start] = useTransition();
   const base = `/o/${slug}/inventory/purchase-orders`;
+
+  if (status === "received" || status === "cancelled") {
+    if (archived) {
+      return (
+        <Button
+          variant="outline"
+          disabled={pending}
+          onClick={() =>
+            start(async () => {
+              const result = await archivePurchaseOrderAction(slug, id, false);
+              if (!result.ok) return void toast.error(result.message);
+              toast.success(`${number} is back in your list`);
+              router.refresh();
+            })
+          }
+        >
+          {pending ? <Spinner /> : <ArchiveRestore />}
+          Restore to list
+        </Button>
+      );
+    }
+    return (
+      <ConfirmButton
+        label="Archive"
+        title={`Archive ${number}?`}
+        description="It leaves your purchase order lists. Nothing in your books changes: its deliveries, stock and payments stay as they are, and you can restore it from the Archived tab any time."
+        confirm="Archive order"
+        icon={<Archive />}
+        onConfirm={async () => {
+          const result = await archivePurchaseOrderAction(slug, id, true);
+          if (!result.ok) {
+            toast.error(result.message);
+            return false;
+          }
+          toast.success(`${number} archived`, { description: "Find it under Archived." });
+          router.push(base);
+          return true;
+        }}
+      />
+    );
+  }
 
   if (status === "draft") {
     return (

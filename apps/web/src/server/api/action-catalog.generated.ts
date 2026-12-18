@@ -1619,6 +1619,14 @@ export const ACTION_CATALOG: CatalogAction[] = [
     fn: m24.deletePurchaseOrderAction as unknown as ActionFn,
   },
   {
+    name: "archivePurchaseOrderAction",
+    area: "inventory/purchase-orders",
+    module: "inventory",
+    params: ["id: string","archived: boolean"],
+    doc: "Archives a finished order (all arrived, or cancelled), or brings it back. Nothing in the books changes: it only leaves (or rejoins) the purchase order lists.",
+    fn: m24.archivePurchaseOrderAction as unknown as ActionFn,
+  },
+  {
     name: "receiveAction",
     area: "inventory/purchase-orders",
     module: "inventory",

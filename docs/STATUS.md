@@ -2891,8 +2891,15 @@ segments lowercase-with-hyphens, or switching will treat them as IDs.
   (`receiptProblems`), a date before the order date, and an empty delivery, then sets the status
   from what has arrived (`receivingStatus`). Each delivery is a `purchase_receipts` row with
   `purchase_receipt_lines`; slice 3 turns these into FIFO lots with landed costs.
-- **Lists:** tabs Open (draft, ordered, partly received), Received, Cancelled, All; search by
-  supplier, reference or `PO-12`. Products shows "N on order" (sent, not yet arrived).
+- **Lists:** tabs Open (draft, ordered, partly received), Received, Cancelled, All, Archived;
+  search by supplier, reference or `PO-12`. Products shows "N on order" (sent, not yet arrived).
+- **Archiving** (migration `0125_po_archived`, `purchase_orders.archived_at`): a finished order
+  (received or cancelled; a check constraint enforces it) can be archived from its page, and
+  restored from there. It leaves every list but the Archived tab, and the API's
+  `list_purchase_orders` unless `archived: true`. Nothing in the books changes: deliveries,
+  lots, payments and settlement stay. For orders that belong to another company after a split
+  (received orders can't be deleted). `setPurchaseOrderArchived` in db, audited as
+  `purchase_order.archived` / `.restored`; app action `archivePurchaseOrderAction`.
 - **Nothing posts to the books yet.** Costs reach the ledger with lots and landed costs.
 - **Schema** (migration `0042_purchase_orders`): `purchase_orders` (composite FK to `contacts`,
   status check, expected ≥ order date), `purchase_order_lines` (composite FKs to the PO, cascade,

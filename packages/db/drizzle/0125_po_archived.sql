@@ -1,0 +1,2 @@
+ALTER TABLE "purchase_orders" ADD COLUMN "archived_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "purchase_orders" ADD CONSTRAINT "purchase_orders_archived_when_closed" CHECK ("purchase_orders"."archived_at" is null or "purchase_orders"."status" in ('received', 'cancelled'));

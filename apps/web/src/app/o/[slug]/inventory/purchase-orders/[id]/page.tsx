@@ -108,13 +108,15 @@ export default async function PurchaseOrderPage({
         }
         title={`${number} · ${po.supplierName}`}
         description={
-          po.status === "draft"
-            ? "A draft: change it as you like, then mark it as sent once the supplier has it."
-            : po.status === "cancelled"
-              ? "Cancelled. Nothing was received against it."
-              : po.status === "received"
-                ? "Everything on this order has arrived."
-                : `${n.format(arrived)} of ${n.format(units)} units have arrived. Record each delivery as it comes in.`
+          po.archivedAt
+            ? `Archived on ${formatDate(po.archivedAt.toISOString().slice(0, 10), locale)}: it's out of your purchase order lists, but its deliveries, stock and payments stay in the books.`
+            : po.status === "draft"
+              ? "A draft: change it as you like, then mark it as sent once the supplier has it."
+              : po.status === "cancelled"
+                ? "Cancelled. Nothing was received against it."
+                : po.status === "received"
+                  ? "Everything on this order has arrived."
+                  : `${n.format(arrived)} of ${n.format(units)} units have arrived. Record each delivery as it comes in.`
         }
         actions={
           <PurchaseOrderActions
@@ -122,6 +124,7 @@ export default async function PurchaseOrderPage({
             id={po.id}
             number={number}
             status={po.status}
+            archived={Boolean(po.archivedAt)}
             today={nowIn(timezone).date}
             orderDate={po.orderDate}
             currency={po.currency}

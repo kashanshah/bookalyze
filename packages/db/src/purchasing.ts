@@ -5,7 +5,19 @@ import {
   receiptProblems,
   receivingStatus,
 } from "@bookalyze/core";
-import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import type { Transaction } from "./client";
 import { lotsConsumed } from "./cogs";
 import { buildLots } from "./landed-costs";
@@ -61,6 +73,8 @@ export type PurchaseOrderListRow = {
   orderDate: string;
   expectedDate: string | null;
   reference: string | null;
+  /** When it was archived (out of the lists, still in the books); null while it's listed. */
+  archivedAt: Date | null;
   total: string;
   units: number;
   received: number;
@@ -122,14 +136,21 @@ const PO_COLUMNS = {
   orderDate: purchaseOrders.orderDate,
   expectedDate: purchaseOrders.expectedDate,
   reference: purchaseOrders.reference,
+  archivedAt: purchaseOrders.archivedAt,
 };
 
-/** By order date, newest first (then the latest number). `search` matches the supplier, the supplier's reference, or "PO-12". */
+/**
+ * By order date, newest first (then the latest number). `search` matches the supplier, the
+ * supplier's reference, or "PO-12". Archived orders are left out unless `archived` is true, which
+ * lists only them.
+ */
 export async function listPurchaseOrders(
   tx: Transaction,
-  options: { status?: PurchaseOrderStatus | "open"; search?: string } = {},
+  options: { status?: PurchaseOrderStatus | "open"; search?: string; archived?: boolean } = {},
 ): Promise<PurchaseOrderListRow[]> {
-  const conditions = [];
+  const conditions: SQL[] = [
+    options.archived ? isNotNull(purchaseOrders.archivedAt) : isNull(purchaseOrders.archivedAt),
+  ];
   if (options.status === "open") {
     conditions.push(inArray(purchaseOrders.status, ["draft", "ordered", "partial"]));
   } else if (options.status) {
@@ -138,19 +159,18 @@ export async function listPurchaseOrders(
   const search = options.search?.trim();
   if (search) {
     const number = Number(search.replace(/^po-?/i, ""));
-    conditions.push(
-      or(
-        ilike(contacts.name, like(search)),
-        ilike(purchaseOrders.reference, like(search)),
-        ...(Number.isInteger(number) && number > 0 ? [eq(purchaseOrders.number, number)] : []),
-      ),
+    const match = or(
+      ilike(contacts.name, like(search)),
+      ilike(purchaseOrders.reference, like(search)),
+      ...(Number.isInteger(number) && number > 0 ? [eq(purchaseOrders.number, number)] : []),
     );
+    if (match) conditions.push(match);
   }
   const rows = await tx
     .select(PO_COLUMNS)
     .from(purchaseOrders)
     .innerJoin(contacts, eq(contacts.id, purchaseOrders.supplierId))
-    .where(conditions.length ? and(...conditions) : undefined)
+    .where(and(...conditions))
     .orderBy(desc(purchaseOrders.orderDate), desc(purchaseOrders.number))
     .limit(200);
   if (!rows.length) return [];
@@ -333,6 +353,33 @@ async function lockedOrder(tx: Transaction, id: string) {
     .for("update");
   if (!po) throw new PurchasingError("This purchase order no longer exists.", "not_found");
   return po;
+}
+
+/**
+ * Puts a finished order (received or cancelled) away, or brings it back. Archiving changes
+ * nothing in the books: its deliveries, stock lots, payments and settlement stay as they are; it
+ * only leaves the purchase order lists. Returns false when it was already that way.
+ */
+export async function setPurchaseOrderArchived(
+  tx: Transaction,
+  id: string,
+  archived: boolean,
+): Promise<boolean> {
+  const po = await lockedOrder(tx, id);
+  if (archived && po.status !== "received" && po.status !== "cancelled") {
+    throw new PurchasingError(
+      po.status === "draft"
+        ? "Delete a draft you don't need instead."
+        : "Only an order that has all arrived, or was cancelled, can be archived.",
+      "state",
+    );
+  }
+  if (Boolean(po.archivedAt) === archived) return false;
+  await tx
+    .update(purchaseOrders)
+    .set({ archivedAt: archived ? new Date() : null, updatedAt: new Date() })
+    .where(eq(purchaseOrders.id, id));
+  return true;
 }
 
 /** Changes a draft (its lines are replaced). */

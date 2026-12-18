@@ -11,6 +11,7 @@ import {
   markPurchaseOrderOrdered,
   PurchasingError,
   receivePurchaseOrder,
+  setPurchaseOrderArchived,
   supplierOptions,
   unitsOnOrder,
   updatePurchaseOrder,
@@ -215,6 +216,38 @@ describe("purchase orders", () => {
     await scoped((tx) => cancelPurchaseOrder(tx, id));
     expect((await scoped((tx) => getPurchaseOrder(tx, id)))?.status).toBe("cancelled");
     await expect(scoped((tx) => deletePurchaseOrder(tx, id))).rejects.toThrow(/Only a draft/);
+  });
+
+  it("archives only finished orders, out of the lists until restored", async () => {
+    const { id } = await scoped((tx) =>
+      createPurchaseOrder(tx, draft({ reference: "ARCHIVE-ME" })),
+    );
+    const search = { search: "ARCHIVE-ME" };
+    await expect(scoped((tx) => setPurchaseOrderArchived(tx, id, true))).rejects.toThrow(
+      /Delete a draft/,
+    );
+    await scoped((tx) => markPurchaseOrderOrdered(tx, id));
+    await expect(scoped((tx) => setPurchaseOrderArchived(tx, id, true))).rejects.toThrow(
+      /Only an order that has all arrived/,
+    );
+    await scoped((tx) => cancelPurchaseOrder(tx, id));
+
+    expect(await scoped((tx) => setPurchaseOrderArchived(tx, id, true))).toBe(true);
+    expect(await scoped((tx) => setPurchaseOrderArchived(tx, id, true))).toBe(false);
+    expect(await scoped((tx) => listPurchaseOrders(tx, search))).toEqual([]);
+    expect(
+      await scoped((tx) => listPurchaseOrders(tx, { ...search, status: "cancelled" })),
+    ).toEqual([]);
+    const archived = await scoped((tx) => listPurchaseOrders(tx, { ...search, archived: true }));
+    expect(archived.map((row) => row.id)).toEqual([id]);
+    expect(archived[0]?.archivedAt).toBeInstanceOf(Date);
+    expect((await scoped((tx) => getPurchaseOrder(tx, id)))?.archivedAt).toBeInstanceOf(Date);
+
+    expect(await scoped((tx) => setPurchaseOrderArchived(tx, id, false))).toBe(true);
+    expect((await scoped((tx) => listPurchaseOrders(tx, search))).map((row) => row.id)).toEqual([
+      id,
+    ]);
+    expect(await scoped((tx) => listPurchaseOrders(tx, { ...search, archived: true }))).toEqual([]);
   });
 
   it("keeps each company's purchase orders to itself", async () => {
