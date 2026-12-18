@@ -11,6 +11,7 @@ export type FeatureSlug =
   | "invoicing"
   | "invoice-templates"
   | "online-payments"
+  | "subscriptions"
   | "review-requests"
   | "amazon-invoices"
   | "settlements-and-payouts"
@@ -412,6 +413,87 @@ export const FEATURES: readonly Feature[] = [
       },
     ],
     guides: ["invoicing-get-paid-online", "invoicing-reminders", "invoicing-statements"],
+  },
+  {
+    slug: "subscriptions",
+    name: "Subscriptions",
+    tagline:
+      "Bill a customer every week, month or year, paid automatically by card, on terms you both can read.",
+    intro:
+      "Retainers, memberships, maintenance plans, rent: anything you bill the same customer again and again. Turn a recurring invoice into a subscription and your customer subscribes once, on the first invoice, by card. Every invoice after that is made, paid with their saved card and put in your books on its own, and they get a receipt. You choose whether they can cancel any time or not before a fixed term ends, and the terms they agree to say exactly that.",
+    module: "invoicing",
+    plans: ["invoicing_free", "invoicing_pro", "books_invoicing_pro", "seller_plus"],
+    free: true,
+    picture: "pay-now",
+    sections: [
+      {
+        title: "A subscription, not a surprise charge",
+        body: "Your customer agrees once, in plain words, before anything is saved.",
+        points: [
+          "They tick the terms on the first invoice: the amount, how often, until when, and whether they can cancel",
+          "Then pay it by card, Apple Pay or Google Pay; the card is kept on your own Stripe account",
+          "Every invoice page shows the subscription: the card, the next payment and how to cancel",
+          "What they agreed to, and when, is kept with the subscription",
+        ],
+      },
+      {
+        title: "Your terms",
+        body: "Decide how a customer can leave, and they see it before they say yes.",
+        points: [
+          "Cancel any time: a Cancel subscription button on every invoice page",
+          "Or a fixed term that can't be cancelled early, ending after a number of payments or on a date",
+          "Weekly, monthly, quarterly, yearly or every few of them",
+          "You can always end a subscription yourself",
+        ],
+      },
+      {
+        title: "Paid and booked on its own",
+        body: "Nothing to chase, nothing to type in.",
+        points: [
+          "Each invoice made, paid with the saved card and posted to your books the same morning",
+          "A receipt to your customer for every payment",
+          "A card that doesn't go through: the invoice is emailed to pay by hand, and you're told why",
+          "Payouts matched to your bank, like every Pay now payment",
+        ],
+      },
+    ],
+    steps: [
+      {
+        title: "Connect Stripe",
+        body: "In Invoicing → Settings → Card payments, so customers can pay by card.",
+      },
+      {
+        title: "Make it a subscription",
+        body: "Invoicing → Recurring → New schedule: choose Subscription, and whether the customer can cancel.",
+      },
+      {
+        title: "Your customer subscribes",
+        body: "They agree and pay the first invoice. Every invoice after that pays itself.",
+      },
+    ],
+    faq: [
+      {
+        q: "Is this a subscription or an automatic charge?",
+        a: "A subscription. Nothing is charged until your customer has read the terms, ticked to agree and paid the first invoice themselves. After that, each invoice is paid with the card they chose, and they get a receipt every time.",
+      },
+      {
+        q: "Can my customer cancel?",
+        a: "That's your choice, made when you set it up. With cancel any time, every invoice page has a Cancel subscription button. With a fixed term, the terms and every invoice page say it can't be cancelled before its end date and to contact you. A subscription that can't be cancelled must have an end.",
+      },
+      {
+        q: "What happens if a card is declined?",
+        a: "The invoice is emailed to your customer with a link to pay it (and save a new card), you get an email with Stripe's reason, and reminders follow as usual. The subscription carries on.",
+      },
+      {
+        q: "Does it cost extra?",
+        a: "No. Subscriptions are part of free invoicing. Card payments have Stripe's usual fees, plus Bookalyze's 1% platform fee on free invoicing; with Invoicing Pro there's no platform fee.",
+      },
+      {
+        q: "Where is the card kept?",
+        a: "On your own Stripe account, never in Bookalyze. Bookalyze keeps only the card's name, like Visa ending 4242, to show you and your customer.",
+      },
+    ],
+    guides: ["invoicing-subscriptions", "invoicing-recurring", "invoicing-get-paid-online"],
   },
   {
     slug: "review-requests",

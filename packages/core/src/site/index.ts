@@ -43,6 +43,12 @@ export const SITE_FEATURES: readonly SiteMenuLink[] = [
     hint: "A Pay now button on every invoice",
   },
   {
+    label: "Subscriptions",
+    on: "site",
+    path: "/features/subscriptions",
+    hint: "Customers billed and paid automatically",
+  },
+  {
     label: "Amazon review requests",
     on: "site",
     path: "/features/review-requests",

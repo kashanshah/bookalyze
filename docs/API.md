@@ -203,7 +203,10 @@ sign-in). It goes to the customer's email unless `to` is
 given, uses the company's words for that kind unless `subject`/`message` are given, and replies go to
 the company's billing email. `create_recurring_invoice` repeats an invoice every `every`
 week/month/quarter/year from `startsOn`, until `endAfter` invoices or `endsOn`; each run makes,
-issues, books and (unless `autoSend: false`) emails a new invoice in the company's morning.
+issues, books and (unless `autoSend: false`) emails a new invoice in the company's morning. With
+`subscription: true` (Stripe connected) the customer subscribes on the first invoice's page and each
+later invoice is paid with their saved card; `cancelPolicy` is `anytime` (default) or `end_of_term`
+(which needs `endAfter` or `endsOn`).
 `customer_statement` returns the opening balance, the period's documents and payments with a running
 balance, the closing balance and aging, plus a `pdfUrl`; `send_customer_statement` emails it.
 

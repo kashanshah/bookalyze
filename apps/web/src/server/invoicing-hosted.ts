@@ -24,6 +24,7 @@ import {
   getDocumentAttachment,
   getDocumentRow,
   getInvoicingSettings,
+  getRecurringProfile,
   listDocumentAttachments,
   recordDocumentViewed,
 } from "@bookalyze/db";
@@ -38,9 +39,10 @@ import { sendEmail } from "./email";
 import { env } from "./env";
 import { type InvoicingContext, showsBadge } from "./invoicing";
 import { renderBrandOf, renderDocument } from "./invoicing-render";
+import { type HostedSubscription, hostedSubscriptionOf } from "./invoicing-subscriptions";
 import { logError } from "./log";
 import { loadSystemOrgContext, orgAdminEmails } from "./org";
-import { payNowOpen } from "./stripe-connect";
+import { payNowCharge, payNowOpen } from "./stripe-connect";
 
 /**
  * The customer's page for a document (`/d/<token>`): no sign-in, found only by its long random
@@ -103,6 +105,8 @@ export type HostedView = {
   payAmount?: string;
   /** Files the company attached and chose to show here (`/d/<token>/files/<id>`). */
   files?: { id: string; name: string; size: string; url: string }[];
+  /** The invoice belongs to a subscription: its terms, card and whether it can be cancelled. */
+  subscription?: HostedSubscription | null;
 };
 
 const TOKEN = /^[A-Za-z0-9_-]{32,64}$/;
@@ -129,17 +133,18 @@ export const loadHostedDocument = cache(async (token: string): Promise<HostedVie
   const loaded = await inOrg(ctx, async (tx) => {
     const doc = await getDocument(tx, documentId);
     if (!doc || doc.status === "draft") return null;
-    const [settings, brand, files] = await Promise.all([
+    const [settings, brand, files, profile] = await Promise.all([
       getInvoicingSettings(tx),
       loadDocumentBrand(tx),
       doc.status === "void" ? [] : listDocumentAttachments(tx, documentId, { hostedOnly: true }),
+      doc.recurringProfileId ? getRecurringProfile(tx, doc.recurringProfileId) : null,
     ]);
-    return { doc, settings, brand, files };
+    return { doc, settings, brand, files, profile };
   });
   if (!loaded) return null;
   const rendered = await renderDocument(ctx, documentId, "screen");
   if (!rendered) return null;
-  const { doc, settings, brand, files } = loaded;
+  const { doc, settings, brand, files, profile } = loaded;
   const today = nowIn(ctx.profile.timezone).date;
   const kind = doc.kind as InvoiceDocumentKind;
   const status = doc.status as DocumentStatus;
@@ -212,6 +217,17 @@ export const loadHostedDocument = cache(async (token: string): Promise<HostedVie
   const seller = (doc.data as { seller?: { tradeName?: string | null; legalName?: string | null } })
     .seller;
   const rbrand = renderBrandOf(brand, "screen");
+  const companyName = seller?.tradeName || seller?.legalName || ctx.org.name;
+  const subscription =
+    profile?.collection === "subscription"
+      ? hostedSubscriptionOf(
+          ctx,
+          profile,
+          doc,
+          companyName,
+          info.payable && isOpen(status) ? (early?.pay ?? payNowCharge(doc)) : undefined,
+        )
+      : null;
 
   return {
     token,
@@ -235,7 +251,7 @@ export const loadHostedDocument = cache(async (token: string): Promise<HostedVie
     dateLines,
     daysLate: late,
     company: {
-      name: seller?.tradeName || seller?.legalName || ctx.org.name,
+      name: companyName,
       logoUrl: rbrand.logoUrl,
       accentColor: brand.accentColor && HEX.test(brand.accentColor) ? brand.accentColor : null,
       email: settings?.sellerEmail ?? null,
@@ -247,6 +263,7 @@ export const loadHostedDocument = cache(async (token: string): Promise<HostedVie
     paymentInstructions:
       info.payable && isOpen(status) ? (settings?.paymentInstructions ?? null) : null,
     payNow: payNowOpen(doc, settings) ? { url: `/d/${token}/pay` } : null,
+    subscription,
     ...(early ? { payAmount: money(early.pay) } : {}),
     quote:
       kind === "quote"

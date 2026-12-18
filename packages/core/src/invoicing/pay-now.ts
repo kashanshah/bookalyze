@@ -275,6 +275,12 @@ export type PayNowMetadata = {
   token: string | null;
   /** Who made the payment: `PAY_NOW_SOURCE` for Pay now's own Checkout. */
   source: string | null;
+  /** A subscription's schedule, when the payment is one of its invoices. */
+  profileId: string | null;
+  /** `start` (the customer subscribed and the card is to be kept) or `renewal`. */
+  subscription: string | null;
+  /** The terms the customer agreed to when subscribing. */
+  consent: string | null;
 };
 
 /** The marker Pay now puts in its Checkout's metadata (and so on the PaymentIntent). */
@@ -352,6 +358,9 @@ function metadataOf(v: unknown): PayNowMetadata {
     documentId: str(m.document_id),
     token: str(m.document_token),
     source: str(m.source),
+    profileId: str(m.recurring_profile_id),
+    subscription: str(m.subscription),
+    consent: str(m.consent),
   };
 }
 

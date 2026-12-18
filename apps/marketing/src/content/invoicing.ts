@@ -219,7 +219,7 @@ export const DOCUMENT_KINDS: readonly {
 /** What every company gets for $0 (docs/INVOICING.md §2), in a few lines. */
 export const FREE_POINTS = [
   "Every document: invoices, quotes, proformas, credit and debit notes, receipts, delivery notes, export and deposit invoices",
-  "Recurring invoices on any schedule, sent automatically",
+  "Recurring invoices on any schedule, sent automatically, or as subscriptions paid by card",
   "Six built-in templates with your logo, colour and letterhead",
   "Email with the PDF, and a page for each document that shows when it was viewed",
   "Reminders before and after the due date",

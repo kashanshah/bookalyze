@@ -10,6 +10,7 @@ import {
 } from "../invoicing";
 import {
   answerQuoteFromLink,
+  cancelSubscription,
   chaseCandidates,
   claimLateFee,
   claimRecurringRun,
@@ -26,6 +27,7 @@ import {
   releaseLateFee,
   releaseRecurringRun,
   saveRecurringProfile,
+  saveSubscriptionCard,
   setRecurringStatus,
   statementEntries,
   VIEW_EVENT_GAP_MS,
@@ -443,6 +445,84 @@ describe("recurring schedules", () => {
     );
     await scoped((tx) => deleteRecurringProfile(tx, profile.id));
     expect(await scoped((tx) => getRecurringProfile(tx, profile.id))).toBeNull();
+  });
+
+  it("keeps a subscription's card once, then cancels it for good", async () => {
+    const profile = await scoped((tx) =>
+      saveRecurringProfile(tx, {
+        orgId,
+        userId: null,
+        id: null,
+        profile: {
+          ...write,
+          name: "Monthly subscription",
+          contactId: customerId,
+          collection: "subscription",
+          cancelPolicy: "anytime",
+          subscriptionStatus: "pending",
+        },
+      }),
+    );
+    expect(profile).toMatchObject({ collection: "subscription", subscriptionStatus: "pending" });
+    const card = {
+      id: profile.id,
+      stripeCustomerId: "cus_1",
+      stripePaymentMethodId: "pm_1",
+      cardLabel: "Visa ending 4242",
+      consent: { text: "I agree…", at: "2026-11-30T09:00:00.000Z", documentId: null },
+    };
+    // A payment's two events arrive together: only one is the first subscribe.
+    const both = await Promise.all([
+      scoped((tx) => saveSubscriptionCard(tx, card)),
+      scoped((tx) => saveSubscriptionCard(tx, card)),
+    ]);
+    expect(both.filter((r) => r?.firstTime)).toHaveLength(1);
+    expect(await scoped((tx) => getRecurringProfile(tx, profile.id))).toMatchObject({
+      subscriptionStatus: "active",
+      stripePaymentMethodId: "pm_1",
+      cardLabel: "Visa ending 4242",
+    });
+
+    const cancelled = await scoped((tx) =>
+      cancelSubscription(tx, { id: profile.id, by: "customer" }),
+    );
+    expect(cancelled).toMatchObject({
+      status: "ended",
+      nextOn: null,
+      subscriptionStatus: "cancelled",
+      stripePaymentMethodId: null,
+      cancelledBy: "customer",
+    });
+    // Once cancelled, never again, and no card is kept after.
+    expect(
+      await scoped((tx) => cancelSubscription(tx, { id: profile.id, by: "company" })),
+    ).toBeNull();
+    expect(await scoped((tx) => saveSubscriptionCard(tx, card))).toBeNull();
+  });
+
+  it("doesn't keep a card on a schedule that isn't a subscription", async () => {
+    const profile = await scoped((tx) =>
+      saveRecurringProfile(tx, {
+        orgId,
+        userId: null,
+        id: null,
+        profile: { ...write, name: "Plain", contactId: customerId },
+      }),
+    );
+    expect(
+      await scoped((tx) =>
+        saveSubscriptionCard(tx, {
+          id: profile.id,
+          stripeCustomerId: "cus_1",
+          stripePaymentMethodId: "pm_1",
+          cardLabel: null,
+          consent: null,
+        }),
+      ),
+    ).toBeNull();
+    expect(
+      await scoped((tx) => cancelSubscription(tx, { id: profile.id, by: "company" })),
+    ).toBeNull();
   });
 
   it("isn't visible to another company", async () => {

@@ -321,6 +321,13 @@ export function DocumentActions(props: DocumentActionsProps) {
               </Link>
             </DropdownMenuItem>
           ) : null}
+          {kind === "invoice" && props.status !== "void" ? (
+            <DropdownMenuItem asChild>
+              <Link href={`${base}/recurring?from=${id}&as=subscription`}>
+                <Repeat /> Make it a subscription…
+              </Link>
+            </DropdownMenuItem>
+          ) : null}
           {can("convert") ? (
             <>
               <DropdownMenuSeparator />

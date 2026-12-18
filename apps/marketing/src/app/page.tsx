@@ -297,6 +297,7 @@ export default async function HomePage() {
         lead="Invoices, quotes and every other document your business sends, in your brand and your customer's currency, with the tax right for your country, and real books behind them. No card required, no time limit."
         points={[
           "Invoices and tax invoices, quotes accepted online, credit notes, receipts, export and recurring invoices",
+          "Subscriptions: customers subscribe once, and every invoice pays itself",
           "Six templates with your logo and colours, English and Arabic included",
           "Email with the PDF, a page your customer can pay from, and reminders that chase for you",
           "Your books free too: every invoice posted, bank statements uploaded and reconciled, profit and loss and sales tax reports",

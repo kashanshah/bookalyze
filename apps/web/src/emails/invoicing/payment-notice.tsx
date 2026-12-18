@@ -5,7 +5,14 @@ import { brand } from "../components/theme";
 export type PaymentNoticeProps = {
   organizationName: string;
   /** What happened: paid online, refunded, disputed, or paid but couldn't be applied. */
-  kind: "paid" | "refunded" | "dispute" | "unapplied";
+  kind:
+    | "paid"
+    | "refunded"
+    | "dispute"
+    | "unapplied"
+    | "subscribed"
+    | "subscription_cancelled"
+    | "charge_failed";
   /** "Invoice INV-0042". */
   documentLabel: string;
   customerName: string;
@@ -25,6 +32,9 @@ const TITLE: Record<PaymentNoticeProps["kind"], string> = {
   refunded: "Refund recorded",
   dispute: "Payment disputed",
   unapplied: "A payment needs you",
+  subscribed: "New subscription",
+  subscription_cancelled: "Subscription cancelled",
+  charge_failed: "A subscription payment didn't go through",
 };
 
 /** Tells the company what happened to a Pay now payment (Stripe Connect). */
@@ -55,6 +65,24 @@ export function PaymentNotice(props: PaymentNoticeProps) {
           {who} disputed a {props.amount} card payment for {props.documentLabel}
           {props.reason ? ` (${props.reason})` : ""}. Stripe holds the money until it's decided.
           Respond with your evidence in your Stripe dashboard before the deadline it shows.
+        </Paragraph>
+      ) : props.kind === "subscribed" ? (
+        <Paragraph>
+          {who} subscribed and paid {props.amount} for {props.documentLabel}
+          {props.reason ? ` (${props.reason})` : ""}. Their next invoices are paid with the same
+          card automatically, and they get a receipt each time.
+        </Paragraph>
+      ) : props.kind === "subscription_cancelled" ? (
+        <Paragraph>
+          {who} cancelled their subscription{props.reason ? ` (${props.reason})` : ""} from{" "}
+          {props.documentLabel}. No more invoices will be made or charged. Invoices already issued
+          stay as they are.
+        </Paragraph>
+      ) : props.kind === "charge_failed" ? (
+        <Paragraph>
+          {who}&apos;s saved card couldn&apos;t be charged {props.amount} for {props.documentLabel}
+          {props.reason ? `: ${props.reason}` : "."} We emailed them the invoice with a link to pay
+          it (and save a new card); reminders follow as usual. The subscription carries on.
         </Paragraph>
       ) : (
         <Paragraph>

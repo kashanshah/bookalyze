@@ -761,7 +761,7 @@ export const invoicingOperations = [
     name: "create_recurring_invoice",
     title: "Repeat an invoice on a schedule",
     description:
-      "Sets up a recurring schedule from an invoice: each run makes a new invoice for the same customer with the same lines, terms and notes, dated that day, issues it, posts it to the books and (unless `autoSend` is false) emails it. `frequency` is week, month, quarter or year, `every` 2 for every other one. Starts on `startsOn` (default today; later runs keep the same day of the month, or the month's last day). Ends after `endAfter` invoices, on `endsOn`, or never. Runs in the company's morning. Returns the schedule's id and its next run dates.",
+      "Sets up a recurring schedule from an invoice: each run makes a new invoice for the same customer with the same lines, terms and notes, dated that day, issues it, posts it to the books and (unless `autoSend` is false) emails it. `frequency` is week, month, quarter or year, `every` 2 for every other one. Starts on `startsOn` (default today; later runs keep the same day of the month, or the month's last day). Ends after `endAfter` invoices, on `endsOn`, or never. Runs in the company's morning. With `subscription` true (needs Stripe connected for card payments) the customer subscribes on the first invoice's page by agreeing to the terms and paying it by card, and each later invoice is paid with that card automatically; `cancelPolicy` anytime lets them cancel from any invoice page, end_of_term (needs `endAfter` or `endsOn`) doesn't. Returns the schedule's id and its next run dates.",
     access: "write",
     module: "invoicing",
     http: "POST /companies/{company}/invoicing/recurring",
@@ -775,6 +775,15 @@ export const invoicingOperations = [
       endAfter: z.coerce.number().int().min(1).max(500).optional(),
       endsOn: isoDate("The last day it may run.").optional(),
       autoSend: boolish.optional().describe("Email each invoice as it's made (default true)."),
+      subscription: boolish
+        .optional()
+        .describe(
+          "A subscription: each invoice paid by the customer's saved card (default false).",
+        ),
+      cancelPolicy: z
+        .enum(["anytime", "end_of_term"])
+        .optional()
+        .describe("A subscription's terms: cancel any time (default), or not before it ends."),
     }),
     run: async ({ input: { company: slug, ...value } }) => {
       const ctx = await getInvoicingContext(slug);

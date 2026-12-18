@@ -26,6 +26,8 @@ import {
   platformFeeAmount,
   platformFeePercent,
   readSchedule,
+  SUBSCRIPTION_START,
+  subscriptionConsentText,
   toStripeAmount,
 } from "@bookalyze/core";
 import {
@@ -76,6 +78,12 @@ import {
   showsBadge,
 } from "./invoicing";
 import { emailBrandOf, hostedUrl, sellerName } from "./invoicing-send";
+import {
+  rememberSubscriptionCard,
+  subscribesOnPayment,
+  subscriptionProfileOf,
+  termsFor,
+} from "./invoicing-subscriptions";
 import { logError, logInfo, logWarn } from "./log";
 import { isOrgAdmin, loadSystemOrgContext, orgAdminEmails } from "./org";
 import {
@@ -443,7 +451,7 @@ export async function startPayNow(
   ctx: InvoicingContext,
   documentId: string,
   token: string,
-  options: { embedded?: boolean } = {},
+  options: { embedded?: boolean; agreed?: boolean } = {},
 ): Promise<PayNowStart> {
   const loaded = await inOrg(ctx, async (tx) => ({
     doc: await getDocument(tx, documentId),
@@ -467,6 +475,17 @@ export async function startPayNow(
     }) ?? payNowCharge(doc);
   const amountMinor = toStripeAmount(amount, doc.currency);
   if (amountMinor === null) return { ok: false, message: "This can't be paid online right now." };
+  // A subscription's invoice: paying it subscribes (the card is kept for the next ones), so the
+  // customer must have ticked the terms first. The terms go with the payment as their consent.
+  const profile = await subscriptionProfileOf(ctx, doc.recurringProfileId);
+  const subscribe = subscribesOnPayment(profile) ? profile : null;
+  const consent = subscribe
+    ? subscriptionConsentText(termsFor(subscribe, doc, sellerName(doc, ctx), amount))
+    : null;
+  if (subscribe && !options.agreed) {
+    return { ok: false, message: "Tick the box to agree to the subscription first." };
+  }
+
   const fee = platformFeeAmount(
     amountMinor,
     doc.currency,
@@ -493,12 +512,23 @@ export async function startPayNow(
         document_token: token,
         document_number: doc.numberText ?? "",
         source: PAY_NOW_SOURCE,
+        ...(subscribe && consent
+          ? {
+              recurring_profile_id: subscribe.id,
+              subscription: SUBSCRIPTION_START,
+              // Stripe keeps up to 500 characters a value; the full text is in the audit log too.
+              consent: consent.slice(0, 500),
+            }
+          : {}),
       },
+      ...(subscribe && consent
+        ? { saveCard: { customer: subscribe.stripeCustomerId, terms: consent } }
+        : {}),
       page: publishableKey
         ? { embedded: true, returnUrl: `${page}?paid=1` }
         : { embedded: false, successUrl: `${page}?paid=1`, cancelUrl: `${page}?cancelled=1` },
       // The same click within five minutes (a double tap, a back button) reuses the session.
-      idempotencyKey: `paynow:${publishableKey ? "e" : "h"}:${doc.id}:${amountMinor}:${Math.floor(Date.now() / 300_000)}`,
+      idempotencyKey: `paynow:${publishableKey ? "e" : "h"}${subscribe ? "s" : ""}:${doc.id}:${amountMinor}:${Math.floor(Date.now() / 300_000)}`,
     });
     logInfo("stripe_connect.checkout", {
       orgId: ctx.org.id,
@@ -724,6 +754,19 @@ async function paid(
     logWarn("stripe_connect.currency_mismatch", { orgId, documentId });
     return "ignored";
   }
+  // A subscription's payment: keep the card first (Stripe retries the event if it can't be read,
+  // and the payment below is recorded only once either way).
+  const subscribed =
+    action.meta.profileId && action.meta.subscription === SUBSCRIPTION_START
+      ? await rememberSubscriptionCard(ctx, {
+          account: action.account,
+          profileId: action.meta.profileId,
+          paymentIntentId: action.paymentIntentId,
+          documentId,
+          consent: action.meta.consent,
+          at: action.at,
+        })
+      : null;
   const amount = fromStripeAmount(action.amountMinor, action.currency);
   const paidOn = dayOf(ctx, action.at);
   const day = paidOn < head.issueDate ? head.issueDate : paidOn;
@@ -820,10 +863,17 @@ async function paid(
   await sendReceipt(ctx, documentId, amount).catch((error) =>
     logError("stripe_connect.receipt_failed", error, { orgId, documentId }),
   );
-  await notifyCompany(ctx, documentId, {
-    kind: "paid",
-    amount: formatMoneyText(amount, head.currency),
-  });
+  await notifyCompany(
+    ctx,
+    documentId,
+    subscribed?.firstTime
+      ? {
+          kind: "subscribed",
+          amount: formatMoneyText(amount, head.currency),
+          reason: subscribed.card ? `paying with ${subscribed.card}` : null,
+        }
+      : { kind: "paid", amount: formatMoneyText(amount, head.currency) },
+  );
   return "applied";
 }
 
@@ -977,7 +1027,7 @@ async function sendReceipt(ctx: InvoicingContext, documentId: string, amount: st
 }
 
 /** Tells the company (its billing email, else owners and admins) what happened. */
-async function notifyCompany(
+export async function notifyCompany(
   ctx: InvoicingContext,
   documentId: string,
   input: Pick<PaymentNoticeProps, "kind" | "amount"> & { reason?: string | null },
@@ -1014,7 +1064,13 @@ async function notifyCompany(
           ? `Refund recorded on ${label}`
           : input.kind === "dispute"
             ? `Payment disputed on ${label}`
-            : `A payment for ${label} needs you`;
+            : input.kind === "subscribed"
+              ? `${props.customerName} subscribed (${input.amount})`
+              : input.kind === "subscription_cancelled"
+                ? `${props.customerName} cancelled their subscription`
+                : input.kind === "charge_failed"
+                  ? `${props.customerName}'s subscription payment didn't go through`
+                  : `A payment for ${label} needs you`;
     await sendEmail({ to, subject, react: createElement(PaymentNotice, props) });
   } catch (error) {
     logError("stripe_connect.notice_failed", error, { orgId: ctx.org.id, documentId });

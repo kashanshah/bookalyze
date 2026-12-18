@@ -21,11 +21,13 @@ import {
   parseDecimal,
   payNowTurnedOff,
   type RecurringFrequency,
+  recurringLabel,
   recurringPreview,
   renderStatementHtml,
 } from "@bookalyze/core";
 import {
   addDocumentEvent,
+  cancelSubscription,
   claimLateFee,
   claimRecurringRun,
   completeLateFee,
@@ -97,6 +99,7 @@ import {
 import { emailAttachmentsFor } from "./invoicing-money";
 import { documentPdfBytes } from "./invoicing-pdf";
 import { renderBrandOf } from "./invoicing-render";
+import { chargeSubscriptionInvoice } from "./invoicing-subscriptions";
 import { logError, logWarn } from "./log";
 import { sellerOf } from "./order-invoices";
 import { isOrgAdmin, isSystemContext } from "./org";
@@ -179,8 +182,15 @@ function partsFor(
   vars: EmailVars,
   relatedNumber: string | null,
   payNow: boolean,
+  /** The invoice belongs to a running subscription: "Every month", and whether they've subscribed. */
+  subscription: { cadence: string; pending: boolean } | null = null,
 ): Pick<DocumentEmailProps, "documentLabel" | "summary" | "cta" | "tone"> {
   const info = documentKindInfo(doc.kind as InvoiceDocumentKind);
+  const subRow = subscription ? [{ label: "Subscription", value: subscription.cadence }] : [];
+  const payCta =
+    subscription?.pending && payNow && isOpen(doc.status as never)
+      ? "Subscribe and pay"
+      : "View and pay";
   const label = `${info.label} ${doc.numberText ?? ""}`.trim();
   const number = doc.numberText ?? info.label;
   switch (emailKind) {
@@ -230,10 +240,11 @@ function partsFor(
               label: emailKind === "reminder_overdue" ? "Was due" : "Due",
               value: `${vars.due_date}${emailKind === "reminder_overdue" ? ` (${vars.days_late} ago)` : ""}`,
             },
+            ...subRow,
           ],
         },
         tone: emailKind === "reminder_overdue" ? "warning" : undefined,
-        cta: payNow ? "View and pay" : "View invoice",
+        cta: payNow ? payCta : "View invoice",
       };
     case "invoice":
       return {
@@ -244,13 +255,11 @@ function partsFor(
           rows: [
             ...(doc.dueDate ? [{ label: "Due", value: formatDocumentDate(doc.dueDate) }] : []),
             { label: info.label, value: number },
+            ...subRow,
           ],
         },
         tone: doc.status === "paid" ? "good" : undefined,
-        cta:
-          payNow && isOpen(doc.status as never)
-            ? "View and pay"
-            : `View ${info.label.toLowerCase()}`,
+        cta: payNow && isOpen(doc.status as never) ? payCta : `View ${info.label.toLowerCase()}`,
       };
     default:
       return {
@@ -273,18 +282,29 @@ type LoadedForEmail = {
   settings: InvoicingSettingsRow | null;
   brand: DocumentBrand;
   relatedNumber: string | null;
+  subscription: { cadence: string; pending: boolean } | null;
 };
 
 async function loadForEmail(ctx: InvoicingContext, id: string): Promise<LoadedForEmail | null> {
   return inOrg(ctx, async (tx) => {
     const doc = await getDocument(tx, id);
     if (!doc) return null;
-    const [settings, brand, related] = await Promise.all([
+    const [settings, brand, related, profile] = await Promise.all([
       getInvoicingSettings(tx),
       loadDocumentBrand(tx),
       doc.relatedDocumentId ? getDocumentRow(tx, doc.relatedDocumentId) : Promise.resolve(null),
+      doc.recurringProfileId ? getRecurringProfile(tx, doc.recurringProfileId) : null,
     ]);
-    return { doc, settings, brand, relatedNumber: related?.numberText ?? null };
+    const subscription =
+      profile?.collection === "subscription" &&
+      profile.subscriptionStatus !== "cancelled" &&
+      profile.status !== "ended"
+        ? {
+            cadence: recurringLabel(profile.frequency as RecurringFrequency, profile.every),
+            pending: profile.subscriptionStatus !== "active",
+          }
+        : null;
+    return { doc, settings, brand, relatedNumber: related?.numberText ?? null, subscription };
   });
 }
 
@@ -347,7 +367,14 @@ async function deliver(
     Boolean(settings?.stripeAccountId) &&
     settings?.stripeAccountStatus === "active" &&
     !payNowTurnedOff(doc.data);
-  const parts = partsFor(input.emailKind, doc, vars, loaded.relatedNumber, payNow);
+  const parts = partsFor(
+    input.emailKind,
+    doc,
+    vars,
+    loaded.relatedNumber,
+    payNow,
+    loaded.subscription,
+  );
   const { company, attachments } = emailBrandOf(brand, sellerName(doc, ctx));
 
   let attached = false;
@@ -763,6 +790,38 @@ export async function saveRecurring(
         throw new InvoicingError("The invoice to repeat has no lines.", "sourceDocumentId");
       }
 
+      // A subscription takes card payments: Stripe has to be connected and taking them.
+      if (v.collection === "subscription") {
+        const settings = await getInvoicingSettings(tx);
+        if (!settings?.stripeAccountId || settings.stripeAccountStatus !== "active") {
+          throw new InvoicingError(
+            "Subscriptions are paid by card. Connect Stripe in Invoicing → Settings → Payments first.",
+            "collection",
+          );
+        }
+      }
+      // What a subscribed customer agreed to can't be made stricter behind their back.
+      if (
+        current?.collection === "subscription" &&
+        current.subscriptionStatus === "active" &&
+        current.cancelPolicy === "anytime" &&
+        v.collection === "subscription" &&
+        v.cancelPolicy === "end_of_term"
+      ) {
+        throw new InvoicingError(
+          "The customer subscribed on terms that let them cancel any time. To change that, start a new schedule they can agree to.",
+          "cancelPolicy",
+        );
+      }
+      const subscriptionStatus =
+        v.collection === "invoice"
+          ? null
+          : current?.collection === "subscription" && current.subscriptionStatus
+            ? current.subscriptionStatus === "cancelled"
+              ? "pending"
+              : (current.subscriptionStatus as "pending" | "active")
+            : "pending";
+
       const schedule = {
         startsOn: v.startsOn,
         frequency: v.frequency as RecurringFrequency,
@@ -789,6 +848,9 @@ export async function saveRecurring(
           endsOn,
           remaining,
           autoSend: v.autoSend,
+          collection: v.collection,
+          cancelPolicy: v.cancelPolicy,
+          subscriptionStatus,
         },
       });
       await audit(tx, {
@@ -806,6 +868,8 @@ export async function saveRecurring(
           endsOn: saved.endsOn,
           remaining: saved.remaining,
           autoSend: saved.autoSend,
+          collection: saved.collection,
+          cancelPolicy: saved.cancelPolicy,
         },
       });
       return saved;
@@ -848,7 +912,12 @@ export async function setRecurringState(
       if (!current) throw new InvoicingError("That schedule wasn't found.");
       let next: string | null = current.nextOn;
       if (state === "delete") {
-        await deleteRecurringProfile(tx, id);
+        if (current.collection === "subscription" && current.subscriptionStatus === "active") {
+          // A running subscription is cancelled, never deleted: what the customer agreed to stays.
+          await cancelSubscription(tx, { id, by: "company" });
+        } else {
+          await deleteRecurringProfile(tx, id);
+        }
         next = null;
       } else if (state === "pause") {
         if (current.status !== "active") throw new InvoicingError("It isn't running.");
@@ -933,7 +1002,17 @@ export async function runRecurringProfile(
     );
     return { status: "draft", documentId: saved.id, problem: issued.message };
   }
-  if (!profile.autoSend) return { status: "made", documentId: saved.id };
+  // A subscription: the saved card pays it now and the customer gets a receipt instead of the
+  // invoice. If the card doesn't go through, the invoice goes out to be paid by hand (even when
+  // the schedule keeps invoices for the company to send, so the customer knows).
+  const charged =
+    profile.collection === "subscription"
+      ? await chargeSubscriptionInvoice(ctx, profile, saved.id)
+      : null;
+  if (charged?.status === "charged") return { status: "made", documentId: saved.id };
+  if (!profile.autoSend && charged?.status !== "failed") {
+    return { status: "made", documentId: saved.id };
+  }
   const defaults = await sendDefaults(ctx, saved.id);
   if (!defaults?.to.length) return { status: "made", documentId: saved.id, problem: "no email" };
   const sent = await sendDocumentEmail(ctx, saved.id, { ...defaults, copyMe: false });
@@ -954,6 +1033,8 @@ export async function createRecurringForAgent(
     endAfter?: number;
     endsOn?: string;
     autoSend?: boolean;
+    subscription?: boolean;
+    cancelPolicy?: "anytime" | "end_of_term";
   },
 ): Promise<InvoicingResult<{ id: string; nextOn: string | null; preview: string[] }>> {
   if (!validId(input.documentId)) return fail("That document wasn't found.", "documentId");
@@ -973,6 +1054,8 @@ export async function createRecurringForAgent(
     count: input.endAfter ?? null,
     endsOn: input.endsOn ?? null,
     autoSend: input.autoSend ?? true,
+    collection: input.subscription ? "subscription" : "invoice",
+    cancelPolicy: input.cancelPolicy ?? "anytime",
   };
   return saveRecurring(ctx, body);
 }
