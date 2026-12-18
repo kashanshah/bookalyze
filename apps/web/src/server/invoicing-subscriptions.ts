@@ -17,6 +17,7 @@ import {
   subscriptionCancelText,
   subscriptionConsentText,
   subscriptionEnd,
+  subscriptionPer,
   subscriptionSummary,
   toStripeAmount,
 } from "@bookalyze/core";
@@ -103,6 +104,8 @@ export type HostedSubscription = {
   status: RecurringSubscriptionStatus | "ended";
   /** "Every month". */
   cadence: string;
+  /** What the price is per: "month", "2 weeks". */
+  per: string;
   /** "CA$49.00 every month, until you cancel". */
   summary: string;
   card: string | null;
@@ -136,6 +139,7 @@ export function hostedSubscriptionOf(
   return {
     status,
     cadence: recurringLabel(profile.frequency as RecurringFrequency, profile.every),
+    per: subscriptionPer(profile.frequency as RecurringFrequency, profile.every),
     summary: subscriptionSummary(terms),
     card: status === "active" ? profile.cardLabel : null,
     nextOn:

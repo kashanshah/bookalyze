@@ -485,11 +485,25 @@ export async function saveSubscriptionCard(
  */
 export async function linkDocumentToRecurring(
   tx: Transaction,
-  input: { documentId: string; profileId: string },
+  input: {
+    documentId: string;
+    profileId: string;
+    /** A subscription's period, printed with the price ("/ year"); the stored PDF is reprinted. */
+    subscription?: { frequency: string; every: number } | null;
+  },
 ): Promise<boolean> {
   const rows = await tx
     .update(documents)
-    .set({ recurringProfileId: input.profileId })
+    .set({
+      recurringProfileId: input.profileId,
+      ...(input.subscription
+        ? {
+            data: sql`coalesce(${documents.data}, '{}'::jsonb) || ${JSON.stringify({ subscription: input.subscription })}::jsonb`,
+            storageKey: null,
+            fileName: null,
+          }
+        : {}),
+    })
     .where(and(eq(documents.id, input.documentId), isNull(documents.recurringProfileId)))
     .returning({ id: documents.id });
   return rows.length === 1;

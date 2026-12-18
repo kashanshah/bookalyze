@@ -117,6 +117,17 @@ export function editorPreviewHtml(
           ...previewSchedule(values, data),
           ...previewEarlyDiscount(values),
           ...(values.payNow ? {} : { payNow: false }),
+          // A subscription prints its price per period ("/ year"), as it will once issued.
+          ...(values.kind === "invoice" &&
+          values.repeat.on &&
+          values.repeat.collection === "subscription"
+            ? {
+                subscription: {
+                  frequency: values.repeat.frequency,
+                  every: Math.max(1, Number.parseInt(values.repeat.every, 10) || 1),
+                },
+              }
+            : {}),
         },
       },
       lines: values.lines.map(effectiveLine).map((l) => ({

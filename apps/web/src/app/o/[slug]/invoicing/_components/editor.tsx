@@ -43,7 +43,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { formatDate } from "@/lib/dates";
 import { cn } from "@/lib/utils";
+import type { RepeatOutcome } from "@/server/invoicing";
 import {
   deleteInvoicePresetAction,
   saveAndIssueAction,
@@ -55,6 +57,7 @@ import { CustomerDialog } from "./customer-dialog";
 import { EarlyDiscountField } from "./early-discount-field";
 import { EditorLines, newLine } from "./editor-lines";
 import { DocumentCustomFields, ScheduleEditor } from "./editor-pro";
+import { RepeatField } from "./editor-repeat";
 import {
   type EditorData,
   type EditorItem,
@@ -252,10 +255,26 @@ export function DocumentEditor({ slug, data }: { slug: string; data: EditorData 
         return;
       }
       setErrors({});
-      if (issue && "numberText" in result) {
+      const repeat = "repeat" in result ? ((result.repeat ?? null) as RepeatOutcome | null) : null;
+      if (issue && "numberText" in result && repeat?.ok) {
+        toast.success(
+          repeat.collection === "subscription"
+            ? `${result.numberText} issued as a subscription`
+            : `${result.numberText} issued, repeating`,
+          {
+            description:
+              repeat.collection === "subscription"
+                ? "Its page asks the customer to subscribe and pay it."
+                : repeat.nextOn
+                  ? `The next one is made on ${formatDate(repeat.nextOn, data.locale)}.`
+                  : undefined,
+          },
+        );
+      } else if (issue && "numberText" in result) {
         toast.success(`${result.numberText} issued`, {
           description: info.posting === "none" ? undefined : "It's in your books.",
         });
+        if (repeat && !repeat.ok) toast.warning(repeat.message);
       } else {
         toast.success("Draft saved");
       }
@@ -857,6 +876,25 @@ export function DocumentEditor({ slug, data }: { slug: string; data: EditorData 
                 )}
               </p>
             </section>
+          ) : null}
+
+          {/* Repeat this invoice on a schedule, or as a subscription, once it's issued */}
+          {values.kind === "invoice" ? (
+            <RepeatField
+              slug={slug}
+              value={values.repeat}
+              onChange={(v) => set("repeat", v)}
+              issueDate={values.issueDate}
+              total={totals.total}
+              currency={values.currency}
+              locale={data.locale}
+              companyName={
+                data.preview.seller.tradeName || data.preview.seller.legalName || "Your company"
+              }
+              cardPayments={data.payNowReady}
+              payNow={values.payNow}
+              errors={errors}
+            />
           ) : null}
 
           {/* The rest of the page */}

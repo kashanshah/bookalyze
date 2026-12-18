@@ -18,6 +18,7 @@ import { lineNaColumns } from "../line-na";
 import { payNowTurnedOff } from "../pay-now";
 import { applyPaymentsToSchedule, type MilestoneState, readSchedule } from "../schedules";
 import type { DocumentStatus } from "../status";
+import { readSubscriptionPeriod, subscriptionPer } from "../subscription";
 import { isPaymentTerms, PAYMENT_TERMS_LABELS } from "../terms";
 import {
   computeTotals,
@@ -303,7 +304,10 @@ export type RenderModel = {
     shipping: string;
     taxes: RenderModelTax[];
     taxTotal: string;
+    /** The total, with " / year" (or the period) on a subscription's invoice. */
     total: string;
+    /** A subscription's period ("year", "2 months"); "" otherwise. */
+    per: string;
     totalLabel: LabelPair;
     paid: string;
     balance: string;
@@ -576,6 +580,8 @@ export function buildRenderModel(input: RenderInput): RenderModel {
 
   const showPrices = info.showsPrices;
   const paidUnits = !isZeroAmount(totals.paid);
+  const period = document.kind === "invoice" ? readSubscriptionPeriod(document.data) : null;
+  const per = period ? subscriptionPer(period.frequency, period.every) : "";
   const totalLabel =
     document.kind === "credit_note"
       ? pair("totalCredit")
@@ -763,7 +769,9 @@ export function buildRenderModel(input: RenderInput): RenderModel {
       shipping: money(totals.shipping),
       taxes,
       taxTotal: money(totals.taxTotal),
-      total: money(totals.total),
+      // A subscription's price is per period: "CA$50.00 / year".
+      total: `${money(totals.total)}${per ? ` / ${per}` : ""}`,
+      per,
       totalLabel,
       paid: money(totals.paid, true),
       balance: money(totals.balance),

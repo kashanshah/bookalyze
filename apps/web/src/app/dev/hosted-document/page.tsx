@@ -63,6 +63,14 @@ export default async function HostedDocumentPreview({
       data: { ...(input.document.data ?? {}), earlyDiscount: { percent: "2", days: 10 } },
     };
   }
+  const sub = ["pending", "active", "term", "cancelled"].includes(sp.sub ?? "") ? sp.sub : null;
+  // A subscription's invoice prints its price per month.
+  if (sub && !quote) {
+    input.document = {
+      ...input.document,
+      data: { ...(input.document.data ?? {}), subscription: { frequency: "month", every: 1 } },
+    };
+  }
   const model = buildRenderModel(input);
   const html = renderDocumentHtml(
     model,
@@ -72,7 +80,9 @@ export default async function HostedDocumentPreview({
     },
   );
   // The model's figures are already formatted with the currency ("CAD 4,746.00").
-  const total = model.totals.total;
+  const total = model.totals.per
+    ? model.totals.total.slice(0, -` / ${model.totals.per}`.length)
+    : model.totals.total;
   const money = (v: string) => formatMoneyText(v, "CAD");
   const view: HostedView = {
     token: "sample-token-for-previews-only-0123456789",
@@ -148,7 +158,6 @@ export default async function HostedDocumentPreview({
             { id: "f2", name: "Site photo, before.jpg", size: "1.2 MB", url: "#" },
           ],
   };
-  const sub = ["pending", "active", "term", "cancelled"].includes(sp.sub ?? "") ? sp.sub : null;
   if (sub && !quote) {
     const terms: SubscriptionTerms = {
       company: view.company.name,
@@ -163,6 +172,7 @@ export default async function HostedDocumentPreview({
     view.subscription = {
       status,
       cadence: "Every month",
+      per: "month",
       summary: subscriptionSummary(terms),
       card: status === "active" ? "Visa ending 4242" : null,
       nextOn: status === "cancelled" ? null : "1 Dec 2026",

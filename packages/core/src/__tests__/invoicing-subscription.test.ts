@@ -3,6 +3,7 @@ import { connectEventAction } from "../invoicing/pay-now";
 import {
   cardLabel,
   customerCanCancel,
+  readDocumentRepeat,
   type SubscriptionTerms,
   subscriptionCadence,
   subscriptionCancelText,
@@ -134,5 +135,71 @@ describe("a subscription's payment events", () => {
       kind: "paid",
       meta: { profileId: "profile", subscription: "start", consent: "I agree…" },
     });
+  });
+});
+
+describe("readDocumentRepeat", () => {
+  it("reads a draft's choice", () => {
+    expect(
+      readDocumentRepeat({
+        repeat: {
+          collection: "subscription",
+          frequency: "year",
+          every: 1,
+          end: "after",
+          count: 3,
+          endsOn: "2030-01-01",
+          cancelPolicy: "end_of_term",
+        },
+      }),
+    ).toEqual({
+      collection: "subscription",
+      frequency: "year",
+      every: 1,
+      end: "after",
+      count: 3,
+      endsOn: null,
+      cancelPolicy: "end_of_term",
+    });
+  });
+
+  it("ignores nothing or nonsense", () => {
+    expect(readDocumentRepeat({})).toBeNull();
+    expect(readDocumentRepeat(null)).toBeNull();
+    expect(
+      readDocumentRepeat({ repeat: { collection: "x", frequency: "month", every: 1 } }),
+    ).toBeNull();
+    expect(
+      readDocumentRepeat({ repeat: { collection: "invoice", frequency: "day", every: 1 } }),
+    ).toBeNull();
+  });
+});
+
+describe("a subscription invoice's price", () => {
+  it("is printed per period", async () => {
+    const { buildRenderModel, sampleRenderInput } = await import("../invoicing/templates");
+    const input = sampleRenderInput({ kind: "invoice", currency: "CAD", countryCode: "CA" });
+    const plain = buildRenderModel(input);
+    expect(plain.totals.per).toBe("");
+    input.document = {
+      ...input.document,
+      data: { ...(input.document.data ?? {}), subscription: { frequency: "year", every: 1 } },
+    };
+    const sub = buildRenderModel(input);
+    expect(sub.totals.per).toBe("year");
+    expect(sub.totals.total).toBe(`${plain.totals.total} / year`);
+  });
+
+  it("reads a draft's subscription choice too", async () => {
+    const { readSubscriptionPeriod, subscriptionPer } = await import("../invoicing/subscription");
+    expect(
+      readSubscriptionPeriod({
+        repeat: { collection: "subscription", frequency: "month", every: 2 },
+      }),
+    ).toEqual({ frequency: "month", every: 2 });
+    expect(
+      readSubscriptionPeriod({ repeat: { collection: "invoice", frequency: "month", every: 1 } }),
+    ).toBeNull();
+    expect(subscriptionPer("month", 2)).toBe("2 months");
   });
 });

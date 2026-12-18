@@ -139,3 +139,82 @@ export function cardLabel(brand: string | null | undefined, last4: string | null
 /** Metadata on a subscription's payments (beside Pay now's own): which schedule, and which step. */
 export const SUBSCRIPTION_START = "start";
 export const SUBSCRIPTION_RENEWAL = "renewal";
+
+/**
+ * A draft invoice's "Repeat this invoice" choice (`data.repeat`): when it's issued, a schedule is
+ * made with it as the first invoice (a recurring schedule, or a subscription the customer starts
+ * on its page).
+ */
+export type DocumentRepeat = {
+  collection: RecurringCollection;
+  frequency: RecurringFrequency;
+  every: number;
+  end: "never" | "after" | "on";
+  /** With `after`: how many invoices in all, this one included. */
+  count: number | null;
+  /** With `on`: the last day it may run. */
+  endsOn: string | null;
+  cancelPolicy: CancelPolicy;
+};
+
+const FREQS = ["week", "month", "quarter", "year"];
+
+/** The draft's repeat choice, or null (none, or something unreadable). */
+export function readDocumentRepeat(data: unknown): DocumentRepeat | null {
+  const r = (data as { repeat?: unknown } | null)?.repeat as Record<string, unknown> | undefined;
+  if (!r || typeof r !== "object") return null;
+  const collection =
+    r.collection === "subscription"
+      ? "subscription"
+      : r.collection === "invoice"
+        ? "invoice"
+        : null;
+  const frequency =
+    typeof r.frequency === "string" && FREQS.includes(r.frequency)
+      ? (r.frequency as RecurringFrequency)
+      : null;
+  const every = typeof r.every === "number" && Number.isInteger(r.every) ? r.every : null;
+  const end = r.end === "after" || r.end === "on" ? r.end : "never";
+  if (!collection || !frequency || !every || every < 1 || every > 52) return null;
+  return {
+    collection,
+    frequency,
+    every,
+    end,
+    count: end === "after" && typeof r.count === "number" ? r.count : null,
+    endsOn: end === "on" && typeof r.endsOn === "string" ? r.endsOn : null,
+    cancelPolicy: r.cancelPolicy === "end_of_term" ? "end_of_term" : "anytime",
+  };
+}
+
+/** "year", "2 months": what a subscription's price is per, as in "CA$50.00 / year". */
+export function subscriptionPer(frequency: RecurringFrequency, every: number): string {
+  const unit = RECURRING_FREQUENCY_LABELS[frequency];
+  return every === 1 ? unit.one : `${every} ${unit.many}`;
+}
+
+/**
+ * A subscription invoice's period, from its data: `data.subscription` (set when the invoice
+ * belongs to a subscription) or a draft's "Repeat this invoice" as a subscription. Null for any
+ * other document.
+ */
+export function readSubscriptionPeriod(
+  data: unknown,
+): { frequency: RecurringFrequency; every: number } | null {
+  const sub = (data as { subscription?: unknown } | null)?.subscription as
+    | Record<string, unknown>
+    | undefined;
+  if (
+    sub &&
+    typeof sub.frequency === "string" &&
+    FREQS.includes(sub.frequency) &&
+    typeof sub.every === "number" &&
+    sub.every >= 1
+  ) {
+    return { frequency: sub.frequency as RecurringFrequency, every: sub.every };
+  }
+  const repeat = readDocumentRepeat(data);
+  return repeat?.collection === "subscription"
+    ? { frequency: repeat.frequency, every: repeat.every }
+    : null;
+}

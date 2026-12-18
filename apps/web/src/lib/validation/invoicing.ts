@@ -164,6 +164,28 @@ export const documentInputSchema = z
     customFields: customFieldValues,
     schedule: scheduleSchema,
     earlyDiscount: earlyDiscountInputSchema,
+    /**
+     * Invoices: repeat it on a schedule when it's issued, as a recurring invoice or a
+     * subscription, with this invoice as the first one.
+     */
+    repeat: z
+      .object({
+        collection: z.enum(["invoice", "subscription"]),
+        frequency: z.enum(["week", "month", "quarter", "year"]),
+        every: z.coerce.number().int().min(1, "At least 1.").max(52, "At most 52."),
+        end: z.enum(["never", "after", "on"]).default("never"),
+        count: z.coerce
+          .number()
+          .int()
+          .min(1)
+          .max(500)
+          .nullish()
+          .transform((v) => v ?? null),
+        endsOn: isoDate.nullish().transform((v) => v ?? null),
+        cancelPolicy: z.enum(["anytime", "end_of_term"]).default("anytime"),
+      })
+      .nullish()
+      .transform((v) => v ?? null),
     /** Pay now on this document (on unless turned off; only shows once Stripe is connected). */
     payNow: z
       .boolean()
@@ -185,6 +207,44 @@ export const documentInputSchema = z
         path: ["expiryDate"],
         message: "The valid-until date can't be before the issue date.",
       });
+    }
+    const r = value.repeat;
+    if (r) {
+      if (r.end === "after" && !r.count) {
+        ctx.addIssue({ code: "custom", path: ["repeat", "count"], message: "How many invoices?" });
+      }
+      if (r.end === "on" && (!r.endsOn || r.endsOn < value.issueDate)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["repeat", "endsOn"],
+          message: "Choose an end date on or after this invoice's date.",
+        });
+      }
+      if (r.collection === "subscription" && r.end === "after" && r.count === 1) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["repeat", "count"],
+          message: "A subscription needs at least 2 invoices.",
+        });
+      }
+      if (
+        r.collection === "subscription" &&
+        r.cancelPolicy === "end_of_term" &&
+        r.end === "never"
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["repeat", "end"],
+          message: "A subscription that can't be cancelled needs an end.",
+        });
+      }
+      if (r.collection === "subscription" && !value.payNow) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["repeat", "collection"],
+          message: "Subscriptions are paid by card: turn Pay now on.",
+        });
+      }
     }
     if (value.builtinTemplate && value.templateId) {
       ctx.addIssue({ code: "custom", path: ["templateId"], message: "Choose one template." });
@@ -417,11 +477,11 @@ export const recurringInputSchema = z
     firstInvoice: z.boolean().default(false),
   })
   .superRefine((v, ctx) => {
-    if (v.firstInvoice && (v.collection !== "subscription" || !v.sourceDocumentId)) {
+    if (v.firstInvoice && !v.sourceDocumentId) {
       ctx.addIssue({
         code: "custom",
         path: ["sourceDocumentId"],
-        message: "Only a subscription made from an invoice can start with that invoice.",
+        message: "Only a schedule made from an invoice can start with that invoice.",
       });
     }
     if (v.collection === "subscription" && v.cancelPolicy === "end_of_term" && v.end === "never") {

@@ -785,8 +785,16 @@ export const TEMPLATE_PLACEHOLDERS: readonly PlaceholderDoc[] = [
   },
   {
     path: "totals.total",
-    description: "The total.",
+    description:
+      'The total (with its period on a subscription\'s invoice: "AED 2,362.50 / month").',
     example: "AED 2,362.50",
+    type: "value",
+    group: "Totals",
+  },
+  {
+    path: "totals.per",
+    description: 'A subscription\'s period ("month", "2 weeks"); empty on other documents.',
+    example: "month",
     type: "value",
     group: "Totals",
   },
