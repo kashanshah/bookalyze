@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { HostedView } from "@/server/invoicing-hosted";
+import { PayNow } from "./pay-now";
 import { QuoteAnswer } from "./quote-answer";
 import { ViewBeacon } from "./view-beacon";
 
@@ -43,7 +44,7 @@ const STATE: Record<
  * development preview has no database).
  */
 /** Back from Checkout (or the Pay now link stopped): what the customer is told on return. */
-export type PayReturn = "paid" | "cancelled" | "unavailable" | "busy" | null;
+export type PayReturn = "paid" | "cancelled" | "unavailable" | "busy" | "open" | null;
 
 export function HostedDocumentView({
   view,
@@ -171,18 +172,12 @@ export function HostedDocumentView({
           ) : null}
 
           {view.payNow && !justPaid ? (
-            <div className="grid gap-2">
-              <Button asChild size="lg" className="w-full">
-                <a href={preview ? "#" : view.payNow.url} rel="nofollow">
-                  <CreditCard />
-                  Pay {view.payAmount ?? view.amount}
-                </a>
-              </Button>
-              <p className="flex items-center justify-center gap-1.5 text-muted-foreground text-xs">
-                <Lock className="size-3" />
-                Secure card payment with Stripe
-              </p>
-            </div>
+            <PayNow
+              token={view.token}
+              amount={view.payAmount ?? view.amount}
+              open={payReturn === "open"}
+              preview={preview}
+            />
           ) : null}
 
           {view.quote?.canAnswer ? <QuoteAnswer token={view.token} disabled={preview} /> : null}

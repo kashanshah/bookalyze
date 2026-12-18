@@ -86,11 +86,13 @@ import {
   getConnectedAccount,
   getConnectedCharge,
   getConnectedPaymentIntent,
+  registerConnectedPaymentDomain,
   type StripeBalanceTransaction,
   type StripeChargeWithFee,
   StripeError,
   stripeKey,
   stripeLiveMode,
+  stripePublishableKey,
 } from "./stripe";
 
 /**
@@ -170,7 +172,27 @@ export function readConnectState(state: string | null, nonce: string | null | un
   return decodeConnectState(state, stateMac, { nonce });
 }
 
+/** Our host, registered for wallets on each connected account (not for local development). */
+function walletDomain(): string | null {
+  const host = new URL(env().BETTER_AUTH_URL).hostname;
+  return host === "localhost" || host.endsWith(".localhost") || /^[\d.]+$/.test(host) ? null : host;
+}
+
+/** Accounts this server has listed our domain on, so it's asked for once per start. */
+const domainListed = new Set<string>();
+
+async function ensureWalletDomain(account: string) {
+  const domain = walletDomain();
+  if (!domain || domainListed.has(account)) return;
+  await registerConnectedPaymentDomain(account, domain)
+    .then(() => domainListed.add(account))
+    .catch((error: unknown) => logWarn("stripe_connect.domain_failed", { account, domain }, error));
+}
+
+/** Read on connect and on Refresh; also makes sure the account lists our domain for wallets. */
 async function snapshotOf(account: string): Promise<ConnectAccountSnapshot | null> {
+  domainListed.delete(account);
+  await ensureWalletDomain(account);
   try {
     return accountSnapshot(await getConnectedAccount(account), new Date());
   } catch (error) {
@@ -399,11 +421,21 @@ export function payNowUrl(token: string): string {
  * Starts Checkout for a document's link: on the company's connected account, for what's owed,
  * with the platform fee. Returns Stripe's page to send the customer to.
  */
+export type PayNowStart =
+  | { ok: true; url: string }
+  | { ok: true; embedded: { clientSecret: string; publishableKey: string; account: string } }
+  | { ok: false; message: string };
+
+/**
+ * Starts paying a document: Stripe's embedded page on the document's own page when the
+ * publishable key is set (`embedded`), else a link to Stripe's own page.
+ */
 export async function startPayNow(
   ctx: InvoicingContext,
   documentId: string,
   token: string,
-): Promise<{ ok: true; url: string } | { ok: false; message: string }> {
+  options: { embedded?: boolean } = {},
+): Promise<PayNowStart> {
   const loaded = await inOrg(ctx, async (tx) => ({
     doc: await getDocument(tx, documentId),
     settings: await getInvoicingSettings(tx),
@@ -434,6 +466,9 @@ export async function startPayNow(
   const info = documentKindInfo(doc.kind as InvoiceDocumentKind);
   const label = `${info.label} ${doc.numberText ?? ""}`.trim();
   const page = hostedUrl(token);
+  const publishableKey = options.embedded ? stripePublishableKey() : null;
+  // Companies connected before the card form was on our page: list the domain now.
+  if (publishableKey) await ensureWalletDomain(settings.stripeAccountId);
   try {
     const session = await createConnectCheckoutSession({
       account: settings.stripeAccountId,
@@ -450,12 +485,28 @@ export async function startPayNow(
         document_number: doc.numberText ?? "",
         source: PAY_NOW_SOURCE,
       },
-      successUrl: `${page}?paid=1`,
-      cancelUrl: `${page}?cancelled=1`,
+      page: publishableKey
+        ? { embedded: true, returnUrl: `${page}?paid=1` }
+        : { embedded: false, successUrl: `${page}?paid=1`, cancelUrl: `${page}?cancelled=1` },
       // The same click within five minutes (a double tap, a back button) reuses the session.
-      idempotencyKey: `paynow:${doc.id}:${amountMinor}:${Math.floor(Date.now() / 300_000)}`,
+      idempotencyKey: `paynow:${publishableKey ? "e" : "h"}:${doc.id}:${amountMinor}:${Math.floor(Date.now() / 300_000)}`,
     });
-    logInfo("stripe_connect.checkout", { orgId: ctx.org.id, documentId: doc.id });
+    logInfo("stripe_connect.checkout", {
+      orgId: ctx.org.id,
+      documentId: doc.id,
+      embedded: Boolean(publishableKey),
+    });
+    if (publishableKey && session.clientSecret) {
+      return {
+        ok: true,
+        embedded: {
+          clientSecret: session.clientSecret,
+          publishableKey,
+          account: settings.stripeAccountId,
+        },
+      };
+    }
+    if (!session.url) return { ok: false, message: "Payment couldn't be started. Try again." };
     return { ok: true, url: session.url };
   } catch (error) {
     return {

@@ -19,12 +19,12 @@ import { ArrowLeft, ArrowRight, Check, CircleCheck, CreditCard, Info } from "luc
 import { useTheme } from "next-themes";
 import { useId, useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
+import { EmbeddedCheckout } from "@/components/stripe/embedded-checkout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { startCheckoutAction } from "./actions";
-import { EmbeddedCheckout } from "./embedded-checkout";
 
 const money = (amount: string) => `$${amount.replace(/\.00$/, "")}`;
 const list = (names: string[]) =>

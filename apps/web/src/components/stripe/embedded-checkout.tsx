@@ -33,7 +33,10 @@ type CheckoutFormSdk = {
   on(event: "change", handler: (session: CheckoutSessionState) => void): void;
 };
 type EmbeddedPage = { mount(element: HTMLElement): void; destroy(): void };
-type StripeFactory = (publishableKey: string) => {
+type StripeFactory = (
+  publishableKey: string,
+  options?: { stripeAccount?: string },
+) => {
   initCheckoutFormSdk(options: {
     clientSecret: string;
     appearance: Appearance;
@@ -131,9 +134,15 @@ export function EmbeddedCheckout({
   ui,
   theme,
   onDueToday,
+  stripeAccount,
+  failedHint = "choose the plan again",
 }: {
   publishableKey: string;
   clientSecret: string;
+  /** A connected account's id, for a session made on it (Pay now on a document). */
+  stripeAccount?: string;
+  /** What to do after a load failure, finishing "…if something blocks it, then …". */
+  failedHint?: string;
   ui: "form" | "page";
   theme: CheckoutTheme;
   /** What Stripe will take today, e.g. "$0.00" during a trial (the embedded form only). */
@@ -157,7 +166,7 @@ export function EmbeddedCheckout({
       try {
         const Stripe = await loadStripe(STRIPE_JS[ui]);
         if (gone || !ref.current) return;
-        const stripe = Stripe(publishableKey);
+        const stripe = Stripe(publishableKey, stripeAccount ? { stripeAccount } : undefined);
         if (ui === "page") {
           const page = await stripe.initEmbeddedCheckout({
             fetchClientSecret: async () => clientSecret,
@@ -216,7 +225,7 @@ export function EmbeddedCheckout({
       gone = true;
       cleanup?.();
     };
-  }, [publishableKey, clientSecret, ui]);
+  }, [publishableKey, clientSecret, ui, stripeAccount]);
 
   useEffect(() => {
     sdk.current?.changeAppearance(FORM_APPEARANCE[theme]);
@@ -237,7 +246,7 @@ export function EmbeddedCheckout({
         >
           <CircleAlert className="mt-0.5 size-4 shrink-0 text-destructive" />
           {error ??
-            "The card form didn't load. Check your connection, or allow js.stripe.com if something blocks it, then choose the plan again."}
+            `The card form didn't load. Check your connection, or allow js.stripe.com if something blocks it, then ${failedHint}.`}
         </p>
       ) : null}
       <div
