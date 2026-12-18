@@ -22,6 +22,7 @@ import {
   META_FIELDS,
   type MetaField,
   moveBlock,
+  type PaymentMethod,
   parseDesign,
   type RenderTemplate,
   removeBlock,
@@ -534,6 +535,142 @@ function BlocksPanel({
   );
 }
 
+const METHOD_KINDS: { kind: PaymentMethod["kind"]; label: string; hint: string }[] = [
+  { kind: "text", label: "Your own text", hint: "Bank transfer, ACH, SWIFT, e-Transfer…" },
+  { kind: "card", label: "Card payment link", hint: "When you take card payments with Stripe." },
+  { kind: "settings", label: "From Invoicing settings", hint: "“How to pay you” under General." },
+];
+
+function newMethod(kind: PaymentMethod["kind"]): PaymentMethod {
+  if (kind === "text") return { kind, title: "", details: "" };
+  if (kind === "card") return { kind, title: "Pay by credit or debit card" };
+  return { kind, title: "" };
+}
+
+/** The "How to pay" section's ways to pay, in the order they print. */
+function PaymentMethodsEditor({
+  methods,
+  onChange,
+}: {
+  methods: PaymentMethod[];
+  onChange: (methods: PaymentMethod[]) => void;
+}) {
+  const update = (i: number, patch: Partial<PaymentMethod>) =>
+    onChange(methods.map((m, j) => (j === i ? ({ ...m, ...patch } as PaymentMethod) : m)));
+  const move = (from: number, to: number) => {
+    const next = [...methods];
+    const [m] = next.splice(from, 1);
+    if (m) next.splice(to, 0, m);
+    onChange(next);
+  };
+  const full = methods.length >= DESIGN_LIMITS.paymentMethods;
+  return (
+    <div className="grid gap-3">
+      <p className="text-muted-foreground text-sm">
+        Each way to pay prints in this order, with its heading. A card link only shows when you take
+        card payments and something is owed.
+      </p>
+      {methods.length === 0 ? (
+        <p className="rounded-lg border border-dashed p-3 text-muted-foreground text-sm">
+          No ways to pay yet, so this section doesn&apos;t print.
+        </p>
+      ) : null}
+      {methods.map((m, i) => {
+        const kind = METHOD_KINDS.find((k) => k.kind === m.kind);
+        const id = `pay-method-${i}`;
+        return (
+          // biome-ignore lint/suspicious/noArrayIndexKey: ways to pay have no ids; order is the identity.
+          <div key={i} className="grid gap-3 rounded-lg border p-3">
+            <div className="flex items-center gap-2">
+              <p className="min-w-0 flex-1 truncate font-medium text-sm">{kind?.label}</p>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="size-7 p-0"
+                aria-label="Move up"
+                disabled={i === 0}
+                onClick={() => move(i, i - 1)}
+              >
+                <ArrowUp />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="size-7 p-0"
+                aria-label="Move down"
+                disabled={i === methods.length - 1}
+                onClick={() => move(i, i + 1)}
+              >
+                <ArrowDown />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="size-7 p-0"
+                aria-label="Remove"
+                onClick={() => onChange(methods.filter((_, j) => j !== i))}
+              >
+                <X />
+              </Button>
+            </div>
+            <Field label="Heading" htmlFor={`${id}-title`} hint="Optional.">
+              <Input
+                id={`${id}-title`}
+                value={m.title}
+                maxLength={DESIGN_LIMITS.customTitle}
+                placeholder={m.kind === "text" ? "ACH transfer" : undefined}
+                onChange={(e) => update(i, { title: e.target.value })}
+              />
+            </Field>
+            {m.kind === "text" ? (
+              <Field label="Details" htmlFor={`${id}-details`}>
+                <Textarea
+                  id={`${id}-details`}
+                  rows={4}
+                  value={m.details}
+                  maxLength={DESIGN_LIMITS.customBody}
+                  placeholder={"Bank name\nAccount number\nRouting number"}
+                  onChange={(e) => update(i, { details: e.target.value })}
+                />
+              </Field>
+            ) : (
+              <p className="text-muted-foreground text-xs">{kind?.hint}</p>
+            )}
+          </div>
+        );
+      })}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="justify-self-start"
+            disabled={full}
+          >
+            <Plus /> Add a way to pay
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          {METHOD_KINDS.map((k) => (
+            <DropdownMenuItem
+              key={k.kind}
+              onSelect={() => onChange([...methods, newMethod(k.kind)])}
+              className="grid gap-0.5"
+            >
+              <span>{k.label}</span>
+              <span className="text-muted-foreground text-xs">{k.hint}</span>
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+}
+
 function BlockOptions({
   block,
   onChange,
@@ -742,20 +879,7 @@ function BlockOptions({
       );
     case "payment":
       return (
-        <>
-          <ToggleRow
-            label="Payment instructions"
-            hint="From Invoicing settings."
-            checked={block.showInstructions}
-            onChange={(v) => set({ showInstructions: v })}
-          />
-          <ToggleRow
-            label="Pay now link"
-            hint="When you take card payments."
-            checked={block.showPayNow}
-            onChange={(v) => set({ showPayNow: v })}
-          />
-        </>
+        <PaymentMethodsEditor methods={block.methods} onChange={(methods) => set({ methods })} />
       );
     case "custom_text":
       return (

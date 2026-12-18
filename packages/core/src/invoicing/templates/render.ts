@@ -45,6 +45,35 @@ const MM_PER_PT = 25.4 / 72;
 
 const BADGE_TEXT = "Made with Bookalyze · Free invoicing";
 
+/**
+ * Screens narrower than the page (phones) get the page without its margins. At the page's own
+ * width and wider it's drawn as on paper, so the editor's preview matches the PDF.
+ */
+function narrowScreen(pageWidthMm: number): string {
+  return `@media screen and (max-width: ${mm(pageWidthMm - 1)})`;
+}
+
+/**
+ * The on-screen copy of the badge, placed where the PDF prints it: in the bottom margin of the
+ * page, at its left edge, in the same font, size and colour (`@bottom-left` in `pageCss`).
+ * Page margin boxes are physical, so this is `left` in right-to-left documents too.
+ */
+function screenBadgeCss(
+  margins: { bottom: number; left: number },
+  font: string,
+  pageWidth: number,
+): string {
+  return `
+.badge { display: none; }
+@media screen {
+  .sheet { position: relative; }
+  .badge { display: flex; align-items: center; position: absolute; left: ${mm(margins.left)}; bottom: 0; height: ${mm(margins.bottom)}; font-family: ${font}; font-size: 7pt; color: #9CA3AF; }
+}
+${narrowScreen(pageWidth)} {
+  .badge { position: static; height: auto; margin-top: 16pt; }
+}`;
+}
+
 function mm(value: number): string {
   return `${Math.round(value * 100) / 100}mm`;
 }
@@ -107,6 +136,7 @@ function designCss(model: RenderModel, design: DocumentDesign, options: RenderOp
   return `
 ${fontFaceCss(options.fontBaseUrl ?? INVOICE_FONT_PATH)}
 ${pageCss(model, design, font, model.forceBadge || design.badge)}
+${screenBadgeCss(first, font, width)}
 :root {
   --accent: ${accent}; --on-accent: ${onAccent};
   --text: ${design.colors.text}; --muted: ${design.colors.muted};
@@ -241,14 +271,15 @@ table.lines tr.discount td { color: var(--muted); }
 .two-col > .block { margin-top: 0; }
 .two-col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20pt; }
 .paynow { display: inline-block; margin-top: 8pt; background: var(--accent); color: var(--on-accent); text-decoration: none; font-weight: 600; padding: 6pt 14pt; border-radius: 999px; }
+.pay-method + .pay-method { margin-top: 10pt; }
+.pay-method { break-inside: avoid; }
+.pay-method-title { font-weight: 600; margin-bottom: 2pt; }
+.pay-method > .paynow:first-child, .pay-method-title + .paynow { margin-top: 2pt; }
 .paynow-url { display: block; color: var(--muted); font-size: 0.85em; margin-top: 4pt; word-break: break-all; }
 .custom.center { text-align: center; } .custom.end { text-align: end; }
 .footer { border-top: 0.75pt solid var(--line); padding-top: 10pt; color: var(--muted); font-size: 0.88em; }
 .footer.center { text-align: center; }
 .footer p + p { margin-top: 4pt; }
-.badge { margin-top: 16pt; text-align: center; font-size: 7pt; color: #9CA3AF; letter-spacing: 0.02em; }
-.badge b { color: #6B7280; font-weight: 600; }
-@media print { .badge { display: none; } }
 
 /* Status stamp */
 .stamp { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 10; }
@@ -264,7 +295,7 @@ table.lines tr.discount td { color: var(--muted); }
   .stamp { position: absolute; }
   .accent-bar-top { display: block; height: 5pt; background: var(--accent); margin: -${mm(first.top)} -${mm(first.right)} ${mm(first.top - 5 * MM_PER_PT)} -${mm(first.left)}; }
 }
-@media screen and (max-width: 820px) {
+${narrowScreen(width)} {
   body { padding: 0; }
   .sheet { width: auto; min-height: 0; box-shadow: none; padding: 20px; }
 }
@@ -661,17 +692,26 @@ function notesHtml(
 function paymentHtml(model: RenderModel, block: PaymentBlock, bilingual: boolean): string {
   if (!model.showPrices) return "";
   const p = model.payment;
-  const instructions = block.showInstructions && p.instructions;
-  const payNow = block.showPayNow && (p.payNowUrl || p.payNowEnabled);
-  if (!instructions && !payNow) return "";
-  const button = payNow
-    ? p.payNowUrl
-      ? `<a class="paynow" href="${escapeHtml(p.payNowUrl)}">${escapeHtml(model.labels.payNow)}</a><span class="paynow-url">${escapeHtml(p.payNowUrl)}</span>`
-      : `<span class="paynow">${escapeHtml(model.labels.payNow)}</span>`
-    : "";
-  return `<section class="block payment avoid"><div class="section-title">${bi(labelPair(model, "howToPay"), bilingual)}</div>${
-    instructions ? `<div class="prose">${escapeHtml(p.instructions)}</div>` : ""
-  }${button}</section>`;
+  const card = p.payNowUrl || p.payNowEnabled;
+  const methods = block.methods
+    .map((m) => {
+      let body = "";
+      if (m.kind === "settings") {
+        body = p.instructions ? `<div class="prose">${escapeHtml(p.instructions)}</div>` : "";
+      } else if (m.kind === "text") {
+        body = m.details.trim() ? `<div class="prose">${escapeHtml(m.details.trim())}</div>` : "";
+      } else if (card) {
+        body = p.payNowUrl
+          ? `<a class="paynow" href="${escapeHtml(p.payNowUrl)}">${escapeHtml(model.labels.payNow)}</a><span class="paynow-url">${escapeHtml(p.payNowUrl)}</span>`
+          : `<span class="paynow">${escapeHtml(model.labels.payNow)}</span>`;
+      }
+      if (!body) return "";
+      const title = m.title.trim();
+      return `<div class="pay-method">${title ? `<div class="pay-method-title">${escapeHtml(title)}</div>` : ""}${body}</div>`;
+    })
+    .filter(Boolean);
+  if (methods.length === 0) return "";
+  return `<section class="block payment avoid"><div class="section-title">${bi(labelPair(model, "howToPay"), bilingual)}</div>${methods.join("")}</section>`;
 }
 
 function footerHtml(model: RenderModel, block: FooterBlock): string {
@@ -693,7 +733,7 @@ function stampHtml(model: RenderModel): string {
 function badgeHtml(model: RenderModel, design: { badge: boolean }): string {
   if (!(model.forceBadge || design.badge)) return "";
   // On paper it prints in the page margin (@page); this copy is for the on-screen preview.
-  return `<div class="badge">Made with <b>Bookalyze</b> · Free invoicing</div>`;
+  return `<div class="badge" aria-hidden="true">${escapeHtml(BADGE_TEXT)}</div>`;
 }
 
 function renderDesign(model: RenderModel, design: DocumentDesign, options: RenderOptions): string {
@@ -747,16 +787,24 @@ function renderDesign(model: RenderModel, design: DocumentDesign, options: Rende
   return documentShell(
     model,
     designCss(model, design, options),
-    `<div class="sheet"><div class="doc">${bar}${stampHtml(model)}${body}${badgeHtml(model, design)}</div></div>`,
+    `<div class="sheet"><div class="doc">${bar}${stampHtml(model)}${body}</div>${badgeHtml(model, design)}</div>`,
+    PAGE_DIMENSIONS_MM[design.page.size],
     bodyClass,
   );
 }
 
-function documentShell(model: RenderModel, css: string, body: string, bodyClass = ""): string {
+function documentShell(
+  model: RenderModel,
+  css: string,
+  body: string,
+  page: { width: number; height: number },
+  bodyClass = "",
+): string {
   return `<!doctype html>
 <html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
+<meta name="page-size" content="${page.width}x${page.height}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(`${model.title} ${model.number}`)}</title>
 <style>${css}</style>
@@ -771,18 +819,19 @@ ${body}
 // Uploaded HTML templates
 
 function htmlTemplateCss(model: RenderModel, options: RenderOptions): string {
+  const page = {
+    page: { size: "A4", margins: { top: 16, right: 16, bottom: 16, left: 16 } },
+  } as const;
   return `
 ${fontFaceCss(options.fontBaseUrl ?? INVOICE_FONT_PATH)}
-${pageCss(model, { page: { size: "A4", margins: { top: 16, right: 16, bottom: 16, left: 16 } } }, DESIGN_FONTS.geist.stack, model.forceBadge)}
+${pageCss(model, page, DESIGN_FONTS.geist.stack, model.forceBadge)}
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body { font-family: ${DESIGN_FONTS.geist.stack}; font-size: 9.5pt; line-height: 1.45; color: #111827; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 [lang="ar"], .ar { font-family: "Noto Sans Arabic", ${DESIGN_FONTS.geist.stack}; }
-.badge { margin-top: 16pt; text-align: center; font-size: 7pt; color: #9CA3AF; }
-.badge b { color: #6B7280; font-weight: 600; }
-@media print { .badge { display: none; } }
+${screenBadgeCss(pageMargins(model, page).first, DESIGN_FONTS.geist.stack, PAGE_DIMENSIONS_MM.A4.width)}
 @media screen { html { background: #EEF0F3; } body { padding: 24px 0; } .sheet { width: 210mm; min-height: 297mm; margin: 0 auto; background: #FFFFFF; padding: 16mm; box-shadow: 0 8px 24px rgba(16,24,40,.08); } }
-@media screen and (max-width: 820px) { body { padding: 0; } .sheet { width: auto; min-height: 0; padding: 20px; box-shadow: none; } }
+${narrowScreen(PAGE_DIMENSIONS_MM.A4.width)} { body { padding: 0; } .sheet { width: auto; min-height: 0; padding: 20px; box-shadow: none; } }
 `;
 }
 
@@ -813,6 +862,7 @@ function renderHtmlTemplate(
     model,
     htmlTemplateCss(model, options),
     `<div class="sheet">${clean}${badgeHtml(model, { badge: false })}</div>`,
+    PAGE_DIMENSIONS_MM.A4,
   );
 }
 
