@@ -22,6 +22,7 @@ const TABS = [
   { key: "open", label: "Open" },
   { key: "received", label: "Received" },
   { key: "cancelled", label: "Cancelled" },
+  { key: "archived", label: "Archived" },
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 
@@ -40,7 +41,11 @@ export default async function PurchaseOrdersPage({
   const { locale } = ctx.profile;
   const { rows, settings } = await inOrg(ctx, async (tx) => ({
     rows: await listPurchaseOrders(tx, {
-      ...(tab === "all" ? {} : { status: tab as PurchaseOrderStatus | "open" }),
+      ...(tab === "all"
+        ? {}
+        : tab === "archived"
+          ? { archived: true }
+          : { status: tab as PurchaseOrderStatus | "open" }),
       ...(q ? { search: q } : {}),
     }),
     settings: await getPurchaseSettings(tx),
@@ -130,12 +135,16 @@ export default async function PurchaseOrdersPage({
                 ? "No purchase orders yet"
                 : tab === "open"
                   ? "Nothing on order"
-                  : "None here"}
+                  : tab === "archived"
+                    ? "Nothing archived"
+                    : "None here"}
           </p>
           <p className="max-w-sm text-muted-foreground text-sm">
             {q
               ? "Try another supplier, reference or number."
-              : "Create a purchase order when you buy stock from a supplier. Its products come from your Products list."}
+              : tab === "archived"
+                ? "Archive an order that has all arrived, or was cancelled, to take it out of your lists. Its books stay as they are."
+                : "Create a purchase order when you buy stock from a supplier. Its products come from your Products list."}
           </p>
         </div>
       ) : (

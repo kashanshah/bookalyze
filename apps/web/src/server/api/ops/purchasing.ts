@@ -14,18 +14,23 @@ export const purchasingOperations = [
     name: "list_purchase_orders",
     title: "List purchase orders",
     description:
-      "Purchase orders to suppliers, newest first (up to 200): number, supplier, status (draft, ordered, partial, received, cancelled), currency, total, units ordered and received. `status: open` lists draft, ordered and partly received ones; `search` matches the supplier, its reference or PO-12.",
+      "Purchase orders to suppliers, newest first (up to 200): number, supplier, status (draft, ordered, partial, received, cancelled), currency, total, units ordered and received, and archivedAt. `status: open` lists draft, ordered and partly received ones; `search` matches the supplier, its reference or PO-12. Archived orders (finished ones put away; still in the books) are left out unless `archived: true`, which lists only them.",
     access: "read",
     http: "GET /companies/{company}/purchase-orders",
     input: z.object({
       company,
       status: z.enum(["open", "draft", "ordered", "partial", "received", "cancelled"]).optional(),
       search: z.string().max(100).optional(),
+      archived: z.boolean().optional(),
     }),
     run: async ({ input }) => {
       const ctx = await getInventoryContext(input.company, FEATURE);
       return inOrg(ctx, (tx) =>
-        listPurchaseOrders(tx, { status: input.status, search: input.search }),
+        listPurchaseOrders(tx, {
+          status: input.status,
+          search: input.search,
+          archived: input.archived,
+        }),
       );
     },
   }),

@@ -210,6 +210,11 @@ export const purchaseOrders = pgTable(
     paymentPlan: jsonb("payment_plan").$type<PaymentPlanPart[]>().notNull().default([]),
     /** The entry that settled what was left on Supplier deposits once it was all in and paid. */
     settlementEntryId: uuid("settlement_entry_id"),
+    /**
+     * When a finished order (received or cancelled) was put away: it leaves the purchase order
+     * lists, but its deliveries, stock lots and payments stay in the books. Null while it's listed.
+     */
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
@@ -231,6 +236,10 @@ export const purchaseOrders = pgTable(
       sql`${t.status} in ('draft', 'ordered', 'partial', 'received', 'cancelled')`,
     ),
     check("purchase_orders_number_positive", sql`${t.number} > 0`),
+    check(
+      "purchase_orders_archived_when_closed",
+      sql`${t.archivedAt} is null or ${t.status} in ('received', 'cancelled')`,
+    ),
     check(
       "purchase_orders_expected_after_order",
       sql`${t.expectedDate} is null or ${t.expectedDate} >= ${t.orderDate}`,
