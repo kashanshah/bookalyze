@@ -59,7 +59,7 @@ describe("the site's invoices, drawn by the app's renderer", () => {
     if (!sample) throw new Error("missing sample");
     for (const t of TEMPLATES) {
       const html = renderPaperHtml(sampleDocument(sample), { template: t.id }, "/fonts/");
-      expect(html, t.id).toContain("Made with <b>Bookalyze</b>");
+      expect(html, t.id).toContain("Made with Bookalyze · Free invoicing");
       expect(html, t.id).toContain('url("/fonts/Geist-Regular.woff2")');
       const plain = renderPaperHtml(
         sampleDocument(sample),
