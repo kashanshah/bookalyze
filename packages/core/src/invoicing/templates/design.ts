@@ -204,11 +204,19 @@ export type TotalsBlock = {
 
 export type NotesBlock = { type: "notes"; showNotes: boolean; showRegistrationNote: boolean };
 
+/**
+ * One way to pay, in the order they print: the company's own text ("ACH transfer" and its
+ * details), the card payment link (when the company takes card payments), or "How to pay you"
+ * from Invoicing settings. A blank title prints no heading.
+ */
+export type PaymentMethod =
+  | { kind: "text"; title: string; details: string }
+  | { kind: "card"; title: string }
+  | { kind: "settings"; title: string };
+
 export type PaymentBlock = {
   type: "payment";
-  showInstructions: boolean;
-  /** The Pay now link, when the company takes card payments. */
-  showPayNow: boolean;
+  methods: PaymentMethod[];
 };
 
 export type CustomTextBlock = {
@@ -278,6 +286,7 @@ export const DESIGN_LIMITS = {
   blocks: 24,
   customTitle: 120,
   customBody: 4000,
+  paymentMethods: 8,
   marginMin: 0,
   marginMax: 60,
   fontSizeMin: 7,
@@ -323,7 +332,13 @@ export const DEFAULT_BLOCKS: { [K in BlockType]: Extract<DesignBlock, { type: K 
   },
   totals: { type: "totals", style: "plain", showTaxBreakdown: true, showBalanceDue: true },
   notes: { type: "notes", showNotes: true, showRegistrationNote: true },
-  payment: { type: "payment", showInstructions: true, showPayNow: true },
+  payment: {
+    type: "payment",
+    methods: [
+      { kind: "settings", title: "" },
+      { kind: "card", title: "" },
+    ],
+  },
   custom_text: { type: "custom_text", title: "", body: "", align: "start" },
   footer: { type: "footer", showBrandFooter: true, showDocumentFooter: true, align: "start" },
 };
@@ -384,6 +399,31 @@ function num(value: unknown, min: number, max: number, fallback: number): number
 }
 
 /** Plain text only: control characters removed, trimmed to `max`. */
+/**
+ * The ways to pay. Designs saved before the list had two switches (instructions from settings,
+ * then the Pay now link); they become the same two entries, so they print as before.
+ */
+function paymentMethods(raw: Record<string, unknown>): PaymentMethod[] {
+  if (!Array.isArray(raw.methods)) {
+    const methods: PaymentMethod[] = [];
+    if (bool(raw.showInstructions, true)) methods.push({ kind: "settings", title: "" });
+    if (bool(raw.showPayNow, true)) methods.push({ kind: "card", title: "" });
+    return methods;
+  }
+  const methods: PaymentMethod[] = [];
+  for (const item of raw.methods.slice(0, DESIGN_LIMITS.paymentMethods)) {
+    if (!item || typeof item !== "object") continue;
+    const m = item as Record<string, unknown>;
+    const title = text(m.title, DESIGN_LIMITS.customTitle);
+    if (m.kind === "text") {
+      methods.push({ kind: "text", title, details: text(m.details, DESIGN_LIMITS.customBody) });
+    } else if (m.kind === "card" || m.kind === "settings") {
+      methods.push({ kind: m.kind, title });
+    }
+  }
+  return methods;
+}
+
 function text(value: unknown, max: number): string {
   if (typeof value !== "string") return "";
   // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping control characters is the point.
@@ -470,12 +510,7 @@ function parseBlock(raw: unknown): DesignBlock | null {
       };
     }
     case "payment": {
-      const d = DEFAULT_BLOCKS.payment;
-      return {
-        type,
-        showInstructions: bool(raw.showInstructions, d.showInstructions),
-        showPayNow: bool(raw.showPayNow, d.showPayNow),
-      };
+      return { type, methods: paymentMethods(raw) };
     }
     case "custom_text":
       return {

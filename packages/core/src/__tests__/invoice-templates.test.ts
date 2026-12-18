@@ -601,3 +601,93 @@ describe("a business customer's contact person", () => {
     expect(model.customer?.contactName).toBe("Omar Saleh");
   });
 });
+
+describe("ways to pay", () => {
+  const withMethods = (methods: unknown[]) => {
+    const design = builtinDesign("classic");
+    const blocks = design.blocks.map((b) =>
+      b.type === "payment" ? { type: "payment", methods } : b,
+    );
+    const parsed = parseDesign({ ...design, blocks });
+    if (!parsed.ok) throw new Error("design didn't parse");
+    return parsed.design;
+  };
+  const render = (methods: unknown[], input = sampleRenderInput()) =>
+    renderDocumentHtml(buildRenderModel(input), { engine: "design", design: withMethods(methods) });
+  const settingsLine = "Bank transfer to Sample Bank";
+
+  it("prints each way to pay in order, with its heading", () => {
+    const html = render([
+      { kind: "text", title: "ACH transfer", details: "Routing 000000000\nAccount 1234" },
+      { kind: "card", title: "Pay by credit or debit card" },
+      { kind: "text", title: "SWIFT transfer", details: "SWIFT SAMPUS33" },
+    ]);
+    const ach = html.indexOf("ACH transfer");
+    const card = html.indexOf("Pay by credit or debit card");
+    const swift = html.indexOf("SWIFT transfer");
+    expect(ach).toBeGreaterThan(-1);
+    expect(card).toBeGreaterThan(ach);
+    expect(swift).toBeGreaterThan(card);
+    expect(html).toContain("Routing 000000000");
+    expect(html).not.toContain(settingsLine);
+  });
+
+  it("leaves out a card link when card payments aren't on", () => {
+    const input = sampleRenderInput();
+    const off = { ...input, settings: { ...input.settings, payNow: null } };
+    const html = render(
+      [
+        { kind: "card", title: "Pay by card" },
+        { kind: "text", title: "Wire", details: "IBAN X" },
+      ],
+      off,
+    );
+    expect(html).not.toContain("Pay by card");
+    expect(html).toContain("Wire");
+  });
+
+  it("prints no section when nothing in it has anything to show", () => {
+    expect(render([{ kind: "text", title: "Empty", details: "  " }])).not.toContain(
+      'class="block payment',
+    );
+  });
+
+  it("turns designs saved with the old switches into the same two entries", () => {
+    const design = builtinDesign("classic");
+    const blocks = design.blocks.map((b) =>
+      b.type === "payment" ? { type: "payment", showInstructions: true, showPayNow: false } : b,
+    );
+    const parsed = parseDesign({ ...design, blocks });
+    expect(parsed.ok).toBe(true);
+    const block = parsed.ok ? parsed.design.blocks.find((b) => b.type === "payment") : null;
+    expect(block && "methods" in block ? block.methods : null).toEqual([
+      { kind: "settings", title: "" },
+    ]);
+    expect(render([{ kind: "settings", title: "" }])).toContain(settingsLine);
+  });
+});
+
+describe("the preview matches the PDF", () => {
+  it("labels the page size, so the preview frame can be drawn at it", () => {
+    const letter = {
+      ...builtinDesign("classic"),
+      page: { ...builtinDesign("classic").page, size: "Letter" as const },
+    };
+    const html = renderDocumentHtml(buildRenderModel(sampleRenderInput()), {
+      engine: "design",
+      design: letter,
+    });
+    expect(html).toContain('<meta name="page-size" content="215.9x279.4">');
+    expect(designHtml(sampleRenderInput())).toContain('<meta name="page-size" content="210x297">');
+  });
+
+  it("draws the on-screen badge in the bottom-left margin, as the PDF prints it", () => {
+    const input = sampleRenderInput();
+    const html = designHtml(input);
+    expect(html).toContain("@bottom-left");
+    expect(html).toMatch(/\.badge \{ display: flex;[^}]*position: absolute; left: /);
+    expect(html).toContain(
+      '<div class="badge" aria-hidden="true">Made with Bookalyze · Free invoicing</div>',
+    );
+  });
+});

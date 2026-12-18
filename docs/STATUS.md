@@ -1647,6 +1647,15 @@ the invite form once the one place is taken.
   Since 2026-12-18 a Pro company can keep it: Invoicing settings → General → "Show “Made with
   Bookalyze”" (`invoicing_settings.show_badge`, off by default; `showsBadge(ctx, settings)` decides
   for documents, hosted pages, the portal and emails).
+  The on-screen copy now sits where the PDF prints it (bottom-left page margin, same font and
+  size), and the editor's preview frame is drawn at the document's page size (the renderer writes
+  `<meta name="page-size">`; the phone layout starts only below the page's width), so the
+  preview matches the PDF (2026-12-18).
+- **Ways to pay** (2026-12-18): the design "How to pay" block is an ordered list, `methods`:
+  your own text (heading + details, e.g. "ACH transfer", "SWIFT transfer"), the card payment link,
+  or "How to pay you" from Invoicing settings, each with an optional heading. Designs saved with
+  the old `showInstructions`/`showPayNow` switches parse into the same two entries and print as
+  before.
 - **Drafts after Pro ends:** `applyProExtras` keeps custom field values, a payment schedule and
   early-payment terms that are unchanged from the stored draft (the editor sends back what it
   loaded) and refuses only new or changed ones. A custom template already on the draft is kept
