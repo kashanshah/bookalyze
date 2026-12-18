@@ -10,20 +10,25 @@ import {
   isMarketplaceSource,
   isOpen,
   parseDecimal,
+  type RecurringFrequency,
+  readDocumentRepeat,
   readOrderInvoiceSnapshot,
+  recurringLabel,
 } from "@bookalyze/core";
 import {
   getDocument,
   getDocumentRow,
+  getRecurringProfile,
   invoicingAccountOptions,
   relatedDocuments,
 } from "@bookalyze/db";
-import { ArrowLeft, BookOpen } from "lucide-react";
+import { ArrowLeft, BookOpen, Repeat } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { Amount } from "@/components/accounting/amount";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatDate, nowIn } from "@/lib/dates";
 import { cn } from "@/lib/utils";
@@ -61,15 +66,16 @@ export default async function DocumentPage({
   const loaded = await inOrg(ctx, async (tx) => {
     const doc = await getDocument(tx, id);
     if (!doc) return null;
-    const [related, parent, accounts] = await Promise.all([
+    const [related, parent, accounts, profile] = await Promise.all([
       relatedDocuments(tx, id),
       doc.relatedDocumentId ? getDocumentRow(tx, doc.relatedDocumentId) : Promise.resolve(null),
       invoicingAccountOptions(tx),
+      doc.recurringProfileId ? getRecurringProfile(tx, doc.recurringProfileId) : null,
     ]);
-    return { doc, related, parent, accounts };
+    return { doc, related, parent, accounts, profile };
   });
   if (!loaded) notFound();
-  const { doc, related, parent, accounts } = loaded;
+  const { doc, related, parent, accounts, profile } = loaded;
   const [rendered, defaults, files] = await Promise.all([
     renderDocument(ctx, id, "screen"),
     doc.status === "draft" ? Promise.resolve(null) : sendDefaults(ctx, id),
@@ -86,6 +92,24 @@ export default async function DocumentPage({
   const base = `/o/${slug}/invoicing`;
   const listHref = `${base}/${kind === "quote" ? "quotes" : ["invoice", "deposit_invoice", "commercial_invoice"].includes(kind) ? "invoices" : "documents"}`;
   const title = doc.numberText ?? `Draft ${info.label.toLowerCase()}`;
+  // Part of a schedule (or a subscription), or a draft set to start one when it's issued.
+  const draftRepeat =
+    doc.status === "draft" && kind === "invoice" ? readDocumentRepeat(doc.data) : null;
+  const schedule = profile
+    ? {
+        subscription: profile.collection === "subscription",
+        cadence: recurringLabel(profile.frequency as RecurringFrequency, profile.every),
+        startsOnIssue: false,
+        ended: profile.status === "ended",
+      }
+    : draftRepeat
+      ? {
+          subscription: draftRepeat.collection === "subscription",
+          cadence: recurringLabel(draftRepeat.frequency, draftRepeat.every),
+          startsOnIssue: true,
+          ended: false,
+        }
+      : null;
   // A marketplace order's invoice: paid there, in the books through settlements, managed from
   // the order.
   const order = isMarketplaceSource(doc.source) ? readOrderInvoiceSnapshot(doc.data) : null;
@@ -157,6 +181,26 @@ export default async function DocumentPage({
                 doc={{ ...doc, marketplace: order?.marketplace ?? null }}
                 today={today}
               />
+              {schedule ? (
+                <Link
+                  href={
+                    schedule.startsOnIssue
+                      ? `${base}/documents/${doc.id}/edit`
+                      : `${base}/recurring`
+                  }
+                  title={
+                    schedule.startsOnIssue
+                      ? "Starts when you issue this invoice"
+                      : "Open it in Invoicing → Recurring"
+                  }
+                >
+                  <Badge variant={schedule.ended ? "secondary" : "primary"}>
+                    <Repeat />
+                    {schedule.subscription ? "Subscription" : "Recurring"} ·{" "}
+                    {schedule.cadence.toLowerCase()}
+                  </Badge>
+                </Link>
+              ) : null}
             </div>
             <p className="mt-1 text-muted-foreground text-sm">
               {info.label}
@@ -209,6 +253,7 @@ export default async function DocumentPage({
           myEmail={ctx.session.user.email ?? null}
           marketplace={order ? { orderHref } : null}
           openSend={openSend}
+          schedule={schedule}
         />
       </div>
 

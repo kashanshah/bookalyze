@@ -82,6 +82,11 @@ export type DocumentActionsProps = {
   marketplace?: { orderHref: string | null } | null;
   /** Opens the email form on arrival (after "Issue and email…"). */
   openSend?: boolean;
+  /**
+   * Already repeating (part of a schedule or subscription), or a draft set to start one when
+   * issued: the menu opens it instead of offering to make another.
+   */
+  schedule?: { subscription: boolean; cadence: string; startsOnIssue: boolean } | null;
 };
 
 const METHODS = [
@@ -314,14 +319,30 @@ export function DocumentActions(props: DocumentActionsProps) {
           >
             <Copy /> Duplicate
           </DropdownMenuItem>
-          {kind === "invoice" && props.status !== "void" ? (
+          {kind === "invoice" && props.schedule ? (
+            <DropdownMenuItem asChild>
+              <Link
+                href={
+                  props.schedule.startsOnIssue
+                    ? `${base}/documents/${id}/edit`
+                    : `${base}/recurring`
+                }
+              >
+                <Repeat />{" "}
+                {props.schedule.startsOnIssue
+                  ? `Change the ${props.schedule.subscription ? "subscription" : "schedule"}…`
+                  : `Open the ${props.schedule.subscription ? "subscription" : "schedule"}`}
+              </Link>
+            </DropdownMenuItem>
+          ) : null}
+          {kind === "invoice" && props.status !== "void" && !props.schedule ? (
             <DropdownMenuItem asChild>
               <Link href={`${base}/recurring?from=${id}`}>
                 <CalendarClock /> Repeat on a schedule…
               </Link>
             </DropdownMenuItem>
           ) : null}
-          {kind === "invoice" && props.status !== "void" ? (
+          {kind === "invoice" && props.status !== "void" && !props.schedule ? (
             <DropdownMenuItem asChild>
               <Link href={`${base}/recurring?from=${id}&as=subscription`}>
                 <Repeat /> Make it a subscription…
