@@ -555,10 +555,11 @@ export async function createConnectCheckoutSession(input: {
       metadata: input.metadata,
     },
     metadata: input.metadata,
-    payment_method_types: ["card"],
     billing_address_collection: "auto",
     wallet_options: { link: { display: "never" } },
-    expires_at: Math.floor(Date.now() / 1000) + 60 * 60,
+    // On the same 5-minute grid as the idempotency key: a repeat click inside it sends the same
+    // parameters, so Stripe hands back the same session instead of refusing the key.
+    expires_at: Math.floor(Date.now() / 300_000) * 300 + 65 * 60,
   };
 
   let result: Awaited<ReturnType<typeof postConnectSession>> | null = null;
@@ -566,7 +567,13 @@ export async function createConnectCheckoutSession(input: {
   if (input.page.embedded && !connectFormRefused) {
     result = await postConnectSession(
       input.account,
-      { ...base, ui_mode: "elements", return_url: input.page.returnUrl },
+      {
+        ...base,
+        // Renamed in the newer API the form needs (`payment_method_types` is refused there).
+        allowed_payment_method_types: ["card"],
+        ui_mode: "elements",
+        return_url: input.page.returnUrl,
+      },
       FORM_CHECKOUT_VERSION,
       `${input.idempotencyKey}:elements`,
     );
@@ -575,7 +582,12 @@ export async function createConnectCheckoutSession(input: {
       // Not this account's fault (an amount Stripe won't take) stops below with its message.
       if (result.json?.error?.code !== "amount_too_small" && !param.startsWith("line_items")) {
         if (param === "ui_mode") connectFormRefused = true;
-        logWarn("stripe.connect_form_refused", { account: input.account, param });
+        logWarn("stripe.connect_form_refused", {
+          account: input.account,
+          param,
+          code: result.json?.error?.code ?? result.json?.error?.type,
+          message: result.json?.error?.message,
+        });
         result = null;
       }
     }
@@ -586,6 +598,7 @@ export async function createConnectCheckoutSession(input: {
       input.account,
       {
         ...base,
+        payment_method_types: ["card"],
         ...(input.page.embedded
           ? { ui_mode: "embedded", return_url: input.page.returnUrl }
           : { success_url: input.page.successUrl, cancel_url: input.page.cancelUrl }),
