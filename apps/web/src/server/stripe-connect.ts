@@ -423,7 +423,16 @@ export function payNowUrl(token: string): string {
  */
 export type PayNowStart =
   | { ok: true; url: string }
-  | { ok: true; embedded: { clientSecret: string; publishableKey: string; account: string } }
+  | {
+      ok: true;
+      embedded: {
+        clientSecret: string;
+        publishableKey: string;
+        account: string;
+        /** Stripe's embedded form, or its full embedded page when the form was refused. */
+        ui: "form" | "page";
+      };
+    }
   | { ok: false; message: string };
 
 /**
@@ -503,6 +512,7 @@ export async function startPayNow(
           clientSecret: session.clientSecret,
           publishableKey,
           account: settings.stripeAccountId,
+          ui: session.ui === "page" ? "page" : "form",
         },
       };
     }

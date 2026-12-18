@@ -438,10 +438,70 @@ export async function getConnectedAccount(account: string) {
   );
 }
 
+/** Set once Stripe refuses the embedded form for connected accounts: the full page from then on. */
+let connectFormRefused = false;
+
+type ConnectSessionJson = {
+  id?: string;
+  url?: string | null;
+  client_secret?: string | null;
+  error?: { message?: string; type?: string; code?: string; param?: string };
+};
+
+/** Options that only shape the form: dropped and tried again if Stripe doesn't know one. */
+const COSMETIC_PARAMS = ["wallet_options", "adaptive_pricing"];
+
+async function postConnectSession(
+  account: string,
+  params: Record<string, unknown>,
+  version: string,
+  idempotencyKey: string,
+): Promise<{ ok: boolean; status: number; json: ConnectSessionJson | null }> {
+  const key = stripeKey();
+  if (!key) throw new StripeError("Pay now isn't set up yet.");
+  const base = env().STRIPE_API_URL ?? "https://api.stripe.com";
+  const send = async (body: Record<string, unknown>, idem: string) => {
+    const response = await fetch(`${base}/v1/checkout/sessions`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${key}`,
+        "Stripe-Version": version,
+        "Stripe-Account": account,
+        "Idempotency-Key": idem,
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: formEncode(body).toString(),
+      cache: "no-store",
+      signal: AbortSignal.timeout(20_000),
+    }).catch((error: unknown) => {
+      logError("stripe.unreachable", error, { path: "/v1/checkout/sessions", account });
+      throw new StripeError("Stripe couldn't be reached. Try again in a minute.");
+    });
+    const json = (await response.json().catch(() => null)) as ConnectSessionJson | null;
+    return { ok: response.ok, status: response.status, json };
+  };
+  const first = await send(params, idempotencyKey);
+  const param = first.json?.error?.param ?? "";
+  if (first.ok || first.status !== 400 || !COSMETIC_PARAMS.some((p) => param.startsWith(p))) {
+    return first;
+  }
+  // An option this API version doesn't know: the payment matters more than the looks.
+  logWarn("stripe.checkout_option_refused", { account, param });
+  const plain = Object.fromEntries(
+    Object.entries(params).filter(([k]) => !COSMETIC_PARAMS.includes(k)),
+  );
+  return send(plain, `${idempotencyKey}:plain`);
+}
+
 /**
  * Checkout on the connected account (a direct charge): one line for what's owed, the platform
  * fee as `application_fee_amount`, our metadata on both the session and its PaymentIntent.
- * Payment methods are the ones the account turned on for Checkout (card at least).
+ *
+ * On the document's page it's Stripe's embedded form (`ui_mode: "form"`, only the payment
+ * fields, drawn in our colours by Stripe.js "endive"); if Stripe refuses that for the account,
+ * its full embedded page. Cards only, with Apple Pay and Google Pay: no Link button or
+ * "save my information" sign-up, no currency switch (it's paid in the document's currency), and
+ * an address only when the card needs one.
  */
 export async function createConnectCheckoutSession(input: {
   account: string;
@@ -452,20 +512,19 @@ export async function createConnectCheckoutSession(input: {
   description: string | null;
   customerEmail: string | null;
   metadata: Record<string, string>;
-  /**
-   * On the document's own page (Stripe's embedded page, returns a client secret), or on
-   * Stripe's (returns a URL).
-   */
+  /** On the document's own page (returns a client secret), or on Stripe's (returns a URL). */
   page:
     | { embedded: true; returnUrl: string }
     | { embedded: false; successUrl: string; cancelUrl: string };
   /** Repeat clicks within a few minutes get the same session. */
   idempotencyKey: string;
-}): Promise<{ id: string; url: string | null; clientSecret: string | null }> {
-  const key = stripeKey();
-  if (!key) throw new StripeError("Pay now isn't set up yet.");
-  const base = env().STRIPE_API_URL ?? "https://api.stripe.com";
-  const body = formEncode({
+}): Promise<{
+  id: string;
+  url: string | null;
+  clientSecret: string | null;
+  ui: CheckoutUi;
+}> {
+  const base: Record<string, unknown> = {
     mode: "payment",
     line_items: [
       {
@@ -489,51 +548,55 @@ export async function createConnectCheckoutSession(input: {
       metadata: input.metadata,
     },
     metadata: input.metadata,
-    // Cards only (Apple Pay and Google Pay come with them): no Link sign-up or button, and the
-    // fewest fields. An address is asked for only when the card needs one.
     payment_method_types: ["card"],
     billing_address_collection: "auto",
-    ...(input.page.embedded
-      ? { ui_mode: "embedded", return_url: input.page.returnUrl }
-      : { success_url: input.page.successUrl, cancel_url: input.page.cancelUrl }),
+    wallet_options: { link: { display: "never" } },
+    adaptive_pricing: { enabled: false },
     expires_at: Math.floor(Date.now() / 1000) + 60 * 60,
-  }).toString();
-  const response = await fetch(`${base}/v1/checkout/sessions`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${key}`,
-      "Stripe-Version": CONNECT_VERSION,
-      "Stripe-Account": input.account,
-      "Idempotency-Key": input.idempotencyKey,
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-    body,
-    cache: "no-store",
-    signal: AbortSignal.timeout(20_000),
-  }).catch((error: unknown) => {
-    logError("stripe.unreachable", error, {
-      path: "/v1/checkout/sessions",
-      account: input.account,
-    });
-    throw new StripeError("Stripe couldn't be reached. Try again in a minute.");
-  });
-  const json = (await response.json().catch(() => null)) as {
-    id?: string;
-    url?: string | null;
-    client_secret?: string | null;
-    error?: { message?: string; type?: string; code?: string; param?: string };
-  } | null;
-  if (!response.ok || !(input.page.embedded ? json?.client_secret : json?.url)) {
-    logError(
-      "stripe.checkout_failed",
-      new Error(json?.error?.message ?? `HTTP ${response.status}`),
-      {
-        account: input.account,
-        status: response.status,
-        stripeError: json?.error?.code ?? json?.error?.type,
-        param: json?.error?.param,
-      },
+  };
+
+  let result: Awaited<ReturnType<typeof postConnectSession>> | null = null;
+  let ui: CheckoutUi = input.page.embedded ? "form" : "hosted";
+  if (input.page.embedded && !connectFormRefused) {
+    result = await postConnectSession(
+      input.account,
+      { ...base, ui_mode: "form", return_url: input.page.returnUrl },
+      FORM_CHECKOUT_VERSION,
+      `${input.idempotencyKey}:form`,
     );
+    if (!result.ok && result.status >= 400 && result.status < 500) {
+      const param = result.json?.error?.param ?? "";
+      // Not this account's fault (an amount Stripe won't take) stops below with its message.
+      if (result.json?.error?.code !== "amount_too_small" && !param.startsWith("line_items")) {
+        if (param === "ui_mode") connectFormRefused = true;
+        logWarn("stripe.connect_form_refused", { account: input.account, param });
+        result = null;
+      }
+    }
+  }
+  if (!result) {
+    ui = input.page.embedded ? "page" : "hosted";
+    result = await postConnectSession(
+      input.account,
+      {
+        ...base,
+        ...(input.page.embedded
+          ? { ui_mode: "embedded", return_url: input.page.returnUrl }
+          : { success_url: input.page.successUrl, cancel_url: input.page.cancelUrl }),
+      },
+      CONNECT_VERSION,
+      `${input.idempotencyKey}:${ui}`,
+    );
+  }
+
+  const { json } = result;
+  if (!result.ok || !(input.page.embedded ? json?.client_secret : json?.url)) {
+    logError("stripe.checkout_failed", new Error(json?.error?.message ?? `HTTP ${result.status}`), {
+      account: input.account,
+      status: result.status,
+      stripeError: json?.error?.code ?? json?.error?.type,
+      param: json?.error?.param,
+    });
     throw new StripeError(
       json?.error?.code === "amount_too_small"
         ? "This amount is below the smallest card payment Stripe takes."
@@ -546,6 +609,7 @@ export async function createConnectCheckoutSession(input: {
     id: json?.id ?? "",
     url: json?.url ?? null,
     clientSecret: json?.client_secret ?? null,
+    ui,
   };
 }
 

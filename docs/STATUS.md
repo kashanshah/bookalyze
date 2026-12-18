@@ -1396,8 +1396,14 @@ says card payments are coming); payments are recorded only with `STRIPE_CONNECT_
   on the document page itself (`d/_components/pay-now.tsx` → `startPaymentFromLinkAction`), back
   to `?paid=1`. The `/pay` link (emails, PDFs, API) then just opens `/d/{token}?pay=open`, and the
   page asks for the session, so link scanners never start one. Without the key it's Stripe's own
-  page, as before. Cards only (`payment_method_types: ["card"]`: no Link sign-up or button;
-  Apple Pay and Google Pay still show), address only when needed. Our domain is listed on each
+  page, as before. Cards only (`payment_method_types: ["card"]`, Apple Pay and Google Pay still
+  show), address only when needed. Since the first live try: `wallet_options.link.display:
+  "never"` (cards-only alone still showed Link and its "save my information" sign-up),
+  `adaptive_pricing.enabled: false` (it offered the customer's currency), and Stripe's embedded
+  *form* (`ui_mode: "form"`, API endive, Stripe.js endive) in the page's own colours and light or
+  dark theme instead of the full embedded page, which stays the fallback if Stripe refuses the
+  form. An option Stripe doesn't know (400 on `wallet_options`/`adaptive_pricing`) is dropped and
+  the session made again, so looks never stop a payment. Our domain is listed on each
   connected account (`/v1/payment_method_domains`) on connect, on Refresh and once per server
   start before a customer's first payment, so wallets show in the embedded page.
 - **Webhook** `/api/stripe/connect/webhook` ("Events on Connected accounts"): signature checked

@@ -23,10 +23,16 @@ export async function answerQuoteFromLinkAction(token: string, input: unknown) {
  * account for what's owed. Asked for by the page itself (not a link), so link scanners never
  * start a payment. Without the publishable key it answers with Stripe's own page instead.
  */
-export async function startPaymentFromLinkAction(
-  token: string,
-): Promise<
-  | { ok: true; embedded: { clientSecret: string; publishableKey: string; account: string } }
+export async function startPaymentFromLinkAction(token: string): Promise<
+  | {
+      ok: true;
+      embedded: {
+        clientSecret: string;
+        publishableKey: string;
+        account: string;
+        ui: "form" | "page";
+      };
+    }
   | { ok: true; url: string }
   | { ok: false; message: string }
 > {

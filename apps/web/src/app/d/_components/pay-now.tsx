@@ -1,12 +1,13 @@
 "use client";
 
 import { CreditCard, Lock } from "lucide-react";
+import { useTheme } from "next-themes";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { EmbeddedCheckout } from "@/components/stripe/embedded-checkout";
 import { Button } from "@/components/ui/button";
 import { startPaymentFromLinkAction } from "../[token]/actions";
 
-type Form = { clientSecret: string; publishableKey: string; account: string };
+type Form = { clientSecret: string; publishableKey: string; account: string; ui: "form" | "page" };
 
 /**
  * Pay now on the document's page: the button opens Stripe's card form right here, on the
@@ -28,6 +29,9 @@ export function PayNow({
   const [message, setMessage] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const box = useRef<HTMLDivElement>(null);
+  // The form follows the page's light or dark look, live.
+  const { resolvedTheme } = useTheme();
+  const theme = resolvedTheme === "dark" ? "dark" : "light";
 
   const begin = () => {
     if (preview) return;
@@ -64,13 +68,13 @@ export function PayNow({
     return (
       <div ref={box} className="grid scroll-mt-4 gap-2">
         <h2 className="font-medium text-sm">Pay {amount} by card</h2>
-        <div className="overflow-hidden rounded-xl bg-white">
+        <div className={form.ui === "page" ? "overflow-hidden rounded-xl bg-white" : undefined}>
           <EmbeddedCheckout
             publishableKey={form.publishableKey}
             clientSecret={form.clientSecret}
             stripeAccount={form.account}
-            ui="page"
-            theme="light"
+            ui={form.ui}
+            theme={theme}
             failedHint="reload the page"
           />
         </div>
