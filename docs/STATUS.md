@@ -5044,6 +5044,11 @@ Nothing is reachable from outside yet: the endpoints come in PR 2.
   to spare) and with **Check Amazon for all SKUs** on Products. A never-ordered SKU shows
   "No orders yet · N at Amazon"; **Create product** names it after the listing title.
   Merchant-fulfilled SKUs with no FBA stock and no orders still need the Reports API later.
+- **In the API** (2026-12-20): `list_channel_stock` (`GET /companies/{company}/channel-stock`,
+  read) returns those counts per channel, SKU and ASIN with `seenAt`, `channel` narrowing to one
+  by name or marketplace ID (`listChannelStock` in db); `sync_channel_stock` (`POST
+  …/channel-stock/sync`, write) runs `syncAmazonSkusAction`. Used by kazomo.com's admin
+  **Sync from Amazon** button to set its stock to what Amazon.ca can sell.
 - **Layout:** a long title cut with "…" made its section as wide as the title, pushing the page
   past its column. `globals.css` lets every page section shrink (`main > .grid > * { min-width:
   0 }`), on every screen.
