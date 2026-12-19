@@ -235,7 +235,7 @@ export const SITE_FOOTER_COLUMNS: readonly { title: string; links: readonly Site
       },
       { label: "Invoice from Claude", on: "site", path: "/guides/invoice-from-claude" },
       { label: "Set up the MCP server", on: "site", path: "/guides/set-up-mcp-server" },
-      { label: "API + MCP for AI agents", on: "site", path: "/developers" },
+      { label: "API + MCP for developers", on: "site", path: "/developers" },
       { label: "Help & support", on: "site", path: "/help" },
       CONTACT,
     ],

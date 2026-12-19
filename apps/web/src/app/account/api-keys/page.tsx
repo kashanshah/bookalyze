@@ -1,5 +1,5 @@
 import { getDb, listApiKeys } from "@bookalyze/db";
-import { ArrowRight, Bot, Sparkles } from "lucide-react";
+import { ArrowRight, KeyRound, Sparkles } from "lucide-react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
@@ -25,14 +25,15 @@ export default async function ApiKeysPage() {
     <>
       <div className="flex items-start gap-4">
         <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-          <Bot className="size-6" />
+          <KeyRound className="size-6" />
         </span>
         <div>
           <h1 className="font-semibold text-2xl tracking-tight">API keys</h1>
           <p className="mt-1 max-w-xl text-muted-foreground text-sm">
-            Let AI agents like Claude Code, and your own scripts, read and update your books without
-            the browser. A connected app or key acts as you, with your role in each company, and
-            never more: it can be read-only, limited to some companies, and revoked at any time.
+            Connect your own website, apps and scripts to Bookalyze, or an AI agent like Claude
+            Code, to read and update your books without the browser. A key acts as you, with your
+            role in each company, and never more: it can be read-only, limited to some companies,
+            and revoked at any time.
           </p>
         </div>
       </div>
@@ -71,7 +72,7 @@ export default async function ApiKeysPage() {
         >
           API and MCP guide
         </Link>{" "}
-        for every tool and route.
+        for every route and tool.
       </p>
     </>
   );

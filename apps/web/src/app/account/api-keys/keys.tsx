@@ -146,6 +146,30 @@ export function ApiKeys({
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
+            <KeyRound className="size-4 text-muted-foreground" />
+            Use a key in your website, app or script
+          </CardTitle>
+          <CardDescription>
+            Make a key above, keep it on your server (never in a web page), and send it as a Bearer
+            token to the REST API. Your shop can read stock from your marketplaces, a script can add
+            transactions or pull reports, and a back office can make and send invoices.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-3">
+          <CopyBlock
+            text={`curl ${origin}/api/v1/companies \\\n  -H "Authorization: Bearer bka_…"`}
+            what="Example"
+          />
+          <p className="text-muted-foreground text-xs">
+            Every route is in the OpenAPI document at <code>{origin}/api/v1/openapi.json</code>.
+            Choose read and write only when the app needs to change something.
+          </p>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
             <BookOpen className="size-4 text-muted-foreground" />
             Connect Claude Code
           </CardTitle>
@@ -160,7 +184,7 @@ export function ApiKeys({
           <p className="text-muted-foreground text-xs">
             Any MCP client that supports sign-in works the same way, with the server at{" "}
             <code>{origin}/api/mcp</code> (Streamable HTTP). For scripts, or a client without
-            sign-in, make a key and send it as a Bearer token; the REST API is at{" "}
+            sign-in, make a key and send it as a Bearer token, as above; the REST API is at{" "}
             <code>{origin}/api/v1</code>.
           </p>
         </CardContent>

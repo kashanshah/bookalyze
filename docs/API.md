@@ -97,6 +97,9 @@ Bookalyze is its own authorization server, following the MCP authorization spec 
 
 ## Keys
 
+Keys are for anything that isn't a browser: your own website, apps, scripts and CI, as well as AI
+agents. The app's Account → API keys page and the guide bookalyze.com/guides/api-keys say so.
+
 - Format: `bka_` followed by 43 base64url characters (32 random bytes). Only the SHA-256 hash is
   stored (`api_keys.key_hash`). The first 12 characters are kept as `prefix` so people can recognise
   the key.
