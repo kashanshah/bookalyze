@@ -579,7 +579,7 @@ export const AI_GUIDES: readonly Guide[] = [
         heading: "Any other client, or a script",
         blocks: [
           {
-            p: "Clients that support MCP sign-in only need the address. For ones that don't, or for scripts and CI, make an API key and send it as a header. Keep the key out of files you share:",
+            p: "Clients that support MCP sign-in only need the address. For ones that don't, or for your own website, apps, scripts and CI, make an API key and send it as a header. Keep the key out of files you share:",
           },
           {
             code: `{\n  "mcpServers": {\n    "bookalyze": {\n      "type": "http",\n      "url": "${LINK}",\n      "headers": { "Authorization": "Bearer \${BOOKALYZE_API_KEY}" }\n    }\n  }\n}`,
@@ -587,7 +587,7 @@ export const AI_GUIDES: readonly Guide[] = [
           { where: "Account → API keys → New key" },
           {
             list: [
-              "**Access:** read only, or read and write. Invoicing needs read and write.",
+              "**Access:** read only, or read and write. Invoicing and asking a marketplace for fresh stock need read and write.",
               "**Companies:** all of yours, or the ones you tick.",
               "**Expires:** after 30 days, 90 days, a year, or never. Revoke it any time.",
             ],
@@ -678,6 +678,89 @@ export const AI_GUIDES: readonly Guide[] = [
       },
     ],
     related: ["connect-ai-assistant", "invoice-from-claude", "ai-assistant-safety"],
+  },
+  {
+    slug: "api-keys",
+    category: "ai",
+    title: "Use an API key in your website, app or script",
+    summary:
+      "API keys aren't only for AI assistants. Your own shop, back office or script can read and update your books through the REST API with a key you control.",
+    sections: [
+      {
+        heading: "What a key can do",
+        blocks: [
+          {
+            list: [
+              "Keep your shop's stock in step with what Amazon can sell (list_channel_stock and sync_channel_stock).",
+              "Add transactions, upload statements and pull reports from a script.",
+              "Make, issue and send invoices from your own back office.",
+              "Anything else the app does, through the same actions the screens use.",
+            ],
+          },
+        ],
+      },
+      {
+        heading: "Make a key",
+        blocks: [
+          { where: "Account → API keys → New key" },
+          {
+            steps: [
+              {
+                title: "Name it after the app",
+                body: 'For example "Shop stock sync", so you know which key to revoke later.',
+              },
+              {
+                title: "Choose its access",
+                body: "**Read only** to look things up. **Read and write** when the app changes something, including asking a marketplace for fresh stock or sending an invoice.",
+              },
+              {
+                title: "Choose its companies",
+                body: "Tick only the companies the app needs. The others don't exist for it.",
+              },
+              {
+                title: "Choose when it expires",
+                body: "After 30 days, 90 days, a year, or never. The app stops working when the key expires, so set a reminder or choose never and revoke it yourself.",
+              },
+              {
+                title: "Copy the key",
+                body: "It starts with bka_ and is shown once. Save it in the app's server settings, such as an environment variable.",
+              },
+            ],
+          },
+          {
+            note: "Keep the key on your server. Never put it in a web page, a mobile app or a file you share: anyone who has it can act as you.",
+            tone: "caution",
+          },
+        ],
+      },
+      {
+        heading: "Call the API",
+        blocks: [
+          {
+            p: "Send the key as a Bearer token. Amounts are decimal strings and dates are YYYY-MM-DD.",
+          },
+          {
+            code: `curl ${APP_URL.replace(/\/$/, "")}/api/v1/companies \\\n  -H "Authorization: Bearer $BOOKALYZE_API_KEY"`,
+          },
+          {
+            p: "Every route and its input is in the OpenAPI document at /api/v1/openapi.json. The developers page has more examples.",
+          },
+        ],
+      },
+      {
+        heading: "Check it works",
+        blocks: [
+          {
+            check: [
+              "The call above lists your companies, or only the ones you ticked",
+              "Account → API keys shows when the key was last used",
+              "Each change the app makes is in the company's audit log, marked with the key",
+            ],
+          },
+        ],
+      },
+    ],
+    related: ["set-up-mcp-server", "ai-assistant-safety", "stock-overview"],
   },
   {
     slug: "ai-assistant-safety",

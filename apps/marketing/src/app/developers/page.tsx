@@ -22,9 +22,9 @@ import { Checklist, Section, SectionHeading } from "@/components/section";
 import { APP_URL, SIGN_UP_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "Bookalyze for AI agents: API + MCP",
+  title: "Bookalyze API + MCP: for your apps, scripts and AI agents",
   description:
-    "Connect Claude Code or any MCP client to your books. Categorise transactions, reconcile bank accounts, upload statements and pull reports through the Bookalyze MCP server or REST API, with keys you control.",
+    "Connect your website, apps and scripts through the REST API, or Claude Code and any MCP client through the MCP server. Categorise transactions, reconcile bank accounts, read marketplace stock and pull reports, with keys you control.",
   alternates: { canonical: "/developers" },
 };
 
@@ -126,8 +126,8 @@ export default function DevelopersPage() {
             as="h1"
             align="start"
             eyebrow="API + MCP"
-            title="Bookalyze for AI agents"
-            lead="Let Claude Code, or any agent that speaks MCP, do the bookkeeping with you: categorise, reconcile, upload statements and pull reports, under the same rules as the app."
+            title="Connect your apps and AI agents"
+            lead="Use the REST API from your own website, app or script, or let Claude Code and any agent that speaks MCP do the bookkeeping with you: categorise, reconcile, read stock and pull reports, under the same rules as the app."
           />
           <div className="flex flex-wrap gap-3">
             <ButtonLink href={SIGN_UP_URL} size="lg">

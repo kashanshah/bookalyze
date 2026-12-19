@@ -12,7 +12,7 @@ Cursor, Copilot…).
   - Product plan, roadmap and decision log: [`docs/PLAN.md`](PLAN.md), the "why" and long-term "what".
   - Environments, Neon, Vercel, Google and Resend: [`docs/SETUP.md`](SETUP.md).
   - Colours and logo: [`docs/BRAND.md`](BRAND.md).
-  - Public API and MCP server for AI agents (keys, routes, tools, security): [`docs/API.md`](API.md).
+  - Public API and MCP server for your apps, scripts and AI agents (keys, routes, tools, security): [`docs/API.md`](API.md).
   - Security: access, passwords, credentials and the incident response plan (incl. reporting to
     security@amazon.com within 24 hours): [`docs/SECURITY.md`](SECURITY.md).
   - The public site, pricing, billing and support tickets (in progress): [`docs/GROWTH-PLAN.md`](GROWTH-PLAN.md).
@@ -3053,12 +3053,14 @@ Two gaps for agencies, bookkeepers and sellers with several stores are closed:
 
 ### Public API and MCP server for AI agents (2026-11-19)
 
-Full reference: [`docs/API.md`](API.md). Public page: bookalyze.com/developers ("Bookalyze for AI
-agents: API + MCP").
+Full reference: [`docs/API.md`](API.md). Public page: bookalyze.com/developers ("Bookalyze API + MCP:
+for your apps, scripts and AI agents").
 
 - **API keys, per person** (`api_keys`, migration `0099_api_keys`; `packages/db/src/api-keys.ts`).
-  Made, named and revoked at **Account → API keys for AI agents** (`/account/api-keys`, also in
-  the account menu).
+  Made, named and revoked at **Account → API keys** (`/account/api-keys`, also in the account
+  menu). The page and menu say keys are for your own website, apps and scripts as well as AI
+  agents, with a "Use a key in your website, app or script" card (2026-12-20); guide
+  `/guides/api-keys`.
   - Each key is read-only or read and write, for all companies or chosen ones, and expires after
     30/90/365 days or never.
   - The secret (`bka_` + 43 characters) is shown once with the `claude mcp add` command. Only its

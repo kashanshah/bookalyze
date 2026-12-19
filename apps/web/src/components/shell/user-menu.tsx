@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, Gauge, LogOut, Monitor, Moon, ShieldCheck, Sparkles, Sun } from "lucide-react";
+import { Gauge, KeyRound, LogOut, Monitor, Moon, ShieldCheck, Sparkles, Sun } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
@@ -72,8 +72,8 @@ export function UserMenu({
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href="/account/api-keys">
-            <Bot />
-            API keys for AI agents
+            <KeyRound />
+            API keys
           </Link>
         </DropdownMenuItem>
         {admin ? (

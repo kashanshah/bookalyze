@@ -24,8 +24,8 @@ export const CATEGORIES: readonly { id: CategoryId; title: string; lead: string 
   { id: "start", title: "Getting started", lead: "How Bookalyze works, and your first week." },
   {
     id: "ai",
-    title: "AI assistants",
-    lead: "Use Bookalyze from ChatGPT, Claude, Gemini and coding assistants.",
+    title: "AI assistants and the API",
+    lead: "Use Bookalyze from ChatGPT, Claude, Gemini and coding assistants, or from your own apps through the API.",
   },
   {
     id: "marketplaces",
