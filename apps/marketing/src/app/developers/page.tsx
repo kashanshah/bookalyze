@@ -7,6 +7,7 @@ import {
   KeyRound,
   Landmark,
   type LucideIcon,
+  Package,
   Receipt,
   RefreshCw,
   Scale,
@@ -77,6 +78,11 @@ const CAN_DO: { icon: LucideIcon; title: string; body: string; href?: string }[]
     icon: FileSpreadsheet,
     title: "Reports",
     body: "Profit and loss, balance sheet, trial balance, general ledger, sales tax and the accountant's transaction export.",
+  },
+  {
+    icon: Package,
+    title: "Marketplace stock",
+    body: "What Amazon and your other marketplaces hold for each SKU and ASIN, fresh on request, to keep your own shop's stock in step.",
   },
   {
     icon: Bot,
