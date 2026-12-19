@@ -716,3 +716,41 @@ export async function inventoryChannels(tx: Transaction) {
     .where(sql`${connections.status} is distinct from 'disconnected'`)
     .orderBy(asc(salesChannels.name));
 }
+
+/**
+ * What each marketplace last reported holding for each SKU (Amazon FBA and the others that say),
+ * for the public API's channel stock. Only SKUs with a reported count; `channel` narrows to one
+ * channel by name ("Amazon.ca") or marketplace ID, case ignored. Run inside `withOrg()`.
+ */
+export async function listChannelStock(tx: Transaction, input: { channel?: string } = {}) {
+  const channel = input.channel?.trim();
+  return tx
+    .select({
+      channelId: salesChannels.id,
+      channel: salesChannels.name,
+      kind: salesChannels.kind,
+      marketplaceId: salesChannels.marketplaceId,
+      sku: channelSkus.sku,
+      asin: channelSkus.asin,
+      title: channelSkus.title,
+      fulfillable: channelSkus.fulfillable,
+      reserved: channelSkus.reserved,
+      inbound: channelSkus.inbound,
+      unfulfillable: channelSkus.unfulfillable,
+      seenAt: channelSkus.seenAt,
+    })
+    .from(channelSkus)
+    .innerJoin(salesChannels, eq(salesChannels.id, channelSkus.channelId))
+    .where(
+      and(
+        sql`${channelSkus.fulfillable} is not null`,
+        channel
+          ? or(
+              sql`lower(${salesChannels.name}) = lower(${channel})`,
+              sql`lower(${salesChannels.marketplaceId}) = lower(${channel})`,
+            )
+          : undefined,
+      ),
+    )
+    .orderBy(asc(salesChannels.name), asc(channelSkus.sku));
+}
