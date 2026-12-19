@@ -522,7 +522,7 @@ export const AI_GUIDES: readonly Guide[] = [
     category: "ai",
     title: "Set up the Bookalyze MCP server",
     summary:
-      "Connect any MCP client to Bookalyze: the server address, signing in with OAuth or an API key, Claude Code, Cursor and config files, and the invoicing tools an agent gets.",
+      "Connect any MCP client to Bookalyze: the server address, signing in with OAuth or an API key, Claude Code, Cursor and config files, and the invoicing and marketplace stock tools an agent gets.",
     sections: [
       {
         heading: "The server",
@@ -638,6 +638,29 @@ export const AI_GUIDES: readonly Guide[] = [
           },
           {
             p: "Results include **appUrl** (the document in Bookalyze) and, once issued, **hostedUrl** (your customer's page) and **payNowUrl**. A refused request names the field to fix; one that needs Invoicing Pro includes an **upgradeUrl**.",
+          },
+        ],
+      },
+      {
+        heading: "The marketplace stock tools",
+        blocks: [
+          {
+            table: {
+              head: ["Tool", "What it does"],
+              rows: [
+                [
+                  "list_channel_stock",
+                  'What Amazon and the other marketplaces last reported for each SKU: ASIN, title, units it can sell now, reserved, inbound, unsellable, and when it was seen. Give a channel ("Amazon.ca") for just that one.',
+                ],
+                [
+                  "sync_channel_stock",
+                  "Asks Amazon again for every SKU it holds stock for, as **Check Amazon for all SKUs** on Products does. Takes up to a minute; needs read and write.",
+                ],
+              ],
+            },
+          },
+          {
+            p: "Use them to keep your own shop in step with what Amazon can ship: sync, then set each product's stock from the units Amazon can sell now. Over REST they're GET and POST `/companies/{company}/channel-stock`.",
           },
         ],
       },

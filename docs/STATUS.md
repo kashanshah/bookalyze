@@ -5049,6 +5049,8 @@ Nothing is reachable from outside yet: the endpoints come in PR 2.
   by name or marketplace ID (`listChannelStock` in db); `sync_channel_stock` (`POST
   …/channel-stock/sync`, write) runs `syncAmazonSkusAction`. Used by kazomo.com's admin
   **Sync from Amazon** button to set its stock to what Amazon.ca can sell.
+  Public docs: the MCP server's instructions, the Set up the Bookalyze MCP server guide ("The
+  marketplace stock tools"), the Stock in one place guide and the developers page.
 - **Layout:** a long title cut with "…" made its section as wide as the title, pushing the page
   past its column. `globals.css` lets every page section shrink (`main > .grid > * { min-width:
   0 }`), on every screen.

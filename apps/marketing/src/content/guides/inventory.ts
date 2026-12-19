@@ -435,6 +435,9 @@ export const INVENTORY_GUIDES: readonly Guide[] = [
           {
             p: '"Matches" at zero; a difference of one or two is quiet, a bigger one a warning. Counting doesn\'t change the books.',
           },
+          {
+            p: "Your website or an AI assistant can read the same marketplace counts through the API: **list_channel_stock**, and **sync_channel_stock** to ask Amazon again first. See Set up the Bookalyze MCP server.",
+          },
         ],
       },
       {
