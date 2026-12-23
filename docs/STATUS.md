@@ -2378,6 +2378,17 @@ segments lowercase-with-hyphens, or switching will treat them as IDs.
   "Include my accounts" (`?all=1`) counts everyone. Totals come from security-definer
   `platform_overview()` and `platform_daily()` (migration `0102_platform_overview`), which never
   return a person or a company.
+- **Admin → Companies** (`/admin/companies`): every company, most recently active first, with
+  how often it's used (active days in the last 7/30/90 days, read as "Most days", "Weekly", "Now
+  and then"), changes (and how many through the API or an AI agent), screens opened and which
+  areas, plan, and what it holds (transactions, invoices, connections, products, files). Each
+  opens a page with activity per day, screens by area, changes by kind, API/AI changes and each
+  member's activity. Counts and dates only, never any books; no outside analytics. Screen visits
+  are our own count: `UsageBeacon` (org layout) posts the area ("invoicing",
+  "accounting/reports") once per area per tab to `/api/o/[slug]/usage`, which adds to
+  `usage_days` (one row per company, person, UTC day and area; tenant RLS). Platform admins
+  aren't counted. Reads go through security-definer `platform_companies()` and
+  `platform_company_usage()` (migration `0127_usage_days`).
 - **Admin → People** (`/admin/people`): who signed up, newest first: name and email, when (UTC),
   sign-in method (email / google), whether they confirmed their email, their first company (owned
   first) with its country and plan, where they came from (`signup_sources`: source · medium ·

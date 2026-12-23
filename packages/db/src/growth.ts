@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
-import type { Database } from "./client";
-import { signupSources } from "./schema/growth";
+import type { Database, Transaction } from "./client";
+import { signupSources, usageDays } from "./schema/growth";
 
 /**
  * Sign-up analytics. The app only adds a source for a new account; the admin Growth page reads
@@ -290,5 +290,157 @@ export async function platformPeopleSummary(
     withCompany: total("Set up a company"),
     methods: of("method"),
     countries: of("country"),
+  };
+}
+
+/** A screen area as the usage counter keeps it: "invoicing" or "accounting/reports". */
+export const USAGE_AREA = /^[a-z][a-z-]{0,39}(\/[a-z][a-z-]{0,39})?$/;
+
+/**
+ * Counts one visit to a screen area by the signed-in person, today (UTC). Inside withOrg(), so
+ * it can only count for the company in scope.
+ */
+export async function recordUsage(tx: Transaction, userId: string, area: string): Promise<void> {
+  if (!USAGE_AREA.test(area)) return;
+  await tx
+    .insert(usageDays)
+    .values({
+      organizationId: sql`nullif(current_setting('app.org_id', true), '')::uuid`,
+      userId,
+      area,
+    })
+    .onConflictDoUpdate({
+      target: [usageDays.organizationId, usageDays.day, usageDays.area, usageDays.userId],
+      set: { visits: sql`${usageDays.visits} + 1`, lastAt: sql`now()` },
+    });
+}
+
+export type CompanyUsageRow = {
+  organizationId: string;
+  name: string;
+  slug: string;
+  createdAt: Date;
+  countryCode: string | null;
+  ownerName: string | null;
+  ownerEmail: string | null;
+  members: number;
+  /** Stripe's subscription status, or null on the free plan. */
+  planStatus: string | null;
+  /** What the subscription pays for ("books_pro, invoicing_pro"). */
+  planItems: string | null;
+  modules: string | null;
+  lastActiveAt: Date | null;
+  /** Since `since`: days with a change or a screen visit. */
+  activeDays: number;
+  changes: number;
+  /** Of those changes, how many came through the API or an AI agent. */
+  apiChanges: number;
+  visits: number;
+  /** Top-level areas visited since `since`, most first ("invoicing, accounting"). */
+  areas: string[];
+  transactions: number;
+  invoices: number;
+  otherDocuments: number;
+  bankConnections: number;
+  marketplaces: number;
+  products: number;
+  files: number;
+};
+
+export type CompaniesQuery = {
+  since: Date;
+  exclude: readonly string[];
+  search?: string;
+  /** One company (the detail page). */
+  organizationId?: string | null;
+  limit: number;
+  offset: number;
+};
+
+/**
+ * Companies by how recently they were active, with counts and dates for platform admins.
+ * Never any of a company's books.
+ */
+export async function platformCompanies(
+  db: Database,
+  q: CompaniesQuery,
+): Promise<{ rows: CompanyUsageRow[]; total: number }> {
+  const search = (q.search ?? "").trim().replace(/[\\%_]/g, (c) => `\\${c}`);
+  const result = await db.execute<Record<string, unknown>>(
+    sql`select * from platform_companies(${q.since.toISOString()}::timestamptz, ${emails(q.exclude)}, ${search}, ${q.organizationId ?? null}::uuid, ${q.limit}::int, ${q.offset}::int)`,
+  );
+  const n = (v: unknown) => Number(v ?? 0);
+  const rows = result.rows.map((r) => ({
+    organizationId: String(r.organization_id),
+    name: String(r.name ?? ""),
+    slug: String(r.slug ?? ""),
+    createdAt: new Date(r.created_at as string | Date),
+    countryCode: text(r.country_code),
+    ownerName: text(r.owner_name),
+    ownerEmail: text(r.owner_email),
+    members: n(r.members),
+    planStatus: text(r.plan_status),
+    planItems: text(r.plan_items),
+    modules: text(r.modules),
+    lastActiveAt: date(r.last_active_at),
+    activeDays: n(r.active_days),
+    changes: n(r.changes),
+    apiChanges: n(r.api_changes),
+    visits: n(r.visits),
+    areas: text(r.areas)?.split(", ") ?? [],
+    transactions: n(r.transactions),
+    invoices: n(r.invoices),
+    otherDocuments: n(r.other_documents),
+    bankConnections: n(r.bank_connections),
+    marketplaces: n(r.marketplaces),
+    products: n(r.products),
+    files: n(r.files),
+  }));
+  return { rows, total: n(result.rows[0]?.total) };
+}
+
+export type CompanyUsageDetail = {
+  areas: { area: string; visits: number; lastAt: Date | null }[];
+  changes: { kind: string; count: number; lastAt: Date | null }[];
+  apiChanges: { kind: string; count: number; lastAt: Date | null }[];
+  /** UTC days with activity (visits plus changes), oldest first. */
+  days: { day: string; count: number }[];
+  people: { name: string; detail: string; count: number; lastAt: Date | null }[];
+};
+
+/** One company's use since `since`, for its admin page. Counts and dates only. */
+export async function platformCompanyUsage(
+  db: Database,
+  organizationId: string,
+  since: Date,
+): Promise<CompanyUsageDetail> {
+  const result = await db.execute<Record<string, unknown>>(
+    sql`select * from platform_company_usage(${organizationId}::uuid, ${since.toISOString()}::timestamptz)`,
+  );
+  const rows = result.rows.map((r) => ({
+    kind: String(r.kind),
+    label: String(r.label ?? ""),
+    detail: String(r.detail ?? ""),
+    n: Number(r.n ?? 0),
+    lastAt: date(r.last_at),
+  }));
+  const of = (kind: string) => rows.filter((r) => r.kind === kind);
+  const byCount = <T extends { n: number }>(a: T, b: T) => b.n - a.n;
+  return {
+    areas: of("area")
+      .sort(byCount)
+      .map((r) => ({ area: r.label, visits: r.n, lastAt: r.lastAt })),
+    changes: of("change")
+      .sort(byCount)
+      .map((r) => ({ kind: r.label, count: r.n, lastAt: r.lastAt })),
+    apiChanges: of("api")
+      .sort(byCount)
+      .map((r) => ({ kind: r.label, count: r.n, lastAt: r.lastAt })),
+    days: of("day")
+      .sort((a, b) => a.label.localeCompare(b.label))
+      .map((r) => ({ day: r.label, count: r.n })),
+    people: of("person")
+      .sort((a, b) => (b.lastAt?.getTime() ?? 0) - (a.lastAt?.getTime() ?? 0))
+      .map((r) => ({ name: r.label, detail: r.detail, count: r.n, lastAt: r.lastAt })),
   };
 }

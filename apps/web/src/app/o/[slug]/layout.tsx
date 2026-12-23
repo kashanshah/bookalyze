@@ -4,6 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AnalyticsIdentity } from "@/components/growth/product-analytics";
+import { UsageBeacon } from "@/components/growth/usage-beacon";
 import { MobileNav } from "@/components/shell/mobile-nav";
 import { RememberCompany } from "@/components/shell/remember-company";
 import { Sidebar, SidebarContent } from "@/components/shell/sidebar";
@@ -42,6 +43,7 @@ export default async function OrgLayout({
         userId={ctx.session.user.id}
         internal={isSupportAgent(ctx.session.user.email)}
       />
+      <UsageBeacon slug={ctx.org.slug} internal={isSupportAgent(ctx.session.user.email)} />
       {/* Printouts (and saved PDFs) are just the page: no navigation. */}
       <div className="contents print:hidden">
         <Sidebar ctx={ctx} orgs={orgs} />

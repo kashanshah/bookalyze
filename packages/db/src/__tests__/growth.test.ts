@@ -1,10 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createDb } from "../client";
+import { createDb, withOrg } from "../client";
 import {
+  platformCompanies,
+  platformCompanyUsage,
   platformFunnel,
   platformInvoicing,
   platformSignupSources,
   recordSignupSource,
+  recordUsage,
 } from "../growth";
 import * as schema from "../schema";
 
@@ -195,5 +198,81 @@ describe("sign-up analytics", () => {
       paid: 1,
       payNow: 0,
     });
+  });
+});
+
+describe("company usage", () => {
+  it("counts a company's screen visits, changes and records for platform admins", async () => {
+    const orgId = ids["org:free"] ?? "";
+    const userId = ids.free ?? "";
+    await withOrg(app.db, { orgId, userId }, async (tx) => {
+      await recordUsage(tx, userId, "invoicing");
+      await recordUsage(tx, userId, "invoicing");
+      await recordUsage(tx, userId, "accounting/reports");
+      await recordUsage(tx, userId, "Not an area/../x"); // ignored
+    });
+    // The app reads visits only inside its own company.
+    expect(await app.db.select().from(schema.usageDays)).toHaveLength(0);
+    await owner.db.insert(schema.auditLogs).values([
+      {
+        organizationId: orgId,
+        actorUserId: userId,
+        action: "invoicing.document_sent",
+        entityType: "document",
+      },
+      {
+        organizationId: orgId,
+        actorUserId: userId,
+        action: "transaction.created",
+        entityType: "journal_entry",
+        apiKeyId: "00000000-0000-4000-8000-000000000001",
+      },
+    ]);
+
+    const since = new Date(Date.now() - 30 * 86_400_000);
+    const { rows, total } = await platformCompanies(app.db, {
+      since,
+      exclude: [],
+      search: "growth-free",
+      limit: 10,
+      offset: 0,
+    });
+    expect(total).toBe(1);
+    expect(rows[0]).toMatchObject({
+      organizationId: orgId,
+      ownerEmail: "free@growth.test",
+      members: 1,
+      planStatus: "active",
+      planItems: "invoicing_free",
+      activeDays: 1,
+      changes: 2,
+      apiChanges: 1,
+      visits: 3,
+      areas: ["invoicing", "accounting"],
+      invoices: 2,
+      otherDocuments: 1,
+      bankConnections: 0,
+    });
+
+    const usage = await platformCompanyUsage(app.db, orgId, since);
+    expect(usage.areas.map((a) => [a.area, a.visits])).toEqual([
+      ["invoicing", 2],
+      ["accounting/reports", 1],
+    ]);
+    expect(usage.changes.map((c) => [c.kind, c.count])).toEqual([["invoicing", 1]]);
+    expect(usage.apiChanges.map((c) => [c.kind, c.count])).toEqual([["transaction", 1]]);
+    expect(usage.days.map((d) => d.count)).toEqual([5]);
+    expect(usage.people).toMatchObject([{ detail: "free@growth.test · owner", count: 5 }]);
+  });
+
+  it("leaves out companies owned by a platform admin", async () => {
+    const { total } = await platformCompanies(app.db, {
+      since: new Date(Date.now() - 30 * 86_400_000),
+      exclude: ["Admin@Growth.test"],
+      search: "growth-admin",
+      limit: 10,
+      offset: 0,
+    });
+    expect(total).toBe(0);
   });
 });
