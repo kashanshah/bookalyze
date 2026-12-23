@@ -1931,6 +1931,14 @@ export const ACTION_CATALOG: CatalogAction[] = [
     fn: m27.sendDocumentAction as unknown as ActionFn,
   },
   {
+    name: "sendReminderAction",
+    area: "invoicing",
+    module: "invoicing",
+    params: ["id: string","input: unknown"],
+    doc: "Emails the customer a payment reminder now, as written in the reminder dialog.",
+    fn: m27.sendReminderAction as unknown as ActionFn,
+  },
+  {
     name: "saveRecurringAction",
     area: "invoicing",
     module: "invoicing",

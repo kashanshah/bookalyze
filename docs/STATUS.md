@@ -1191,12 +1191,17 @@ steps and its column names; adding software is a data change in `IMPORT_SOURCES`
   balance, the period's documents and payments with a running balance, closing balance, and
   aging (not yet due, 1–30, 31–60, 61–90, over 90). One currency at a time. HTML, PDF
   (`/api/o/[slug]/invoicing/customers/[id]/statement`) and email.
-- **Settings → Sending and reminders:** reminders on or off and their days (Pro), late fees (Pro),
-  saved emails per kind (Pro; free invoicing can still edit each send), send me a copy.
+- **Settings → Sending and reminders:** reminders on or off and their days (Pro), "after the last
+  reminder" every 3/7/14/30 days until paid (Pro, `reminders.repeatDays`, stops a year after the
+  due date: `REMINDER_REPEAT_UNTIL_DAYS`), late fees (Pro), saved emails per kind (Pro; free
+  invoicing can still edit each send), send me a copy.
+- **Reminder by hand:** "Send a payment reminder" in an open invoice's menu (once it has been sent)
+  opens the Send dialog in reminder mode (`sendReminderNow`); it sets `last_reminded_at`
+  (`markReminded`) so the job skips that day, and the timeline shows "Reminder sent to …".
 - **Job:** `/api/cron/invoicing`, every 4 hours with the other jobs (`vercel.json`), `runInvoicingJob` over
   `invoicing_due_orgs()` with a system context (`loadSystemOrgContext`, no user): recurring
   first, then late fees, then reminders.
-- **API and MCP:** `send_document`, `create_recurring_invoice`, `customer_statement` and
+- **API and MCP:** `send_document`, `send_reminder`, `create_recurring_invoice`, `customer_statement` and
   `send_customer_statement`.
 - **Tests:** core (`invoicing-sending.test.ts`: reminders, recurring dates, late fees,
   statements, email words), db (`invoicing-sending.test.ts`: token path, emailed, viewed dedupe,

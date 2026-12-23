@@ -89,6 +89,8 @@ the Brand page's logo, accent colour, letterhead and footer.
 - A hosted page for each document: view tracking, PDF download, Pay now, and accept or decline a
   quote.
 - Reminders on the default schedule: 3 days before the due date, then 1, 7 and 14 days after.
+- "Send a payment reminder" on any open invoice, any time (the before or after the due date words,
+  editable). The daily reminders count it, so the customer never gets two in a day.
 
 **Getting paid:** recorded payments, partial payments, Pay now (1% platform fee), customer
 statements, and Stripe payouts matched to their bank deposits.
@@ -117,8 +119,9 @@ Pro features are on the `invoicing_pro` module (core `invoicing/plans.ts`,
 2. **Custom fields** on documents, lines and customers. **Labels** you can rename or translate.
 3. **No "Made with Bookalyze" badge** on PDFs, emails or the hosted page.
 4. **0% platform fee** on Pay now.
-5. **Your own emails** for each document kind and each reminder, your own reminder schedule,
-   and **late fees** (as debit notes).
+5. **Your own emails** for each document kind and each reminder, your own reminder schedule
+   (and **reminders until it's paid**: every 3, 7, 14 or 30 days after the last step, for up to a
+   year after the due date), and **late fees** (as debit notes).
 6. **Unlimited presets**, and **bulk invoicing** from a CSV with batch send.
 7. **Customer portal:** every document for a customer on one link.
 8. **Deposits and payment schedules:** milestones on one invoice.
@@ -208,7 +211,8 @@ REST (`/api/v1/invoicing/*`):
   - lines from saved items by name, or free text;
   - tax rates, presets and templates by name;
   - saved as a draft or issued at once.
-- `issue_document`, `send_document`, `record_invoice_payment`, `void_document`, `convert_document`
+- `issue_document`, `send_document`, `send_reminder`, `record_invoice_payment`, `void_document`,
+  `convert_document`
 - `list_invoice_items`, `save_invoice_item`, `list_invoice_presets`, `list_invoice_templates`,
   `save_invoice_template`, `bulk_create_invoices`
 - `create_recurring_invoice`, `customer_statement`, `send_customer_statement`

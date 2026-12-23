@@ -10,6 +10,7 @@ import {
   parseLateFeeRule,
   readSchedule,
   reminderDueDate,
+  reminderRepeatFor,
   reminderScheduleFor,
 } from "@bookalyze/core";
 import {
@@ -129,10 +130,9 @@ export async function runOrgInvoicing(
   const rule = hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.lateFees)
     ? parseLateFeeRule(settings?.lateFee)
     : null;
-  const days = reminderScheduleFor(
-    settings?.reminders,
-    hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customEmails),
-  );
+  const customEmails = hasInvoicingPro(ctx, INVOICING_PRO_FEATURES.customEmails);
+  const days = reminderScheduleFor(settings?.reminders, customEmails);
+  const repeatDays = reminderRepeatFor(settings?.reminders, customEmails);
   if (!rule && days.length === 0) return out;
 
   // Every open document that's due soon or has a schedule, a page at a time, so none is left
@@ -146,7 +146,12 @@ export async function runOrgInvoicing(
     );
     cursor = nextChaseCursor(page, CHASE_PAGE_SIZE);
     if (rule && !(await chaseLateFees(ctx, rule, page, today, deadline, out))) return out;
-    if (days.length && !(await chaseReminders(ctx, days, page, today, deadline, out))) return out;
+    if (
+      days.length &&
+      !(await chaseReminders(ctx, { days, repeatDays }, page, today, deadline, out))
+    ) {
+      return out;
+    }
   } while (cursor);
   return out;
 }
@@ -210,7 +215,7 @@ async function chaseLateFees(
 /** 3. Reminders, once a day at most per document. False when the time ran out. */
 async function chaseReminders(
   ctx: InvoicingContext,
-  days: number[],
+  { days, repeatDays }: { days: number[]; repeatDays: number | null },
   page: ChaseCandidate[],
   today: string,
   deadline: number,
@@ -228,6 +233,7 @@ async function chaseReminders(
         ? formatOrderDay(c.lastRemindedAt, ctx.profile.timezone)
         : null,
       issueDate: c.issueDate,
+      repeatDays,
     });
     if (!step) continue;
     const claimed = await inOrg(ctx, (tx) =>

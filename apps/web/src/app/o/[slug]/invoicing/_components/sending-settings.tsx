@@ -7,7 +7,9 @@ import {
   INVOICING_EMAIL_KINDS,
   INVOICING_EMAIL_LABELS,
   type InvoicingEmailKind,
+  REMINDER_REPEAT_CHOICES,
   reminderDayLabel,
+  reminderRepeatLabel,
 } from "@bookalyze/core";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -27,6 +29,8 @@ import { saveSendingSettingsAction } from "../actions";
 export type SendingValues = {
   remindersEnabled: boolean;
   reminderDays: number[];
+  /** After the last reminder, every so many days until it's paid (Pro); null stops. */
+  reminderRepeatDays: number | null;
   copyMe: boolean;
   lateFee: {
     kind: "percent" | "amount";
@@ -85,6 +89,7 @@ export function SendingSettingsForm({
           const result = await saveSendingSettingsAction(slug, {
             ...values,
             reminderDays: days,
+            reminderRepeatDays: pro.schedule ? values.reminderRepeatDays : null,
             lateFee: pro.lateFees ? values.lateFee : null,
             emailTemplates: pro.emails ? values.emailTemplates : {},
           });
@@ -158,6 +163,43 @@ export function SendingSettingsForm({
                     {pro.schedule
                       ? "Pick up to 8. Reminders before the due date go at most 7 days early."
                       : "3 days before it's due, then 1, 7 and 14 days after."}
+                  </p>
+                )}
+              </div>
+            ) : null}
+            {values.remindersEnabled ? (
+              <div className="grid gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Label htmlFor="reminderRepeat" className="font-medium text-sm">
+                    After the last reminder
+                  </Label>
+                  {pro.schedule ? null : <ProBadge slug={slug} what="Reminders until it's paid" />}
+                </div>
+                <Combobox
+                  id="reminderRepeat"
+                  searchable={false}
+                  disabled={!pro.schedule}
+                  className="sm:max-w-xs"
+                  options={[
+                    { value: "stop", label: "Stop reminding" },
+                    ...REMINDER_REPEAT_CHOICES.map((n) => ({
+                      value: String(n),
+                      label: capitalise(reminderRepeatLabel(n)),
+                    })),
+                  ]}
+                  value={
+                    pro.schedule && values.reminderRepeatDays
+                      ? String(values.reminderRepeatDays)
+                      : "stop"
+                  }
+                  onChange={(v) => set("reminderRepeatDays", v && v !== "stop" ? Number(v) : null)}
+                />
+                {errors.reminderRepeatDays ? (
+                  <p className="text-destructive text-xs">{errors.reminderRepeatDays}</p>
+                ) : (
+                  <p className="text-muted-foreground text-xs">
+                    Keeps emailing overdue invoices until they're paid or voided, for up to a year
+                    after the due date.
                   </p>
                 )}
               </div>

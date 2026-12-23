@@ -240,6 +240,20 @@ export async function claimReminder(
 }
 
 /**
+ * Records a reminder sent by hand: `last_reminded_at` becomes now, so the daily job doesn't send
+ * another the same day (and doesn't repeat a step that has already passed).
+ */
+export async function markReminded(
+  tx: Transaction,
+  input: { documentId: string; now?: Date },
+): Promise<void> {
+  await tx
+    .update(documents)
+    .set({ lastRemindedAt: input.now ?? new Date() })
+    .where(eq(documents.id, input.documentId));
+}
+
+/**
  * Late fees already added (or being added right now) to each invoice: how many, and the day of
  * the last. Counts claims (`invoice_late_fees`) and, for fees from before claims, the invoice's
  * late_fee events; whichever says more.

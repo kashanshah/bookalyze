@@ -17,7 +17,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { sendDocumentAction } from "../actions";
+import { sendDocumentAction, sendReminderAction } from "../actions";
 
 export type SendDefaults = {
   to: string[];
@@ -45,7 +45,8 @@ function errorFor(errors: Record<string, string>, key: string): string | undefin
 
 /**
  * Emailing a document: who it goes to (and who's copied), the subject and message, the PDF, and
- * a copy for the sender. The customer gets a link to the document's page either way.
+ * a copy for the sender. The customer gets a link to the document's page either way. With
+ * `reminder`, the same form sends a payment reminder instead (the document stays as it is).
  */
 export function SendDialog({
   slug,
@@ -55,6 +56,7 @@ export function SendDialog({
   myEmail,
   open,
   onOpenChange,
+  reminder = false,
 }: {
   slug: string;
   id: string;
@@ -63,6 +65,7 @@ export function SendDialog({
   myEmail: string | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  reminder?: boolean;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -84,9 +87,11 @@ export function SendDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Send {label}</DialogTitle>
+          <DialogTitle>{reminder ? `Remind about ${label}` : `Send ${label}`}</DialogTitle>
           <DialogDescription>
-            The email has a link to view it online
+            {reminder
+              ? "A payment reminder with a link to view and pay it online"
+              : "The email has a link to view it online"}
             {defaults.replyTo ? `, and replies go to ${defaults.replyTo}` : ""}.
           </DialogDescription>
         </DialogHeader>
@@ -95,7 +100,8 @@ export function SendDialog({
           onSubmit={(e) => {
             e.preventDefault();
             start(async () => {
-              const result = await sendDocumentAction(slug, id, {
+              const send = reminder ? sendReminderAction : sendDocumentAction;
+              const result = await send(slug, id, {
                 ...values,
                 to: splitEmails(values.to),
                 cc: splitEmails(values.cc),
@@ -106,7 +112,11 @@ export function SendDialog({
                 return;
               }
               setErrors({});
-              toast.success(`${label} sent to ${result.to.join(", ")}`);
+              toast.success(
+                reminder
+                  ? `Reminder sent to ${result.to.join(", ")}`
+                  : `${label} sent to ${result.to.join(", ")}`,
+              );
               onOpenChange(false);
               router.refresh();
             });
@@ -224,7 +234,7 @@ export function SendDialog({
               Cancel
             </Button>
             <Button type="submit" disabled={pending}>
-              {pending ? "Sending…" : "Send"}
+              {pending ? "Sending…" : reminder ? "Send reminder" : "Send"}
             </Button>
           </DialogFooter>
         </form>

@@ -4,6 +4,7 @@ import {
   buildStatement,
   type CustomerStatement,
   type DocumentRepeat,
+  type DocumentStatus,
   daysOverdue,
   documentKindInfo,
   type EmailVars,
@@ -22,8 +23,10 @@ import {
   parseDecimal,
   payNowTurnedOff,
   type RecurringFrequency,
+  readSchedule,
   recurringLabel,
   recurringPreview,
+  reminderDueDate,
   renderStatementHtml,
 } from "@bookalyze/core";
 import {
@@ -48,6 +51,7 @@ import {
   listPresets,
   listRecurringProfiles,
   markDocumentEmailed,
+  markReminded,
   type RecurringProfileRow,
   recurringLastInvoices,
   recurringRunCounts,
@@ -556,6 +560,157 @@ export async function sendReminder(
     });
   });
   return { ok: true };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Reminders by hand ("Send a reminder" on an invoice, and send_reminder for agents)
+
+/** Where a document stands for a reminder: which email, and the day from its due date. */
+function reminderStepFor(
+  ctx: InvoicingContext,
+  doc: DocumentDetail,
+): { emailKind: InvoicingEmailKind; day: number | null } {
+  const schedule = readSchedule((doc.data as { schedule?: unknown } | null)?.schedule);
+  const due = reminderDueDate(doc.dueDate, schedule, String(doc.amountPaid));
+  if (!due) return { emailKind: "reminder", day: null };
+  const late = daysOverdue(due, today(ctx));
+  if (late > 0) return { emailKind: "reminder_overdue", day: late };
+  return { emailKind: "reminder", day: -daysOverdue(today(ctx), due) };
+}
+
+/** Why a document can't be chased, or null when it can. */
+function reminderBlocked(doc: DocumentDetail): string | null {
+  if (!documentKindInfo(doc.kind as InvoiceDocumentKind).payable) {
+    return "Only invoices and other documents the customer pays can be chased.";
+  }
+  if (doc.status === "draft") return "Issue it first, then send a reminder.";
+  if (!isOpen(doc.status as DocumentStatus)) {
+    return doc.status === "void"
+      ? "A void document can't be chased."
+      : "It's paid, so there's nothing to remind them about.";
+  }
+  if (!doc.shareToken) return "Issue it first, then send a reminder.";
+  return null;
+}
+
+/**
+ * What the reminder dialog starts with: the customer's email, and the company's reminder words
+ * (before or after the due date, whichever it is today). Null when it can't be chased.
+ */
+export async function reminderDefaults(
+  ctx: InvoicingContext,
+  id: string,
+): Promise<{
+  to: string[];
+  subject: string;
+  message: string;
+  attachPdf: boolean;
+  copyMe: boolean;
+  replyTo: string | null;
+} | null> {
+  if (!validId(id)) return null;
+  const loaded = await loadForEmail(ctx, id);
+  if (!loaded || reminderBlocked(loaded.doc)) return null;
+  const { doc, settings } = loaded;
+  const { emailKind } = reminderStepFor(ctx, doc);
+  const text = invoicingEmailText(
+    emailKind,
+    varsFor(ctx, doc, today(ctx), hostedUrl(doc.shareToken ?? "")),
+    customEmails(ctx, settings),
+  );
+  return {
+    to: doc.contact?.email ? [doc.contact.email] : [],
+    subject: text.subject,
+    message: text.body,
+    attachPdf: true,
+    copyMe: settings?.copyMe ?? false,
+    replyTo: settings?.sellerEmail ?? null,
+  };
+}
+
+/**
+ * Emails a payment reminder now, as written in the reminder dialog. The timeline records it, and
+ * the daily reminders count it, so the customer doesn't get a second one the same day.
+ */
+export async function sendReminderNow(
+  ctx: InvoicingContext,
+  id: string,
+  input: unknown,
+): Promise<InvoicingResult<{ to: string[] }>> {
+  if (!validId(id)) return gone;
+  const parsed = sendDocumentSchema.safeParse(input);
+  if (!parsed.success) return invalid(parsed.error);
+  const loaded = await loadForEmail(ctx, id);
+  if (!loaded) return gone;
+  const { doc } = loaded;
+  const blocked = reminderBlocked(doc);
+  if (blocked) return fail(blocked);
+  const v = parsed.data;
+  const step = reminderStepFor(ctx, doc);
+  const me = isSystemContext(ctx) ? null : ctx.session.user.email;
+  const sent = await deliver(ctx, loaded, {
+    emailKind: step.emailKind,
+    to: v.to,
+    cc: v.cc,
+    bcc: v.copyMe && me && !v.to.includes(me) ? [me] : [],
+    subject: v.subject,
+    message: v.message,
+    attachPdf: v.attachPdf,
+    attachmentIds: v.attachmentIds,
+  });
+  if (!sent.ok) return sent;
+  await inOrg(ctx, async (tx) => {
+    await markReminded(tx, { documentId: id });
+    await addDocumentEvent(tx, {
+      orgId: ctx.org.id,
+      documentId: id,
+      type: "reminded",
+      userId: actor(ctx).userId,
+      data: { day: step.day, to: v.to, cc: v.cc, manual: true, pdf: sent.attached },
+    });
+    await logged(tx, ctx, "invoicing.reminder_sent", id, {
+      number: doc.numberText,
+      day: step.day,
+      to: v.to,
+      manual: true,
+    });
+  });
+  productEvent(ctx, "reminder_sent", { kind: doc.kind, manual: true });
+  return { ok: true, to: v.to };
+}
+
+/** For agents: the customer's email and the company's reminder words unless given. */
+export async function sendReminderForAgent(
+  ctx: InvoicingContext,
+  id: string,
+  input: { to?: string[]; cc?: string[]; subject?: string; message?: string; attachPdf?: boolean },
+): Promise<InvoicingResult<{ to: string[] }>> {
+  const defaults = await reminderDefaults(ctx, id);
+  if (!defaults) {
+    const doc = validId(id) ? await inOrg(ctx, (tx) => getDocument(tx, id)) : null;
+    if (!doc) return gone;
+    const blocked = reminderBlocked(doc);
+    return fail(
+      blocked === "Issue it first, then send a reminder."
+        ? "Issue it first (issue_document), then send a reminder."
+        : (blocked ?? "This document can't be chased."),
+    );
+  }
+  const to = input.to?.length ? input.to : defaults.to;
+  if (to.length === 0) {
+    return fail(
+      "The customer has no email address. Pass `to` with the address to send it to.",
+      "to",
+    );
+  }
+  return sendReminderNow(ctx, id, {
+    to,
+    cc: input.cc ?? [],
+    subject: input.subject?.trim() || defaults.subject,
+    message: input.message?.trim() || defaults.message,
+    attachPdf: input.attachPdf ?? true,
+    copyMe: false,
+  });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1379,12 +1534,14 @@ export async function saveSendingSettings(
     return needsPro(ctx, "Your own emails", "emailTemplates");
   }
   if (!lateFeesOn && v.lateFee) return needsPro(ctx, "Late fees", "lateFee");
+  if (!customEmailsOn && v.reminderRepeatDays) {
+    return needsPro(ctx, "Reminders until it's paid", "reminderRepeatDays");
+  }
   try {
     await inOrg(ctx, async (tx) => {
       // Without Pro the form sends the usual days; a schedule set while on Pro is kept for later.
-      const storedDays = customEmailsOn
-        ? null
-        : ((await getInvoicingSettings(tx))?.reminders?.days ?? null);
+      const stored = customEmailsOn ? null : (await getInvoicingSettings(tx))?.reminders;
+      const storedDays = stored?.days ?? null;
       await saveInvoicingSettings(tx, {
         orgId: ctx.org.id,
         userId: actor(ctx).userId,
@@ -1392,6 +1549,7 @@ export async function saveSendingSettings(
           reminders: {
             enabled: v.remindersEnabled,
             days: storedDays ?? (days.length ? days : defaultDays),
+            repeatDays: customEmailsOn ? v.reminderRepeatDays : (stored?.repeatDays ?? null),
           },
           copyMe: v.copyMe,
           ...(lateFeesOn ? { lateFee: v.lateFee } : {}),
@@ -1407,6 +1565,7 @@ export async function saveSendingSettings(
         after: {
           remindersEnabled: v.remindersEnabled,
           reminderDays: days,
+          reminderRepeatDays: v.reminderRepeatDays,
           copyMe: v.copyMe,
           lateFee: v.lateFee,
           emailTemplates: Object.keys(templates),
