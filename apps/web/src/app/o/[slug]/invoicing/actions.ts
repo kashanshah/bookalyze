@@ -33,6 +33,7 @@ import {
   saveSendingSettings,
   sendCustomerStatement,
   sendDocumentEmail,
+  sendReminderNow,
   setRecurringState,
 } from "@/server/invoicing-send";
 
@@ -194,6 +195,12 @@ export async function createInvoiceAction(slug: string, input: unknown) {
 export async function sendDocumentAction(slug: string, id: string, input: unknown) {
   const ctx = await getInvoicingContext(slug);
   return refresh(slug, await sendDocumentEmail(ctx, id, input));
+}
+
+/** Emails the customer a payment reminder now, as written in the reminder dialog. */
+export async function sendReminderAction(slug: string, id: string, input: unknown) {
+  const ctx = await getInvoicingContext(slug);
+  return refresh(slug, await sendReminderNow(ctx, id, input));
 }
 
 /** Creates a recurring schedule, or changes one (`id`). */

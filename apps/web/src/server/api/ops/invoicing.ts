@@ -56,6 +56,7 @@ import {
   hostedUrl,
   sendCustomerStatement,
   sendDocumentForAgent,
+  sendReminderForAgent,
 } from "@/server/invoicing-send";
 import { payNowOpen, payNowUrl } from "@/server/stripe-connect";
 import { ApiError, defineOperation, notFoundError, unwrap } from "../core";
@@ -754,6 +755,29 @@ export const invoicingOperations = [
     run: async ({ input: { company: slug, documentId, ...value } }) => {
       const ctx = await getInvoicingContext(slug);
       return unwrap(await sendDocumentForAgent(ctx, documentId, value));
+    },
+  }),
+
+  defineOperation({
+    name: "send_reminder",
+    title: "Email a payment reminder",
+    description:
+      "Emails the customer a payment reminder for an open invoice (or other document they pay) now, with its PDF and a link to its page where they can pay. Uses the company's reminder words, the overdue version once the due date has passed, unless `subject` and `message` are given; goes to the customer's email unless `to` is given. Recorded on the document's timeline, and the daily automatic reminders count it, so the customer doesn't get two the same day. Refused for drafts, paid and void documents. Ask the user before sending.",
+    access: "write",
+    module: "invoicing",
+    http: "POST /companies/{company}/invoicing/documents/{documentId}/remind",
+    input: z.object({
+      company,
+      documentId: id("document"),
+      to: emails.optional().describe("Who it goes to (default: the customer's email)."),
+      cc: emails.optional(),
+      subject: z.string().max(200).optional(),
+      message: z.string().max(5000).optional(),
+      attachPdf: boolish.optional().describe("Attach the PDF (default true)."),
+    }),
+    run: async ({ input: { company: slug, documentId, ...value } }) => {
+      const ctx = await getInvoicingContext(slug);
+      return unwrap(await sendReminderForAgent(ctx, documentId, value));
     },
   }),
 

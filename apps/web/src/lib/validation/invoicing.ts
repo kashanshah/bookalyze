@@ -542,6 +542,14 @@ const reminderDay = z.coerce
 export const sendingSettingsSchema = z.object({
   remindersEnabled: z.boolean(),
   reminderDays: z.array(reminderDay).max(8, "At most 8 reminders.").default([-3, 1, 7, 14]),
+  /** After the last reminder, keep reminding every so many days until it's paid (Pro). */
+  reminderRepeatDays: z.coerce
+    .number()
+    .int()
+    .min(3, "At least every 3 days.")
+    .max(90, "At most every 90 days.")
+    .nullish()
+    .transform((v) => v ?? null),
   copyMe: z.boolean().default(false),
   lateFee: z
     .object({

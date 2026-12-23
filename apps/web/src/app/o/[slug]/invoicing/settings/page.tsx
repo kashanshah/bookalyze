@@ -311,6 +311,7 @@ function sendingInitial(settings: Awaited<ReturnType<typeof getInvoicingSettings
     reminderDays: settings?.reminders?.days?.length
       ? [...settings.reminders.days]
       : [...DEFAULT_REMINDER_DAYS],
+    reminderRepeatDays: settings?.reminders?.repeatDays ?? null,
     copyMe: settings?.copyMe ?? false,
     lateFee: rule
       ? {

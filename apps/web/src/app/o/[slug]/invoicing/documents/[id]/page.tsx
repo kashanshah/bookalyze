@@ -36,7 +36,7 @@ import { inOrg } from "@/server/accounting";
 import { getInvoicingContext } from "@/server/invoicing";
 import { loadAttachments } from "@/server/invoicing-money";
 import { renderDocument } from "@/server/invoicing-render";
-import { hostedUrl, sendDefaults } from "@/server/invoicing-send";
+import { hostedUrl, reminderDefaults, sendDefaults } from "@/server/invoicing-send";
 import { DocumentActions } from "../../_components/document-actions";
 import { DocumentFiles } from "../../_components/document-files";
 import { DocumentMoney } from "../../_components/document-money";
@@ -76,9 +76,10 @@ export default async function DocumentPage({
   });
   if (!loaded) notFound();
   const { doc, related, parent, accounts, profile } = loaded;
-  const [rendered, defaults, files] = await Promise.all([
+  const [rendered, defaults, remindWith, files] = await Promise.all([
     renderDocument(ctx, id, "screen"),
     doc.status === "draft" ? Promise.resolve(null) : sendDefaults(ctx, id),
+    doc.status === "draft" ? Promise.resolve(null) : reminderDefaults(ctx, id),
     loadAttachments(ctx, id),
   ]);
 
@@ -248,6 +249,11 @@ export default async function DocumentPage({
           hasSent={Boolean(doc.sentAt)}
           sendDefaults={
             defaults ? { ...defaults, files: files.map((f) => ({ id: f.id, name: f.name })) } : null
+          }
+          reminderDefaults={
+            remindWith
+              ? { ...remindWith, files: files.map((f) => ({ id: f.id, name: f.name })) }
+              : null
           }
           hostedUrl={doc.shareToken && doc.status !== "draft" ? hostedUrl(doc.shareToken) : null}
           myEmail={ctx.session.user.email ?? null}

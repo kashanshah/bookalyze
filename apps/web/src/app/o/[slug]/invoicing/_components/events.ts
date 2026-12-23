@@ -71,6 +71,11 @@ export function eventLabel(
       return typeof d.reason === "string" && d.reason ? `Voided: ${d.reason}` : "Voided";
     case "reminded": {
       const day = typeof d.day === "number" ? d.day : null;
+      if (d.manual) {
+        const to = Array.isArray(d.to) && d.to.length ? ` to ${d.to.join(", ")}` : "";
+        if (day === null || day <= 0) return `Reminder sent${to}`;
+        return `Reminder sent${to}, ${day} ${day === 1 ? "day" : "days"} late`;
+      }
       if (day === null) return "Reminder sent";
       if (day < 0)
         return `Reminder sent, ${-day} ${day === -1 ? "day" : "days"} before the due date`;

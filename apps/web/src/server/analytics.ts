@@ -20,6 +20,8 @@ export type ProductEvent =
   | "document_created"
   | "document_issued"
   | "document_sent"
+  /** A payment reminder sent by hand (the daily reminders aren't counted). */
+  | "reminder_sent"
   | "document_pdf_downloaded"
   | "invoice_payment_recorded"
   | "invoice_paid_online"

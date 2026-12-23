@@ -6,6 +6,7 @@ import {
   type InvoiceDocumentKind,
 } from "@bookalyze/core";
 import {
+  BellRing,
   CalendarClock,
   Check,
   Copy,
@@ -75,6 +76,8 @@ export type DocumentActionsProps = {
   hasSent: boolean;
   /** Present once issued: what the Send dialog starts with. */
   sendDefaults: SendDefaults | null;
+  /** Present while the customer still owes something: what the reminder dialog starts with. */
+  reminderDefaults?: SendDefaults | null;
   /** The customer's link to the document's page. */
   hostedUrl: string | null;
   myEmail: string | null;
@@ -122,7 +125,9 @@ export function DocumentActions(props: DocumentActionsProps) {
   const { slug, id, kind, actions } = props;
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [dialog, setDialog] = useState<"pay" | "void" | "delete" | "issue" | "send" | null>(null);
+  const [dialog, setDialog] = useState<
+    "pay" | "void" | "delete" | "issue" | "send" | "remind" | null
+  >(null);
   // "Issue and email…" from a dialog that needs one more answer first (rate, paid into).
   const [emailAfterIssue, setEmailAfterIssue] = useState(false);
   const info = INVOICE_DOCUMENT_KIND_INFO[kind];
@@ -254,6 +259,11 @@ export function DocumentActions(props: DocumentActionsProps) {
           {canEmail && !sendFirst ? (
             <DropdownMenuItem onSelect={() => setDialog("send")}>
               <Mail /> {props.hasSent ? "Email it again" : "Email to the customer"}
+            </DropdownMenuItem>
+          ) : null}
+          {props.reminderDefaults && props.hasSent ? (
+            <DropdownMenuItem onSelect={() => setDialog("remind")}>
+              <BellRing /> Send a payment reminder
             </DropdownMenuItem>
           ) : null}
           {sendFirst && can("record_payment") ? (
@@ -406,6 +416,19 @@ export function DocumentActions(props: DocumentActionsProps) {
           myEmail={props.myEmail}
           open={dialog === "send"}
           onOpenChange={(o) => setDialog(o ? "send" : null)}
+        />
+      ) : null}
+      {props.reminderDefaults ? (
+        <SendDialog
+          key={dialog === "remind" ? "remind-open" : "remind-closed"}
+          reminder
+          slug={slug}
+          id={id}
+          label={label}
+          defaults={props.reminderDefaults}
+          myEmail={props.myEmail}
+          open={dialog === "remind"}
+          onOpenChange={(o) => setDialog(o ? "remind" : null)}
         />
       ) : null}
       <IssueDialog

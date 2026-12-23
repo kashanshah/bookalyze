@@ -205,7 +205,10 @@ are stored on the first download and printed again after a payment or void.
 download, accept or decline a quote, and Pay now when the company takes card payments; no
 sign-in). It goes to the customer's email unless `to` is
 given, uses the company's words for that kind unless `subject`/`message` are given, and replies go to
-the company's billing email. `create_recurring_invoice` repeats an invoice every `every`
+the company's billing email. `send_reminder` emails a payment reminder for an open payable document
+now (the reminder words, or the overdue ones once it's late, unless `subject`/`message` are given);
+it's refused for drafts, paid and void documents, and the daily reminders count it.
+`create_recurring_invoice` repeats an invoice every `every`
 week/month/quarter/year from `startsOn`, until `endAfter` invoices or `endsOn`; each run makes,
 issues, books and (unless `autoSend: false`) emails a new invoice in the company's morning. With
 `subscription: true` (Stripe connected) the customer subscribes on the first invoice's page and each

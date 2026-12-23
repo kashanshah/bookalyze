@@ -98,9 +98,12 @@ export const invoicingSettings = pgTable(
       .$type<Record<string, string>>()
       .notNull()
       .default({}),
-    /** Reminder schedule: days relative to the due date (negative before, positive after). */
+    /**
+     * Reminder schedule: days relative to the due date (negative before, positive after), and
+     * (Pro) `repeatDays`: after the last step, keep reminding every so many days until paid.
+     */
     reminders: jsonb("reminders")
-      .$type<{ enabled: boolean; days: number[] }>()
+      .$type<{ enabled: boolean; days: number[]; repeatDays?: number | null }>()
       .notNull()
       .default({ enabled: true, days: [-3, 1, 7, 14] }),
     /** Pro: { kind: "percent" | "amount", value, afterDays, repeatDays? } or null. */

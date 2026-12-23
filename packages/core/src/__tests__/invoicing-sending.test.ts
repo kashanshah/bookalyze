@@ -20,6 +20,7 @@ import {
   recurringDateAt,
   recurringPreview,
   reminderDayLabel,
+  reminderRepeatFor,
   reminderScheduleFor,
   renderStatementHtml,
   type StatementDocument,
@@ -78,6 +79,52 @@ describe("reminders", () => {
     expect(reminderScheduleFor({ enabled: false, days: [1] }, true)).toEqual([]);
     expect(reminderScheduleFor({ enabled: true, days: [] }, true)).toEqual([-3, 1, 7, 14]);
     expect(normalizeReminderDays([200, -8, 5])).toEqual([5]);
+  });
+
+  it("keeps reminding every so many days after the last step until it's paid", () => {
+    const repeating = { ...base, repeatDays: 7 };
+    // Day 14 is the last step; then 21, 28, 35…
+    expect(invoiceReminderDue({ ...repeating, today: "2026-12-24" })?.day).toBe(14);
+    expect(
+      invoiceReminderDue({ ...repeating, today: "2026-12-30", lastRemindedOn: "2026-12-24" }),
+    ).toBeNull();
+    expect(
+      invoiceReminderDue({ ...repeating, today: "2026-12-31", lastRemindedOn: "2026-12-24" }),
+    ).toEqual({ day: 21, on: "2026-12-31" });
+    expect(
+      invoiceReminderDue({ ...repeating, today: "2027-01-07", lastRemindedOn: "2026-12-31" })?.day,
+    ).toBe(28);
+    // A missed day is caught up; an old repeat isn't.
+    expect(
+      invoiceReminderDue({ ...repeating, today: "2027-01-09", lastRemindedOn: "2026-12-31" })?.day,
+    ).toBe(28);
+    expect(
+      invoiceReminderDue({ ...repeating, today: "2027-01-10", lastRemindedOn: "2026-12-31" }),
+    ).toBeNull();
+    // Without a repeat, nothing after day 14.
+    expect(
+      invoiceReminderDue({ ...base, today: "2026-12-31", lastRemindedOn: "2026-12-24" }),
+    ).toBeNull();
+  });
+
+  it("stops repeating a year after the due date", () => {
+    const repeating = { ...base, repeatDays: 30 };
+    // 14 + 30 × 11 = 344 is the last repeat; 374 would be past a year.
+    expect(
+      invoiceReminderDue({ ...repeating, today: "2027-11-19", lastRemindedOn: "2027-10-20" })?.day,
+    ).toBe(344);
+    expect(
+      invoiceReminderDue({ ...repeating, today: "2027-12-19", lastRemindedOn: "2027-11-19" }),
+    ).toBeNull();
+  });
+
+  it("repeats only with Pro, reminders on and a sensible interval", () => {
+    expect(reminderRepeatFor({ enabled: true, repeatDays: 7 }, true)).toBe(7);
+    expect(reminderRepeatFor({ enabled: true, repeatDays: 7 }, false)).toBeNull();
+    expect(reminderRepeatFor({ enabled: false, repeatDays: 7 }, true)).toBeNull();
+    expect(reminderRepeatFor({ enabled: true, repeatDays: 1 }, true)).toBeNull();
+    expect(reminderRepeatFor({ enabled: true, repeatDays: null }, true)).toBeNull();
+    expect(reminderRepeatFor({ enabled: true }, true)).toBeNull();
   });
 
   it("labels steps plainly", () => {
