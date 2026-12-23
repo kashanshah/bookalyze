@@ -459,6 +459,14 @@ export const ACTION_CATALOG: CatalogAction[] = [
     fn: m7.syncConnectionAction as unknown as ActionFn,
   },
   {
+    name: "syncAllBanksAction",
+    area: "banking",
+    module: "banking",
+    params: [],
+    doc: "Syncs every connected bank at once (\"Sync banks\" on the Transactions screen). The same as \"Sync now\" on each connection, one after another.",
+    fn: m7.syncAllBanksAction as unknown as ActionFn,
+  },
+  {
     name: "disconnectAction",
     area: "banking",
     module: "banking",

@@ -549,6 +549,11 @@ steps and its column names; adding software is a data change in `IMPORT_SOURCES`
   token and keeps the transactions. The daily cron (`/api/cron/fx-rates`) fetches rates, then
   syncs every connection. `WISE_API_URL` points tests at `e2e/wise-mock.mjs`. The sync toast
   and a notice on Bank accounts say how many possible duplicates wait.
+- **"Sync banks" on Transactions:** in the header when Wise sync is in the plan (Books Pro), a
+  bank is connected and the books aren't read-only. `syncAllBanksAction` syncs each connection
+  from `syncableConnections` (db) in turn through `syncCompanyConnections`, oldest sync first; one
+  bank failing doesn't stop the others, and the toast (`syncAllMessage`) adds them up and names
+  any that failed. Hover shows when the least recently synced bank last synced.
 - **Transactions screen:** flagged rows are highlighted with "Possible duplicate of JE-…"; it opens
   both side by side with "Merge" and "Not a duplicate". A banner counts them and the Status filter
   has "Possible duplicates" (`?status=duplicates`). Each row has a tick box: with two ticked, a

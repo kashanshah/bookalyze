@@ -30,8 +30,10 @@ import { AmountFixError, type AmountFixPreview, previewAmountFix } from "@/serve
 import { audit } from "@/server/audit";
 import {
   ensureRates,
+  type SyncAllSummary,
   type SyncSummary,
   sealConnectionSecret,
+  syncCompanyConnections,
   syncConnection,
 } from "@/server/banking";
 import { logError } from "@/server/log";
@@ -306,6 +308,27 @@ export async function syncConnectionAction(
     { orgId: ctx.org.id, userId: ctx.session.user.id },
     connectionId,
   );
+  revalidatePath(`/o/${slug}`, "layout");
+  return { ok: true, summary };
+}
+
+/**
+ * Syncs every connected bank at once ("Sync banks" on the Transactions screen). The same as
+ * "Sync now" on each connection, one after another.
+ */
+export async function syncAllBanksAction(
+  slug: string,
+): Promise<{ ok: true; summary: SyncAllSummary } | Failure> {
+  const ctx = await getBankingContext(slug);
+  const refused = booksProRefusal(ctx, BOOKS_PRO_FEATURES.bankSync);
+  if (refused) return refused;
+  const summary = await syncCompanyConnections({
+    orgId: ctx.org.id,
+    userId: ctx.session.user.id,
+  });
+  if (summary.connections === 0) {
+    return { ok: false, message: "No bank is connected yet. Connect one in Banking → Accounts." };
+  }
   revalidatePath(`/o/${slug}`, "layout");
   return { ok: true, summary };
 }

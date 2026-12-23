@@ -15,6 +15,7 @@ import {
   recordFeedBalance,
   schema,
   sealSecret,
+  syncableConnections,
   withOrg,
 } from "@bookalyze/db";
 import { sql } from "drizzle-orm";
@@ -190,6 +191,52 @@ export async function syncConnection(ctx: SyncContext, connectionId: string): Pr
 async function syncsBank(orgId: string): Promise<boolean> {
   const ctx = await loadSystemOrgContext(orgId);
   return ctx ? can(ctx.plan, ctx.enabledModules, BOOKS_PRO_FEATURES.bankSync) : false;
+}
+
+/** One company's sync of every connected bank, added up: what the Transactions screen shows. */
+export type SyncAllSummary = Omit<SyncSummary, "error"> & {
+  /** How many connections were synced. */
+  connections: number;
+  /** The ones that didn't finish, by name. */
+  problems: { name: string; error: string }[];
+};
+
+/**
+ * Syncs each of a company's connected banks in turn ("Sync banks" on the Transactions screen),
+ * oldest sync first. A bank that fails doesn't stop the others; its problem is in `problems` and,
+ * as with any sync, saved on the connection.
+ */
+export async function syncCompanyConnections(ctx: SyncContext): Promise<SyncAllSummary> {
+  const listed = await withOrg(getDb(), ctx, (tx) => syncableConnections(tx));
+  const total: SyncAllSummary = {
+    connections: listed.length,
+    posted: 0,
+    duplicates: 0,
+    flagged: 0,
+    categorized: 0,
+    skipped: [],
+    problems: [],
+  };
+  for (const connection of listed) {
+    const summary = await syncConnection(ctx, connection.id).catch((error): SyncSummary => {
+      logError("bank_sync_failed", error, { orgId: ctx.orgId, connectionId: connection.id });
+      return {
+        posted: 0,
+        duplicates: 0,
+        flagged: 0,
+        categorized: 0,
+        skipped: [],
+        error: "Something went wrong. Try again in a moment.",
+      };
+    });
+    total.posted += summary.posted;
+    total.duplicates += summary.duplicates;
+    total.flagged += summary.flagged;
+    total.categorized += summary.categorized;
+    total.skipped.push(...summary.skipped);
+    if (summary.error) total.problems.push({ name: connection.name, error: summary.error });
+  }
+  return total;
 }
 
 /**
