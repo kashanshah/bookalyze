@@ -335,7 +335,7 @@ test("api keys: make a key, use the REST API and MCP server with it, and revoke 
 
   // Keys are made from the account menu, and each is shown once.
   await page.getByRole("button", { name: "Account menu" }).click();
-  await page.getByRole("menuitem", { name: "API keys for AI agents" }).click();
+  await page.getByRole("menuitem", { name: "API keys" }).click();
   await expect(page.getByRole("heading", { name: "API keys" })).toBeVisible();
   await expect(page.getByText("Nothing connected yet")).toBeVisible();
   const makeKey = async (name: string, access: "Read only" | "Read and write") => {
