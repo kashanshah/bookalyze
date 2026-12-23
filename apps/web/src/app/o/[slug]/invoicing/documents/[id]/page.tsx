@@ -182,6 +182,11 @@ export default async function DocumentPage({
                 doc={{ ...doc, marketplace: order?.marketplace ?? null }}
                 today={today}
               />
+              {doc.archivedAt ? (
+                <Badge variant="secondary" title="Out of the document lists; still in your books">
+                  Archived
+                </Badge>
+              ) : null}
               {schedule ? (
                 <Link
                   href={
@@ -260,6 +265,7 @@ export default async function DocumentPage({
           marketplace={order ? { orderHref } : null}
           openSend={openSend}
           schedule={schedule}
+          archived={Boolean(doc.archivedAt)}
         />
       </div>
 

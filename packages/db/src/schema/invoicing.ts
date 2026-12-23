@@ -480,6 +480,11 @@ export const documents = pgTable(
     paidAt: timestamp("paid_at", { withTimezone: true }),
     voidedAt: timestamp("voided_at", { withTimezone: true }),
     lastRemindedAt: timestamp("last_reminded_at", { withTimezone: true }),
+    /**
+     * When a void document was put away: it leaves the document lists (and their counts), but
+     * keeps its number, its entries and its timeline. Null while it's listed.
+     */
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),
     updatedBy: uuid("updated_by").references(() => user.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -535,6 +540,7 @@ export const documents = pgTable(
     check("documents_source_valid", sql`${t.source} in (${inList(DOCUMENT_SOURCES)})`),
     check("documents_tax_mode_valid", sql`${t.taxMode} in ('exclusive', 'inclusive')`),
     check("documents_number_positive", sql`${t.number} is null or ${t.number} > 0`),
+    check("documents_archived_when_void", sql`${t.archivedAt} is null or ${t.status} = 'void'`),
     check(
       "documents_numbered_when_issued",
       sql`${t.status} = 'draft' or (${t.number} is not null and ${t.numberText} is not null)`,

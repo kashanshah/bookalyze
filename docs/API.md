@@ -201,6 +201,10 @@ known); field errors read `Fix this field: <field>: <why>`. A change that needs 
 `details.upgradeUrl`. `pdfUrl` downloads with the same `Authorization: Bearer` key; issued documents
 are stored on the first download and printed again after a payment or void.
 
+`archive_document` puts a void document away (`archived: false` brings it back): it leaves the
+lists but keeps its number, entries, history and link. `list_invoice_documents` leaves archived
+documents out unless `archived: true`, which lists only them.
+
 `send_document` emails an issued document with its PDF and a link to its page (`/d/{token}`: view,
 download, accept or decline a quote, and Pay now when the company takes card payments; no
 sign-in). It goes to the customer's email unless `to` is

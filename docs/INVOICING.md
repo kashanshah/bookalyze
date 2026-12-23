@@ -211,7 +211,7 @@ REST (`/api/v1/invoicing/*`):
   - lines from saved items by name, or free text;
   - tax rates, presets and templates by name;
   - saved as a draft or issued at once.
-- `issue_document`, `send_document`, `send_reminder`, `record_invoice_payment`, `void_document`,
+- `issue_document`, `send_document`, `send_reminder`, `record_invoice_payment`, `void_document`, `archive_document`,
   `convert_document`
 - `list_invoice_items`, `save_invoice_item`, `list_invoice_presets`, `list_invoice_templates`,
   `save_invoice_template`, `bulk_create_invoices`
@@ -247,7 +247,8 @@ The integration branch reordered the journal so they do.
    and sanitizer, the Chromium PDF and the preview.
 3. **The Invoicing app.** Migration `0105_invoicing_app`.
    - Overview, lists, and an editor with live preview.
-   - Issue, PDF, duplicate, convert, record a payment, void.
+   - Issue, PDF, duplicate, convert, record a payment, void, and archive void documents out of
+     the lists (Archived tab; restore any time).
    - Items, presets, templates and Settings.
    - Posting to the books, and the MCP and API tools.
    - Invoicing switched on for every company.

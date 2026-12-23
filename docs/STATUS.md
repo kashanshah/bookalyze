@@ -1140,9 +1140,17 @@ steps and its column names; adding software is a data change in `IMPORT_SOURCES`
   voids clear the stored copy so the stamp is current. The route also accepts an API key.
 - **API and MCP** (`server/api/ops/invoicing.ts`): `list_invoice_documents`,
   `get_invoice_document` (with `pdfUrl`), `create_invoice`, `issue_document`,
-  `record_invoice_payment`, `void_document`, `convert_document`, `list_invoice_items`,
+  `record_invoice_payment`, `void_document`, `archive_document`, `convert_document`, `list_invoice_items`,
   `save_invoice_item`, `list_invoice_presets`, `list_invoice_templates`. `unwrap` passes a
   refusal's `upgradeUrl` in `details`. `docs/API.md` lists the routes.
+- **Archiving void documents** (migration `0126_document_archived`): `documents.archived_at`,
+  with a check that only void documents carry it. Archived ones leave every list and the tab
+  counts (`listDocuments` leaves them out unless `archived: true`, or `"any"` for the first-run
+  check; `documentStatusCounts` counts them only as `archived`) and show on each list's Archived
+  tab. Archive or restore one from its row menu or its page (`setDocumentArchived`, events
+  `archived` / `unarchived`), or every void one of a list from its Void tab
+  (`archiveVoidDocuments`). Nothing else changes: number, entries, timeline and customer link
+  stay. API: `archive_document`, and `archived` on `list_invoice_documents`.
 - **Tests:** core posting (`invoicing-posting.test.ts`), db issuing, payments, credits and void
   (`invoicing-books.test.ts`), and an e2e flow (create → issue → paid in full).
 - **Dev:** `/dev/invoice-editor` shows the editor with made-up data and no database
@@ -1622,7 +1630,8 @@ by `allowedActions(kind, status)`: View, Edit (drafts), Download PDF, Copy (on p
 customer's link, Email to the customer / Email it again / Send a reminder (overdue; it opens the
 document's page with its Send form, `?send=1`), Mark as sent, Record a payment (the page's
 `PaymentDialog`), Mark accepted / declined, Duplicate, Turn into… (opens the new draft), Void (the
-page's `VoidForm`, reason required) and Delete draft (a confirm step). Results are toasts. No
+page's `VoidForm`, reason required), Archive / Restore (void documents) and Delete draft (a
+confirm step). Results are toasts. No
 new server logic: the same actions in `invoicing/actions.ts`. A marketplace order's invoice gets
 only View and the PDF; while Invoicing is read-only on the plan (`mayChange`), only viewing.
 Document actions have no role check on the server (any member may), so neither does the menu,

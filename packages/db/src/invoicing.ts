@@ -13,6 +13,7 @@ import {
   gte,
   ilike,
   inArray,
+  isNotNull,
   isNull,
   lt,
   lte,
@@ -648,6 +649,11 @@ export type DocumentListFilter = {
   search?: string;
   from?: string;
   to?: string;
+  /**
+   * Archived (void documents put away): left out by default; `true` lists only them, `"any"`
+   * both.
+   */
+  archived?: boolean | "any";
   limit?: number;
   offset?: number;
 };
@@ -670,6 +676,7 @@ export type DocumentListRow = Pick<
   | "viewedAt"
   | "createdAt"
   | "source"
+  | "archivedAt"
 > & {
   contactName: string | null;
   /** Marketplace order invoices: where it was paid ("Amazon.ae"). */
@@ -686,6 +693,8 @@ const listMarketplace = sql<
 
 function listWhere(filter: DocumentListFilter): SQL | undefined {
   const where: SQL[] = [];
+  if (filter.archived === true) where.push(isNotNull(documents.archivedAt));
+  else if (filter.archived !== "any") where.push(isNull(documents.archivedAt));
   if (filter.kinds?.length) where.push(inArray(documents.kind, filter.kinds));
   if (filter.statuses?.length) where.push(inArray(documents.status, filter.statuses));
   if (filter.overdueOn) {
@@ -742,6 +751,7 @@ export async function listDocuments(
         viewedAt: documents.viewedAt,
         createdAt: documents.createdAt,
         source: documents.source,
+        archivedAt: documents.archivedAt,
         marketplace: listMarketplace,
       })
       .from(documents)
@@ -775,19 +785,26 @@ export async function documentShareTokens(
   return new Map(rows.flatMap((r) => (r.shareToken ? [[r.id, r.shareToken] as const] : [])));
 }
 
-/** Counts per status for a set of kinds, for list tabs. */
+/**
+ * Counts per status for a set of kinds, for list tabs. Archived documents count only as
+ * `archived`.
+ */
 export async function documentStatusCounts(
   tx: Transaction,
   kinds: InvoiceDocumentKind[],
   today: string,
 ): Promise<Record<string, number>> {
+  const archived = sql<boolean>`${documents.archivedAt} is not null`;
   const rows = await tx
-    .select({ status: documents.status, n: count() })
+    .select({ status: documents.status, archived, n: count() })
     .from(documents)
     .where(inArray(documents.kind, kinds))
-    .groupBy(documents.status);
-  const out: Record<string, number> = {};
-  for (const r of rows) out[r.status] = Number(r.n);
+    .groupBy(documents.status, archived);
+  const out: Record<string, number> = { archived: 0 };
+  for (const r of rows) {
+    if (r.archived) out.archived = (out.archived ?? 0) + Number(r.n);
+    else out[r.status] = (out[r.status] ?? 0) + Number(r.n);
+  }
   const [overdue] = await tx
     .select({ n: count() })
     .from(documents)
@@ -883,6 +900,73 @@ export async function addDocumentEvent(
   });
 }
 
+/**
+ * Puts a void document away, or brings it back. Archiving changes nothing else: it keeps its
+ * number, its entries (and their reversal) and its timeline, and opens as before from its link;
+ * it only leaves the document lists. Returns false when it was already that way.
+ */
+export async function setDocumentArchived(
+  tx: Transaction,
+  input: { orgId: string; userId: string | null; id: string; archived: boolean },
+): Promise<boolean> {
+  const [doc] = await tx
+    .select({ status: documents.status, archivedAt: documents.archivedAt })
+    .from(documents)
+    .where(eq(documents.id, input.id))
+    .for("update");
+  if (!doc) throw new InvoicingError("That document wasn't found.");
+  if (input.archived && doc.status !== "void") {
+    throw new InvoicingError(
+      doc.status === "draft"
+        ? "Delete a draft you don't need instead."
+        : "Only void documents can be archived. Void it first.",
+    );
+  }
+  if (Boolean(doc.archivedAt) === input.archived) return false;
+  await tx
+    .update(documents)
+    .set({ archivedAt: input.archived ? new Date() : null, updatedBy: input.userId })
+    .where(eq(documents.id, input.id));
+  await addDocumentEvent(tx, {
+    orgId: input.orgId,
+    documentId: input.id,
+    type: input.archived ? "archived" : "unarchived",
+    userId: input.userId,
+  });
+  return true;
+}
+
+/** Archives every void document of these kinds that's still listed. Returns their ids. */
+export async function archiveVoidDocuments(
+  tx: Transaction,
+  input: { orgId: string; userId: string | null; kinds: InvoiceDocumentKind[] },
+): Promise<string[]> {
+  if (input.kinds.length === 0) return [];
+  const rows = await tx
+    .update(documents)
+    .set({ archivedAt: new Date(), updatedBy: input.userId })
+    .where(
+      and(
+        inArray(documents.kind, input.kinds),
+        eq(documents.status, "void"),
+        isNull(documents.archivedAt),
+      ),
+    )
+    .returning({ id: documents.id });
+  if (rows.length) {
+    await tx.insert(documentEvents).values(
+      rows.map((r) => ({
+        organizationId: input.orgId,
+        documentId: r.id,
+        type: "archived",
+        userId: input.userId,
+        data: { all: true },
+      })),
+    );
+  }
+  return rows.map((r) => r.id);
+}
+
 /** Documents made from this one (an invoice from a quote, credit notes on an invoice). */
 export async function relatedDocuments(tx: Transaction, id: string): Promise<DocumentListRow[]> {
   return tx
@@ -904,6 +988,7 @@ export async function relatedDocuments(tx: Transaction, id: string): Promise<Doc
       viewedAt: documents.viewedAt,
       createdAt: documents.createdAt,
       source: documents.source,
+      archivedAt: documents.archivedAt,
       marketplace: listMarketplace,
     })
     .from(documents)

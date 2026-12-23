@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { inOrg } from "@/server/accounting";
 import { getInvoicingContext } from "@/server/invoicing";
 import { hostedUrl } from "@/server/invoicing-send";
+import { ArchiveAllVoidButton } from "./archive-all-void";
 import { documentListQuery, type ListScope, OPEN } from "./document-list-scopes";
 import { DocumentRowActions } from "./document-row-actions";
 import { ListExportMenu } from "./list-export-menu";
@@ -83,7 +84,7 @@ export async function DocumentListPage({
     return `${base}${p.size ? `?${p}` : ""}`;
   };
   const showBalance = scope === "invoices";
-  const nothingAtAll = total === 0 && tab.key === "all" && !q && !kind;
+  const nothingAtAll = total === 0 && tab.key === "all" && !q && !kind && !counts.archived;
 
   return (
     <div className="grid gap-6">
@@ -186,6 +187,21 @@ export async function DocumentListPage({
             ) : null}
           </div>
 
+          {tab.key === "void" && canManage && (counts.void ?? 0) > 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/40 px-4 py-3">
+              <p className="text-muted-foreground text-sm">
+                Void {config.noun[1]} stay on file. Archive them to take them out of your lists;
+                they keep their numbers and stay in your books.
+              </p>
+              <ArchiveAllVoidButton slug={slug} scope={scope} count={counts.void ?? 0} />
+            </div>
+          ) : null}
+          {tab.key === "archived" && rows.length > 0 ? (
+            <p className="text-muted-foreground text-sm">
+              Void {config.noun[1]} you put away. Nothing about them changed; bring one back from
+              its menu.
+            </p>
+          ) : null}
           {rows.length === 0 ? (
             <div className="rounded-2xl border border-dashed p-10 text-center">
               <p className="font-medium">{q ? "Nothing matches that search." : "None here."}</p>
@@ -307,6 +323,7 @@ export async function DocumentListPage({
                           }
                           moneyAccounts={accounts.money}
                           marketplace={isMarketplaceSource(doc.source)}
+                          archived={Boolean(doc.archivedAt)}
                           canManage={canManage}
                         />
                       </div>

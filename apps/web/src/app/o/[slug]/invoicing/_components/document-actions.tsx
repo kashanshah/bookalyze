@@ -6,6 +6,8 @@ import {
   type InvoiceDocumentKind,
 } from "@bookalyze/core";
 import {
+  Archive,
+  ArchiveRestore,
   BellRing,
   CalendarClock,
   Check,
@@ -48,6 +50,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { isTouchDevice, shareOrCopy } from "@/lib/clipboard";
 import {
   answerQuoteAction,
+  archiveDocumentAction,
   convertDocumentAction,
   deleteDocumentAction,
   duplicateDocumentAction,
@@ -90,6 +93,8 @@ export type DocumentActionsProps = {
    * issued: the menu opens it instead of offering to make another.
    */
   schedule?: { subscription: boolean; cadence: string; startsOnIssue: boolean } | null;
+  /** A void document put away: out of the lists, offered back. */
+  archived?: boolean;
 };
 
 const METHODS = [
@@ -379,6 +384,29 @@ export function DocumentActions(props: DocumentActionsProps) {
                   <Repeat /> {INVOICE_DOCUMENT_KIND_INFO[to].label}
                 </DropdownMenuItem>
               ))}
+            </>
+          ) : null}
+          {props.status === "void" ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onSelect={() =>
+                  run(
+                    () => archiveDocumentAction(slug, id, !props.archived),
+                    props.archived ? `${label} restored to the lists` : `${label} archived`,
+                  )
+                }
+              >
+                {props.archived ? (
+                  <>
+                    <ArchiveRestore /> Restore to the lists
+                  </>
+                ) : (
+                  <>
+                    <Archive /> Archive
+                  </>
+                )}
+              </DropdownMenuItem>
             </>
           ) : null}
           {can("void") || can("delete") ? <DropdownMenuSeparator /> : null}
