@@ -12,7 +12,7 @@ import {
   prepareTransfer,
   transactionLines,
 } from "@bookalyze/core";
-import { and, asc, desc, eq, inArray, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, ne, notInArray, or, sql } from "drizzle-orm";
 import type { Transaction } from "./client";
 import { findDuplicateOf, suggestDuplicate } from "./duplicates";
 import { fxRateOn } from "./fx";
@@ -61,6 +61,26 @@ export async function setConnectionSecret(tx: Transaction, connectionId: string,
 export async function getConnection(tx: Transaction, connectionId: string) {
   const [row] = await tx.select().from(connections).where(eq(connections.id, connectionId));
   return row ?? null;
+}
+
+/**
+ * The company's bank connections that can be synced now (Wise, connected, with a saved token):
+ * id, name and when each last synced, oldest sync first. Statement uploads have nothing to sync.
+ */
+export async function syncableConnections(
+  tx: Transaction,
+): Promise<{ id: string; name: string; lastSyncedAt: Date | null }[]> {
+  return tx
+    .select({ id: connections.id, name: connections.name, lastSyncedAt: connections.lastSyncedAt })
+    .from(connections)
+    .where(
+      and(
+        eq(connections.provider, "wise"),
+        ne(connections.status, "disconnected"),
+        isNotNull(connections.secret),
+      ),
+    )
+    .orderBy(sql`${connections.lastSyncedAt} nulls first`);
 }
 
 /** Bank connections with their feeds and the accounts they fill, newest first. No secrets. */

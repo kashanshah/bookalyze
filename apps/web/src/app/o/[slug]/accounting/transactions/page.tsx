@@ -1,7 +1,9 @@
 import {
+  BOOKS_PRO_FEATURES,
   can,
   formatDecimal,
   isMoneyAccountSubtype,
+  mayChange,
   parseDecimal,
   payoutMarketplaces,
   readPaging,
@@ -25,6 +27,7 @@ import {
   schema,
   suggestedRules,
   suggestTransfers,
+  syncableConnections,
   TRANSACTION_STATUSES,
   type TransactionStatus,
 } from "@bookalyze/db";
@@ -36,10 +39,11 @@ import { Amount } from "@/components/accounting/amount";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Pagination } from "@/components/ui/pagination";
-import { nowIn, openDate } from "@/lib/dates";
+import { formatAgo, nowIn, openDate } from "@/lib/dates";
 import { accountOptions, getAccountingContext, inOrg, listAccounts } from "@/server/accounting";
 import { MarketplacePayoutPrompt } from "./marketplace-payout-prompt";
 import { toTxRow } from "./row-shape";
+import { SyncBanksButton } from "./sync-banks-button";
 import { TransactionList } from "./transaction-list";
 import type { TxFormContext, TxRow } from "./types";
 
@@ -108,6 +112,14 @@ export default async function TransactionsPage({
   const entry = sp.entry && UUID.test(sp.entry) ? sp.entry : "";
 
   const invoicingOn = can(ctx.plan, ctx.enabledModules, "invoicing.documents");
+  // "Sync banks": with Wise sync in the plan, a bank connected, and the books not read-only.
+  const bankSyncOn =
+    can(ctx.plan, ctx.enabledModules, "banking.wise") &&
+    can(ctx.plan, ctx.enabledModules, BOOKS_PRO_FEATURES.bankSync) &&
+    mayChange(ctx.billing, "banking");
+  const syncable = bankSyncOn ? await inOrg(ctx, (tx) => syncableConnections(tx)) : [];
+  // Oldest first, so the first one says how fresh the least recent bank is.
+  const oldestSync = syncable[0]?.lastSyncedAt ?? null;
   const {
     result,
     hasAny,
@@ -317,6 +329,17 @@ export default async function TransactionsPage({
         description="Money in and out of your bank, card and cash accounts. Tick each one once you've checked it."
         actions={
           <div className="flex flex-wrap items-center gap-3">
+            {syncable.length ? (
+              <SyncBanksButton
+                slug={slug}
+                banks={syncable.length}
+                lastSyncedLabel={
+                  oldestSync
+                    ? `Last synced ${formatAgo(oldestSync, new Date(), profile.locale, profile.timezone)}`
+                    : null
+                }
+              />
+            ) : null}
             <Button asChild variant="outline">
               <Link href={`/o/${slug}/accounting/reports/transactions`}>
                 <Download />

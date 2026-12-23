@@ -1,4 +1,4 @@
-import type { SyncSummary } from "@/server/banking";
+import type { SyncAllSummary, SyncSummary } from "@/server/banking";
 
 /** A sync's outcome in words, for a toast. */
 export function summaryMessage(summary: SyncSummary): {
@@ -40,4 +40,28 @@ export function summaryMessage(summary: SyncSummary): {
     };
   }
   return { title: "Synced", description: parts.join(" "), tone: "success" };
+}
+
+/** "Sync banks" (every connected bank at once) in words, for a toast. */
+export function syncAllMessage(summary: SyncAllSummary): {
+  title: string;
+  description?: string;
+  tone: "success" | "error";
+} {
+  const { problems, connections, ...counts } = summary;
+  const problemText = problems.map((p) => `${p.name}: ${p.error}`).join(" ");
+  if (connections > 0 && problems.length === connections) {
+    return {
+      title: connections === 1 ? "The sync didn't finish" : "None of your banks synced",
+      description: problemText,
+      tone: "error",
+    };
+  }
+  const synced = summaryMessage({ ...counts, error: null });
+  if (!problems.length) return synced;
+  return {
+    title: "Synced, but not every bank",
+    description: [synced.description, problemText].filter(Boolean).join(" "),
+    tone: "error",
+  };
 }
