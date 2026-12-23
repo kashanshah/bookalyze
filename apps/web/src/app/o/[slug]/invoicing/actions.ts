@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import {
   answerQuote,
+  archiveAllVoidNow,
+  archiveDocumentNow,
   archiveItem,
   convertDocument,
   createDocumentForAgent,
@@ -36,6 +38,8 @@ import {
   sendReminderNow,
   setRecurringState,
 } from "@/server/invoicing-send";
+
+import { isListScope, SCOPES } from "./_components/document-list-scopes";
 
 const base = (slug: string) => `/o/${slug}/invoicing`;
 
@@ -96,6 +100,19 @@ export async function voidDocumentAction(slug: string, id: string, input: unknow
 }
 
 /** Deletes a draft document. */
+/** Archives a void document (out of the lists, still in the books), or brings it back. */
+export async function archiveDocumentAction(slug: string, id: string, archived: boolean) {
+  const ctx = await getInvoicingContext(slug);
+  return refresh(slug, await archiveDocumentNow(ctx, id, archived));
+}
+
+/** Archives every void document in one of the lists (Invoices, Quotes, Other documents). */
+export async function archiveAllVoidAction(slug: string, scope: string) {
+  const ctx = await getInvoicingContext(slug);
+  if (!isListScope(scope)) return { ok: false as const, message: "Choose a list." };
+  return refresh(slug, await archiveAllVoidNow(ctx, SCOPES[scope].kinds));
+}
+
 export async function deleteDocumentAction(slug: string, id: string) {
   const ctx = await getInvoicingContext(slug);
   return refresh(slug, await deleteDocumentDraft(ctx, id));

@@ -7,6 +7,8 @@ import {
   type InvoiceDocumentKind,
 } from "@bookalyze/core";
 import {
+  Archive,
+  ArchiveRestore,
   Check,
   Copy,
   Download,
@@ -44,6 +46,7 @@ import {
 import { isTouchDevice } from "@/lib/clipboard";
 import {
   answerQuoteAction,
+  archiveDocumentAction,
   convertDocumentAction,
   deleteDocumentAction,
   duplicateDocumentAction,
@@ -74,6 +77,8 @@ export type DocumentRowActionsProps = {
   marketplace: boolean;
   /** False while Invoicing is read-only for the company: only View and the PDF. */
   canManage: boolean;
+  /** Put away (a void document on the Archived tab): offers Restore. */
+  archived?: boolean;
 };
 
 /**
@@ -254,6 +259,28 @@ export function DocumentRowActions(props: DocumentRowActionsProps) {
                   <Trash2 /> Delete draft…
                 </DropdownMenuItem>
               ) : null}
+            </>
+          ) : null}
+          {props.canManage && status === "void" ? (
+            <>
+              <DropdownMenuSeparator />
+              {props.archived ? (
+                <DropdownMenuItem
+                  onSelect={() =>
+                    run(() => archiveDocumentAction(slug, id, false), `${label} restored`)
+                  }
+                >
+                  <ArchiveRestore /> Restore to the lists
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem
+                  onSelect={() =>
+                    run(() => archiveDocumentAction(slug, id, true), `${label} archived`)
+                  }
+                >
+                  <Archive /> Archive
+                </DropdownMenuItem>
+              )}
             </>
           ) : null}
           {!props.canManage && !props.marketplace ? (

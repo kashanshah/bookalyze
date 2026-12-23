@@ -1803,11 +1803,27 @@ export const ACTION_CATALOG: CatalogAction[] = [
     fn: m27.voidDocumentAction as unknown as ActionFn,
   },
   {
+    name: "archiveDocumentAction",
+    area: "invoicing",
+    module: "invoicing",
+    params: ["id: string","archived: boolean"],
+    doc: "Archives a void document (out of the lists, still in the books), or brings it back.",
+    fn: m27.archiveDocumentAction as unknown as ActionFn,
+  },
+  {
+    name: "archiveAllVoidAction",
+    area: "invoicing",
+    module: "invoicing",
+    params: ["scope: string"],
+    doc: "Archives every void document in one of the lists (Invoices, Quotes, Other documents).",
+    fn: m27.archiveAllVoidAction as unknown as ActionFn,
+  },
+  {
     name: "deleteDocumentAction",
     area: "invoicing",
     module: "invoicing",
     params: ["id: string"],
-    doc: "Deletes a draft document.",
+    doc: "",
     fn: m27.deleteDocumentAction as unknown as ActionFn,
   },
   {

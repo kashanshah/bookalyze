@@ -30,6 +30,7 @@ import {
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
+  archiveDocumentAction,
   archiveInvoiceItemAction,
   convertDocumentAction,
   createInvoiceAction,
@@ -125,7 +126,7 @@ export const invoicingOperations = [
     name: "list_invoice_documents",
     title: "List invoices, quotes and other documents",
     description:
-      "Documents made in Invoicing, newest first: invoices, quotes, credit notes, sales receipts, proformas, delivery notes and more. Each has its number (null while a draft), kind, status (draft, issued, sent, viewed, partly_paid, paid, accepted, declined, expired, converted, void), customer, currency, dates, total and amount paid. Filter by `kind`, `status`, `customerId`, issue dates, or `search` (number, reference, PO number or customer name); `overdue: true` lists unpaid invoices past their due date.",
+      "Documents made in Invoicing, newest first: invoices, quotes, credit notes, sales receipts, proformas, delivery notes and more. Each has its number (null while a draft), kind, status (draft, issued, sent, viewed, partly_paid, paid, accepted, declined, expired, converted, void), customer, currency, dates, total and amount paid. Filter by `kind`, `status`, `customerId`, issue dates, or `search` (number, reference, PO number or customer name); `overdue: true` lists unpaid invoices past their due date. Archived documents (void ones put away; `archivedAt` is set) are left out unless `archived: true`, which lists only them.",
     access: "read",
     http: "GET /companies/{company}/invoicing/documents",
     input: z.object({
@@ -137,6 +138,9 @@ export const invoicingOperations = [
       search: z.string().max(100).optional(),
       from: isoDate("Issued on or after this day.").optional(),
       to: isoDate("Issued on or before this day.").optional(),
+      archived: boolish
+        .optional()
+        .describe("List only archived documents (default: leave them out)."),
       ...page,
     }),
     run: async ({ input }) => {
@@ -151,6 +155,7 @@ export const invoicingOperations = [
           search: input.search,
           from: input.from,
           to: input.to,
+          archived: input.archived ? true : undefined,
           limit: input.limit,
           offset: input.offset,
         }),
@@ -732,6 +737,25 @@ export const invoicingOperations = [
         });
       }
       return { results };
+    },
+  }),
+
+  defineOperation({
+    name: "archive_document",
+    title: "Archive or restore a void document",
+    description:
+      "Archives a void document so it leaves the document lists, or brings it back with `archived: false`. Nothing else changes: it keeps its number, its entries and its history, and its page still opens from its link. Only void documents can be archived (void one first with void_document). list_invoice_documents with `archived: true` lists archived ones.",
+    access: "write",
+    module: "invoicing",
+    http: "POST /companies/{company}/invoicing/documents/{documentId}/archive",
+    input: z.object({
+      company,
+      documentId: id("document"),
+      archived: boolish.optional().describe("False brings it back (default true)."),
+    }),
+    run: async ({ input }) => {
+      unwrap(await archiveDocumentAction(input.company, input.documentId, input.archived ?? true));
+      return { id: input.documentId, archived: input.archived ?? true };
     },
   }),
 

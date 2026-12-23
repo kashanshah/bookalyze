@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb, type Transaction, withOrg } from "../client";
 import {
+  archiveVoidDocuments,
   countPresets,
   createDocument,
   type DocumentWrite,
@@ -23,6 +24,7 @@ import {
   saveInvoicingSettings,
   savePreset,
   saveSeries,
+  setDocumentArchived,
   updateDraftDocument,
   voidDocumentPayment,
 } from "../invoicing";
@@ -298,6 +300,82 @@ describe("documents", () => {
   it("is invisible to another company", async () => {
     expect(await scoped((tx) => getDocument(tx, id), otherOrgId)).toBeNull();
     expect((await scoped((tx) => listDocuments(tx), otherOrgId)).total).toBe(0);
+  });
+});
+
+// Proformas, so the invoice counts and series above aren't touched.
+describe("archiving void documents", () => {
+  const issueProforma = async (token: string) => {
+    const doc = await scoped((tx) =>
+      createDocument(tx, { orgId, userId: null, document: draft({ kind: "proforma" }) }),
+    );
+    await scoped(async (tx) => {
+      const n = await nextDocumentNumber(tx, orgId, "proforma");
+      await markDocumentIssued(tx, {
+        id: doc.id,
+        userId: null,
+        number: n.number,
+        numberText: `PRO-${String(n.number).padStart(4, "0")}`,
+        data: {},
+        fxRate: null,
+        shareToken: token,
+      });
+    });
+    return doc.id;
+  };
+  const archive = (id: string, archived: boolean) =>
+    scoped((tx) => setDocumentArchived(tx, { orgId, userId: null, id, archived }));
+  const listed = async (archived?: boolean) =>
+    (await scoped((tx) => listDocuments(tx, { kinds: ["proforma"], archived }))).rows.map(
+      (r) => r.id,
+    );
+
+  it("archives only void documents, and the database holds to it", async () => {
+    const id = await issueProforma("shareTokenForInvoicingTests_archive_0001");
+    await expect(archive(id, true)).rejects.toBeInstanceOf(InvoicingError);
+    await expect(
+      owner.db.execute(`update documents set archived_at = now() where id = '${id}'`),
+    ).rejects.toMatchObject({ cause: { constraint: "documents_archived_when_void" } });
+  });
+
+  it("takes an archived document out of the lists and counts, and brings it back", async () => {
+    const id = await issueProforma("shareTokenForInvoicingTests_archive_0002");
+    await owner.db.execute(`update documents set status = 'void' where id = '${id}'`);
+    expect(await listed()).toContain(id);
+
+    expect(await archive(id, true)).toBe(true);
+    expect(await archive(id, true)).toBe(false);
+    expect(await listed()).not.toContain(id);
+    expect(await listed(true)).toEqual([id]);
+    const counts = await scoped((tx) => documentStatusCounts(tx, ["proforma"], "2026-12-01"));
+    expect(counts.archived).toBe(1);
+    expect(counts.void ?? 0).toBe(0);
+    // The document itself still opens, by id and by its link.
+    expect((await scoped((tx) => getDocument(tx, id)))?.archivedAt).toBeInstanceOf(Date);
+    expect(await documentByToken(app.db, "shareTokenForInvoicingTests_archive_0002")).toEqual({
+      orgId,
+      documentId: id,
+    });
+
+    expect(await archive(id, false)).toBe(true);
+    expect(await listed()).toContain(id);
+    expect(await listed(true)).toEqual([]);
+  });
+
+  it("archives every listed void document of the given kinds at once", async () => {
+    const ids = await scoped((tx) =>
+      archiveVoidDocuments(tx, { orgId, userId: null, kinds: ["proforma"] }),
+    );
+    expect(ids).toHaveLength(1);
+    expect(await listed(true)).toEqual(ids);
+    const events = await owner.db
+      .select()
+      .from(schema.documentEvents)
+      .where(eq(schema.documentEvents.documentId, ids[0] ?? ""));
+    expect(events.map((e) => e.type)).toEqual(expect.arrayContaining(["archived", "unarchived"]));
+    expect(
+      await scoped((tx) => archiveVoidDocuments(tx, { orgId, userId: null, kinds: ["proforma"] })),
+    ).toEqual([]);
   });
 });
 

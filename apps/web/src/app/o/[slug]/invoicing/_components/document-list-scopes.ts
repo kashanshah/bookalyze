@@ -4,6 +4,7 @@ import type { DocumentListFilter } from "@bookalyze/db";
 /**
  * The three document lists (Invoices, Quotes, Other documents): their kinds, tabs and filters,
  * shared by the list pages and their exports (CSV, PDFs) so an export holds what the list shows.
+ * Archived documents (void ones put away) show only on the Archived tab.
  */
 
 export type ListScope = "invoices" | "quotes" | "documents";
@@ -61,6 +62,12 @@ export const SCOPES: Record<
       },
       { key: "paid", label: "Paid", filter: () => ({ statuses: ["paid"] }) },
       { key: "void", label: "Void", filter: () => ({ statuses: ["void"] }) },
+      {
+        key: "archived",
+        label: "Archived",
+        filter: () => ({ archived: true }),
+        count: (c) => c.archived ?? 0,
+      },
     ],
     empty: {
       title: "No invoices yet",
@@ -99,6 +106,12 @@ export const SCOPES: Record<
         filter: () => ({ statuses: ["accepted", "converted"] }),
       },
       { key: "declined", label: "Declined", filter: () => ({ statuses: ["declined"] }) },
+      {
+        key: "archived",
+        label: "Archived",
+        filter: () => ({ archived: true }),
+        count: (c) => c.archived ?? 0,
+      },
     ],
     empty: {
       title: "No quotes yet",
@@ -128,6 +141,12 @@ export const SCOPES: Record<
         }),
       },
       { key: "void", label: "Void", filter: () => ({ statuses: ["void"] }) },
+      {
+        key: "archived",
+        label: "Archived",
+        filter: () => ({ archived: true }),
+        count: (c) => c.archived ?? 0,
+      },
     ],
     empty: {
       title: "Nothing here yet",

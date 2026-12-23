@@ -67,6 +67,10 @@ export function eventLabel(
       return typeof d.name === "string" && d.name
         ? `Declined online by ${d.name}${typeof d.comment === "string" && d.comment ? `: “${d.comment}”` : ""}`
         : "Declined by the customer";
+    case "archived":
+      return d.all ? "Archived with the other void documents" : "Archived";
+    case "unarchived":
+      return "Restored to the lists";
     case "voided":
       return typeof d.reason === "string" && d.reason ? `Voided: ${d.reason}` : "Voided";
     case "reminded": {

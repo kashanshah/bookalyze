@@ -16,6 +16,7 @@ import {
   dueDateFor,
   effectiveEarlyDiscount,
   FREE_PRESET_LIMIT,
+  INVOICE_DOCUMENT_KINDS,
   INVOICING_PRO_FEATURES,
   type InvoiceDocumentKind,
   type InvoicingProFeature,
@@ -43,6 +44,7 @@ import {
 import {
   addCustomer,
   addDocumentEvent,
+  archiveVoidDocuments,
   computeDocumentTotals,
   countPresets,
   createDocument,
@@ -74,6 +76,7 @@ import {
   saveInvoicingSettings,
   savePreset,
   saveSeries,
+  setDocumentArchived,
   setDocumentLineData,
   setDocumentStatus,
   setInvoiceItemArchived,
@@ -1015,6 +1018,62 @@ export async function voidDocumentNow(
       });
     });
     return { ok: true };
+  } catch (error) {
+    return friendly(error);
+  }
+}
+
+/**
+ * Archives a void document (it leaves the lists; nothing else changes), or brings it back.
+ */
+export async function archiveDocumentNow(
+  ctx: InvoicingContext,
+  id: string,
+  archived: boolean,
+): Promise<InvoicingResult> {
+  if (!validId(id)) return gone;
+  if (typeof archived !== "boolean") return fail("Choose archive or restore.");
+  try {
+    await inOrg(ctx, async (tx) => {
+      const changed = await setDocumentArchived(tx, { ...actor(ctx), id, archived });
+      if (!changed) return;
+      const doc = await getDocumentRow(tx, id);
+      await logged(
+        tx,
+        ctx,
+        archived ? "invoicing.document_archived" : "invoicing.document_unarchived",
+        id,
+        { number: doc?.numberText ?? null },
+      );
+    });
+    return { ok: true };
+  } catch (error) {
+    return friendly(error);
+  }
+}
+
+/** Archives every void document of these kinds still in the lists. */
+export async function archiveAllVoidNow(
+  ctx: InvoicingContext,
+  kinds: InvoiceDocumentKind[],
+): Promise<InvoicingResult<{ count: number }>> {
+  const valid = kinds.filter((k) => (INVOICE_DOCUMENT_KINDS as readonly string[]).includes(k));
+  if (valid.length === 0) return fail("Choose which documents to archive.");
+  try {
+    const ids = await inOrg(ctx, async (tx) => {
+      const ids = await archiveVoidDocuments(tx, { ...actor(ctx), kinds: valid });
+      if (ids.length) {
+        await audit(tx, {
+          orgId: ctx.org.id,
+          actorUserId: actor(ctx).userId,
+          action: "invoicing.void_documents_archived",
+          entityType: "document",
+          after: { kinds: valid, count: ids.length },
+        });
+      }
+      return ids;
+    });
+    return { ok: true, count: ids.length };
   } catch (error) {
     return friendly(error);
   }

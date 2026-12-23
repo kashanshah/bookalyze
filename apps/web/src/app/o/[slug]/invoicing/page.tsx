@@ -40,7 +40,7 @@ export default async function InvoicingOverviewPage({
       listDocuments(tx, { overdueOn: today, limit: 6 }),
       recentInvoicingActivity(tx, 10),
       getInvoicingSettings(tx),
-      listDocuments(tx, { limit: 1 }),
+      listDocuments(tx, { limit: 1, archived: "any" }),
     ]);
     return { overview, overdue, activity, settings, any: any.total > 0 };
   });

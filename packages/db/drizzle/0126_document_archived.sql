@@ -1,0 +1,2 @@
+ALTER TABLE "documents" ADD COLUMN "archived_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "documents" ADD CONSTRAINT "documents_archived_when_void" CHECK ("documents"."archived_at" is null or "documents"."status" = 'void');
