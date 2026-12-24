@@ -53,6 +53,9 @@ const REVIEWED_DIRECT_USE = [
   "server/ebay-users.ts", // organization, to list connected eBay users once a day; their connections in withOrg()
   "app/admin/growth/page.tsx", // platform_funnel(), platform_signup_sources() and platform_invoicing(): totals only, for platform admins
   "app/admin/people/page.tsx", // platform_people(): sign-ups for platform admins, never a company's books
+  "app/admin/companies/page.tsx", // platform_companies(): counts and dates for platform admins, never a company's books
+  "app/admin/companies/[id]/page.tsx", // platform_companies() and platform_company_usage(): counts and dates only
+  "app/api/o/[slug]/usage/route.ts", // organization and member, to check membership; the visit is written in withOrg()
   "app/admin/page.tsx", // platform_overview() and platform_daily(): totals only, for platform admins
   "app/admin/reviews/page.tsx", // product_reviews via withSupportDesk() (listProductReviews), user, organization names
   "app/admin/reviews/actions.ts", // product_reviews via withSupportDesk() (setProductReviewStatus)
