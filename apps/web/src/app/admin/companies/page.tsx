@@ -150,7 +150,7 @@ export default async function CompaniesPage({
                       </div>
                     </div>
 
-                    <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
                       {[
                         { label: "Last active", value: ago(r.lastActiveAt, now) },
                         {
@@ -158,12 +158,13 @@ export default async function CompaniesPage({
                           value: `${count.format(r.activeDays)} of ${period.days}`,
                         },
                         {
-                          label: "Changes",
+                          label: "Changes by people",
                           value: `${count.format(r.changes)}${
                             r.apiChanges ? ` (${count.format(r.apiChanges)} by API/AI)` : ""
                           }`,
                         },
                         { label: "Screens opened", value: count.format(r.visits) },
+                        { label: "Automatic changes", value: count.format(r.autoChanges) },
                       ].map((s) => (
                         <div key={s.label} className="grid gap-0.5">
                           <dt className="text-muted-foreground text-xs">{s.label}</dt>

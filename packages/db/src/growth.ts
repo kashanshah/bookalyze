@@ -330,11 +330,14 @@ export type CompanyUsageRow = {
   planItems: string | null;
   modules: string | null;
   lastActiveAt: Date | null;
-  /** Since `since`: days with a change or a screen visit. */
+  /** Since `since`: days with a screen visit or a change made by a person (not the daily jobs). */
   activeDays: number;
+  /** Changes made by people, in the app or through their API key or AI agent. */
   changes: number;
   /** Of those changes, how many came through the API or an AI agent. */
   apiChanges: number;
+  /** Changes Bookalyze made on its own (the daily syncs); not counted as activity. */
+  autoChanges: number;
   visits: number;
   /** Top-level areas visited since `since`, most first ("invoicing, accounting"). */
   areas: string[];
@@ -386,6 +389,7 @@ export async function platformCompanies(
     activeDays: n(r.active_days),
     changes: n(r.changes),
     apiChanges: n(r.api_changes),
+    autoChanges: n(r.auto_changes),
     visits: n(r.visits),
     areas: text(r.areas)?.split(", ") ?? [],
     transactions: n(r.transactions),
@@ -403,7 +407,9 @@ export type CompanyUsageDetail = {
   areas: { area: string; visits: number; lastAt: Date | null }[];
   changes: { kind: string; count: number; lastAt: Date | null }[];
   apiChanges: { kind: string; count: number; lastAt: Date | null }[];
-  /** UTC days with activity (visits plus changes), oldest first. */
+  /** Changes Bookalyze made on its own (the daily syncs), by kind. */
+  autoChanges: { kind: string; count: number; lastAt: Date | null }[];
+  /** UTC days with activity (visits plus changes by people), oldest first. */
   days: { day: string; count: number }[];
   people: { name: string; detail: string; count: number; lastAt: Date | null }[];
 };
@@ -434,6 +440,9 @@ export async function platformCompanyUsage(
       .sort(byCount)
       .map((r) => ({ kind: r.label, count: r.n, lastAt: r.lastAt })),
     apiChanges: of("api")
+      .sort(byCount)
+      .map((r) => ({ kind: r.label, count: r.n, lastAt: r.lastAt })),
+    autoChanges: of("auto")
       .sort(byCount)
       .map((r) => ({ kind: r.label, count: r.n, lastAt: r.lastAt })),
     days: of("day")

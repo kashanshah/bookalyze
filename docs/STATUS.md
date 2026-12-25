@@ -2388,7 +2388,11 @@ segments lowercase-with-hyphens, or switching will treat them as IDs.
   "accounting/reports") once per area per tab to `/api/o/[slug]/usage`, which adds to
   `usage_days` (one row per company, person, UTC day and area; tenant RLS). Platform admins
   aren't counted. Reads go through security-definer `platform_companies()` and
-  `platform_company_usage()` (migration `0127_usage_days`).
+  `platform_company_usage()` (migrations `0127_usage_days`, `0128_usage_people_vs_automatic`).
+  Only people count as activity: active days, last active, changes and the daily bars use screen
+  visits and changes with a person or an API key. Changes the daily jobs make (no person, no
+  key: marketplace and bank syncs, stock movements) are shown apart as "Automatic changes" and a
+  "Done automatically" list.
 - **Admin → People** (`/admin/people`): who signed up, newest first: name and email, when (UTC),
   sign-in method (email / google), whether they confirmed their email, their first company (owned
   first) with its country and plan, where they came from (`signup_sources`: source · medium ·

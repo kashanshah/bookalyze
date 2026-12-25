@@ -227,6 +227,14 @@ describe("company usage", () => {
         entityType: "journal_entry",
         apiKeyId: "00000000-0000-4000-8000-000000000001",
       },
+      {
+        // A daily job: no person, no API key. Not activity, so not an active day either.
+        organizationId: orgId,
+        actorUserId: null,
+        action: "noon.synced",
+        entityType: "connection",
+        createdAt: new Date(Date.now() - 3 * 86_400_000),
+      },
     ]);
 
     const since = new Date(Date.now() - 30 * 86_400_000);
@@ -247,6 +255,7 @@ describe("company usage", () => {
       activeDays: 1,
       changes: 2,
       apiChanges: 1,
+      autoChanges: 1,
       visits: 3,
       areas: ["invoicing", "accounting"],
       invoices: 2,
@@ -261,6 +270,7 @@ describe("company usage", () => {
     ]);
     expect(usage.changes.map((c) => [c.kind, c.count])).toEqual([["invoicing", 1]]);
     expect(usage.apiChanges.map((c) => [c.kind, c.count])).toEqual([["transaction", 1]]);
+    expect(usage.autoChanges.map((c) => [c.kind, c.count])).toEqual([["noon", 1]]);
     expect(usage.days.map((d) => d.count)).toEqual([5]);
     expect(usage.people).toMatchObject([{ detail: "free@growth.test · owner", count: 5 }]);
   });
