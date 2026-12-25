@@ -170,15 +170,16 @@ export default async function CompanyUsagePage({
       </nav>
 
       <section className="grid gap-4 rounded-2xl border bg-card p-5 shadow-xs sm:p-6">
-        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-5">
           {[
             { label: "Last active", value: ago(company.lastActiveAt, now) },
             {
               label: "Active days",
               value: `${count.format(company.activeDays)} of ${period.days}`,
             },
-            { label: "Changes", value: count.format(company.changes) },
+            { label: "Changes by people", value: count.format(company.changes) },
             { label: "Screens opened", value: count.format(company.visits) },
+            { label: "Automatic changes", value: count.format(company.autoChanges) },
           ].map((s) => (
             <div key={s.label} className="grid gap-0.5">
               <dt className="text-muted-foreground text-xs sm:text-sm">{s.label}</dt>
@@ -188,7 +189,7 @@ export default async function CompanyUsagePage({
         </dl>
         <div className="grid gap-1.5">
           <p className="text-muted-foreground text-xs">
-            Activity each day (UTC): screens opened plus changes
+            Activity each day (UTC): screens opened plus changes by people
           </p>
           <div className="flex h-16 items-end gap-px" role="img" aria-label="Activity by day">
             {days.map((d) => (
@@ -234,7 +235,7 @@ export default async function CompanyUsagePage({
         />
         <UsageList
           title="What they change"
-          hint="Saved changes by kind, from the audit log."
+          hint="Changes people saved in the app, by kind, from the audit log."
           empty="No changes in this period."
           now={now}
           rows={usage.changes.map((c) => ({
@@ -267,6 +268,18 @@ export default async function CompanyUsagePage({
             sub: u.detail,
             n: u.count,
             lastAt: u.lastAt,
+          }))}
+        />
+        <UsageList
+          title="Done automatically"
+          hint="Changes Bookalyze made on its own, like the daily marketplace and bank syncs. Not counted as activity."
+          empty="No automatic changes in this period."
+          now={now}
+          rows={usage.autoChanges.map((c) => ({
+            key: c.kind,
+            label: changeLabel(c.kind),
+            n: c.count,
+            lastAt: c.lastAt,
           }))}
         />
       </div>
