@@ -18,19 +18,6 @@ jobs:
     # The e2e tests take about 12 minutes on their own; installing the browser
     # has taken 10 when the runner is slow.
     timeout-minutes: 35
-    services:
-      postgres:
-        # The same official image from AWS: Docker Hub at times refuses GitHub runners' anonymous pulls.
-        image: public.ecr.aws/docker/library/postgres:16
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     env:
       DATABASE_URL: postgres://bookalyze_app:bookalyze_app@localhost:5432/bookalyze
       DATABASE_URL_MIGRATOR: postgres://bookalyze_owner:bookalyze_owner@localhost:5432/bookalyze
@@ -48,6 +35,26 @@ jobs:
         with:
           # The PR's base too, to check the migrations it adds.
           fetch-depth: 0
+      - name: Start Postgres
+        # Three copies of the official image, tried in turn: Docker Hub and the
+        # AWS copy have each refused GitHub runners' anonymous pulls at times.
+        run: |
+          for image in mirror.gcr.io/library/postgres:16 public.ecr.aws/docker/library/postgres:16 docker.io/library/postgres:16; do
+            if docker pull -q "$image"; then
+              docker run -d --name postgres -e POSTGRES_PASSWORD=postgres -p 5432:5432 "$image"
+              # Over TCP: during first start-up the server listens on its socket only.
+              for _ in $(seq 1 30); do
+                if docker exec postgres pg_isready -U postgres -h localhost; then exit 0; fi
+                sleep 2
+              done
+              docker logs postgres
+              echo "::error::Postgres didn't start."
+              exit 1
+            fi
+            echo "::warning::Couldn't pull $image, trying the next copy."
+          done
+          echo "::error::No registry gave the Postgres image."
+          exit 1
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
