@@ -28,6 +28,7 @@ import {
   recurringPreview,
   reminderDueDate,
   renderStatementHtml,
+  scheduleLines,
 } from "@bookalyze/core";
 import {
   addDocumentEvent,
@@ -848,11 +849,15 @@ function blueprintOf(values: Partial<DocumentValues>): Record<string, unknown> {
   return rest as Record<string, unknown>;
 }
 
-/** The invoice a schedule makes on `on`. */
+/**
+ * The invoice a schedule makes on `on`. Lines marked "first invoice only" (a setup fee, say) go
+ * on its first invoice and are left off the rest (`first` false).
+ */
 function invoiceFromBlueprint(
   profile: Pick<RecurringProfileRow, "blueprint" | "contactId">,
   on: string,
   fallbackCurrency: string,
+  first = false,
 ) {
   const b = profile.blueprint as Partial<DocumentValues>;
   return documentInputSchema.safeParse({
@@ -864,7 +869,7 @@ function invoiceFromBlueprint(
     dueDate: null,
     expiryDate: null,
     terms: b.terms ?? "net_30",
-    lines: b.lines ?? [],
+    lines: scheduleLines(b.lines ?? [], first),
   });
 }
 
@@ -979,7 +984,12 @@ export async function saveRecurring(
         );
       }
       if (!check.data.lines.length) {
-        throw new InvoicingError("The invoice to repeat has no lines.", "sourceDocumentId");
+        throw new InvoicingError(
+          (blueprint.lines as unknown[] | undefined)?.length
+            ? "Every line is set to go on the first invoice only. Let at least one line repeat."
+            : "The invoice to repeat has no lines.",
+          "sourceDocumentId",
+        );
       }
 
       // A subscription takes card payments: Stripe has to be connected and taking them.
@@ -1257,7 +1267,10 @@ export async function runRecurringProfile(
   );
   if (!claimed) return { status: "skipped" };
 
-  const values = invoiceFromBlueprint(profile, on, ctx.profile.baseCurrency);
+  // Its first invoice (nothing made for it yet) also carries the "first invoice only" lines. A
+  // subscription started on an invoice counts that one, so it never gets them twice.
+  const first = (await inOrg(ctx, (tx) => recurringRuns(tx, profile.id))) === 0;
+  const values = invoiceFromBlueprint(profile, on, ctx.profile.baseCurrency, first);
   const saved = values.success
     ? await saveDocumentDraft(ctx, withoutLapsedPro(ctx, values.data), undefined, {
         source: "recurring",

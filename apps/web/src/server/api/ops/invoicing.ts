@@ -246,10 +246,41 @@ export const invoicingOperations = [
             unitPrice: amount("Before tax unless taxMode is inclusive.").optional(),
             taxes: z.array(z.string().max(100)).max(5).optional().describe("Tax rate names."),
             discountPercent: amount("A line discount, e.g. 10.").optional(),
+            firstOnly: z
+              .boolean()
+              .optional()
+              .describe(
+                "With `repeat`: this line goes on the first invoice only (a setup fee, say); the invoices that repeat leave it off.",
+              ),
           }),
         )
         .max(500)
         .default([]),
+      repeat: z
+        .object({
+          collection: z
+            .enum(["invoice", "subscription"])
+            .default("invoice")
+            .describe(
+              "subscription: the customer subscribes on this invoice by card and later ones are paid with it (needs Stripe).",
+            ),
+          frequency: z.enum(["week", "month", "quarter", "year"]),
+          every: z.number().int().min(1).max(52).default(1),
+          end: z.enum(["never", "after", "on"]).default("never"),
+          count: z
+            .number()
+            .int()
+            .min(1)
+            .max(500)
+            .optional()
+            .describe("With end after: how many invoices in all, this one included."),
+          endsOn: z.string().optional().describe("With end on: the last day it may run."),
+          cancelPolicy: z.enum(["anytime", "end_of_term"]).default("anytime"),
+        })
+        .optional()
+        .describe(
+          "Invoices: repeat it once it's issued, with this invoice as the first (the editor's Repeat this invoice). Nothing starts while it's a draft.",
+        ),
       issue: z.boolean().default(false),
       send: z
         .boolean()
@@ -809,7 +840,7 @@ export const invoicingOperations = [
     name: "create_recurring_invoice",
     title: "Repeat an invoice on a schedule",
     description:
-      "Sets up a recurring schedule from an invoice: each run makes a new invoice for the same customer with the same lines, terms and notes, dated that day, issues it, posts it to the books and (unless `autoSend` is false) emails it. `frequency` is week, month, quarter or year, `every` 2 for every other one. Starts on `startsOn` (default today; later runs keep the same day of the month, or the month's last day). Ends after `endAfter` invoices, on `endsOn`, or never. Runs in the company's morning. With `subscription` true (needs Stripe connected for card payments) the customer subscribes on the first invoice's page by agreeing to the terms and paying it by card, and each later invoice is paid with that card automatically; `cancelPolicy` anytime lets them cancel from any invoice page, end_of_term (needs `endAfter` or `endsOn`) doesn't. Returns the schedule's id and its next run dates.",
+      "Sets up a recurring schedule from an invoice: each run makes a new invoice for the same customer with the same lines, terms and notes, dated that day (lines marked `firstOnly`, such as a setup fee, go on its first invoice only), issues it, posts it to the books and (unless `autoSend` is false) emails it. `frequency` is week, month, quarter or year, `every` 2 for every other one. Starts on `startsOn` (default today; later runs keep the same day of the month, or the month's last day). Ends after `endAfter` invoices, on `endsOn`, or never. Runs in the company's morning. With `subscription` true (needs Stripe connected for card payments) the customer subscribes on the first invoice's page by agreeing to the terms and paying it by card, and each later invoice is paid with that card automatically; `cancelPolicy` anytime lets them cancel from any invoice page, end_of_term (needs `endAfter` or `endsOn`) doesn't. Returns the schedule's id and its next run dates.",
     access: "write",
     module: "invoicing",
     http: "POST /companies/{company}/invoicing/recurring",

@@ -21,6 +21,7 @@ import {
   type InvoiceDocumentKind,
   type InvoicingProFeature,
   isBuiltinTemplateName,
+  isFirstInvoiceOnly,
   isMarketplaceSource,
   isPaymentTerms,
   LABEL_MAX_LENGTH,
@@ -245,8 +246,8 @@ function lineData(data: Record<string, string | null | undefined>): Record<strin
 }
 
 /** A line's text extras without its N/A columns. */
-function textOf(data: { na?: unknown } & Record<string, unknown>) {
-  const { na: _, ...text } = data;
+function textOf(data: { na?: unknown; firstOnly?: unknown } & Record<string, unknown>) {
+  const { na: _, firstOnly: _first, ...text } = data;
   return text as Record<string, string | null | undefined>;
 }
 
@@ -254,6 +255,14 @@ function textOf(data: { na?: unknown } & Record<string, unknown>) {
 function withNa<T extends Record<string, unknown>>(data: T, na: unknown): T & { na?: string[] } {
   const columns = lineNaColumns({ na });
   return columns.length ? { ...data, na: columns } : data;
+}
+
+/** Keeps a line's "first invoice only" mark (a repeating invoice's setup fee, say). */
+function withFirstOnly<T extends Record<string, unknown>>(
+  data: T,
+  firstOnly: unknown,
+): T & { firstOnly?: true } {
+  return firstOnly === true ? { ...data, firstOnly: true } : data;
 }
 
 /** A stored line's text extras (SKU, HS code…), without the custom field maps. */
@@ -303,7 +312,7 @@ async function draftWrite(
     discount: l.discount,
     taxRateIds: l.taxRateIds,
     accountId: l.accountId,
-    data: withNa(lineData(textOf(l.data)), l.data.na),
+    data: withFirstOnly(withNa(lineData(textOf(l.data)), l.data.na), l.data.firstOnly),
   }));
   const totals = await computeDocumentTotals(tx, {
     currency: values.currency,
@@ -1213,7 +1222,11 @@ export async function copyOf(
       customFields: readCustomFieldValues(
         (l.data as Record<string, unknown> | null)?.customFieldValues,
       ),
-      data: { ...lineTextData(l.data), na: lineNaColumns(l.data) },
+      data: {
+        ...lineTextData(l.data),
+        na: lineNaColumns(l.data),
+        ...(isFirstInvoiceOnly(l.data) ? { firstOnly: true } : {}),
+      },
     })),
   };
   return { values, source: doc };
@@ -1650,6 +1663,8 @@ const agentLineSchema = z.object({
   unitPrice: z.string().trim().optional(),
   taxes: z.array(z.string().trim().min(1).max(100)).max(5).optional(),
   discountPercent: z.string().trim().optional(),
+  /** On an invoice that repeats: only on its first invoice (a setup fee, say). */
+  firstOnly: z.boolean().optional(),
 });
 
 export const agentInvoiceSchema = z.object({
@@ -1675,6 +1690,18 @@ export const agentInvoiceSchema = z.object({
   preset: z.string().trim().max(120).optional(),
   template: z.string().trim().max(120).optional(),
   lines: z.array(agentLineSchema).max(500).default([]),
+  /** Invoices: repeat it once it's issued (as the editor's "Repeat this invoice"). */
+  repeat: z
+    .object({
+      collection: z.enum(["invoice", "subscription"]).default("invoice"),
+      frequency: z.enum(["week", "month", "quarter", "year"]),
+      every: z.number().int().min(1).max(52).default(1),
+      end: z.enum(["never", "after", "on"]).default("never"),
+      count: z.number().int().min(1).max(500).optional(),
+      endsOn: z.string().optional(),
+      cancelPolicy: z.enum(["anytime", "end_of_term"]).default("anytime"),
+    })
+    .optional(),
   issue: z.boolean().default(false),
   fxRate: z.string().trim().optional(),
   paidIntoAccountId: z.uuid().optional(),
@@ -1835,7 +1862,10 @@ export async function createDocumentForAgent(
             : null,
           taxRateIds: l.taxes ? taxIds(l.taxes, `lines.${i}.taxes`) : (item?.taxRateIds ?? []),
           accountId: item?.incomeAccountId ?? null,
-          data: item?.sku ? { sku: item.sku } : {},
+          data: {
+            ...(item?.sku ? { sku: item.sku } : {}),
+            ...(l.firstOnly ? { firstOnly: true } : {}),
+          },
         };
       });
 
@@ -1868,6 +1898,14 @@ export async function createDocumentForAgent(
           parseCustomFieldDefs(settings?.customFields),
         ),
         lines: lines.length ? lines : ((preset.lines as unknown[]) ?? []),
+        repeat:
+          a.kind === "invoice" && a.repeat
+            ? {
+                ...a.repeat,
+                count: a.repeat.end === "after" ? (a.repeat.count ?? null) : null,
+                endsOn: a.repeat.end === "on" ? (a.repeat.endsOn ?? null) : null,
+              }
+            : null,
       };
       const values = documentInputSchema.safeParse(raw);
       if (!values.success) return invalid(values.error);

@@ -218,3 +218,25 @@ export function readSubscriptionPeriod(
     ? { frequency: repeat.frequency, every: repeat.every }
     : null;
 }
+
+/** Whether a line is marked to go on a schedule's first invoice only (a setup fee, say). */
+export function isFirstInvoiceOnly(data: unknown): boolean {
+  return (data as { firstOnly?: unknown } | null)?.firstOnly === true;
+}
+
+/**
+ * The lines a schedule's invoice carries: all of them on its first invoice, and only those not
+ * marked "first invoice only" on every later one. The mark itself never goes on a made invoice.
+ */
+export function scheduleLines<L extends { data?: unknown }>(
+  lines: readonly L[],
+  first: boolean,
+): L[] {
+  return lines
+    .filter((l) => first || !isFirstInvoiceOnly(l.data))
+    .map((l) => {
+      if (!isFirstInvoiceOnly(l.data)) return l;
+      const { firstOnly: _, ...data } = l.data as Record<string, unknown>;
+      return { ...l, data };
+    });
+}

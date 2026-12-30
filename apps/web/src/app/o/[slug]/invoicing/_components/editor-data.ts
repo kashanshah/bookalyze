@@ -10,6 +10,7 @@ import {
   formatDocumentNumber,
   INVOICING_PRO_FEATURES,
   type InvoiceDocumentKind,
+  isFirstInvoiceOnly,
   isPaymentTerms,
   type LineType,
   lineNaColumns,
@@ -107,6 +108,7 @@ export function valuesOfDocument(doc: DocumentDetail): EditorValues {
           (l.data as Record<string, unknown> | null)?.customFieldValues,
         ),
         na: lineNaColumns(l.data),
+        firstOnly: isFirstInvoiceOnly(l.data),
       };
     }),
   };

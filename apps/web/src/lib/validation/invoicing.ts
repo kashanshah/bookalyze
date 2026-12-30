@@ -105,6 +105,8 @@ export const documentLineSchema = z
         weight: text(40),
         /** Columns that don't apply and print "N/A" (core `line-na.ts`). */
         na: z.array(z.enum(LINE_NA_COLUMNS)).max(LINE_NA_COLUMNS.length),
+        /** On a repeating invoice: only on the schedule's first invoice (a setup fee, say). */
+        firstOnly: z.boolean(),
       })
       .partial()
       .nullish()
