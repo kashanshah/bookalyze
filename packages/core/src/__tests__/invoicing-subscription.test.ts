@@ -3,8 +3,10 @@ import { connectEventAction } from "../invoicing/pay-now";
 import {
   cardLabel,
   customerCanCancel,
+  isFirstInvoiceOnly,
   readDocumentRepeat,
   type SubscriptionTerms,
+  scheduleLines,
   subscriptionCadence,
   subscriptionCancelText,
   subscriptionConsentText,
@@ -209,5 +211,30 @@ describe("a subscription invoice's price", () => {
       readSubscriptionPeriod({ repeat: { collection: "invoice", frequency: "month", every: 1 } }),
     ).toBeNull();
     expect(subscriptionPer("month", 2)).toBe("2 months");
+  });
+});
+
+describe("first-invoice-only lines", () => {
+  const lines = [
+    { description: "SEO, monthly", data: { sku: "SEO" } },
+    { description: "Setup", data: { firstOnly: true } },
+    { description: "Note" },
+  ];
+
+  it("reads the mark only when it's exactly true", () => {
+    expect(isFirstInvoiceOnly({ firstOnly: true })).toBe(true);
+    expect(isFirstInvoiceOnly({ firstOnly: "true" })).toBe(false);
+    expect(isFirstInvoiceOnly(null)).toBe(false);
+  });
+
+  it("keeps every line on the first invoice, without the mark", () => {
+    const first = scheduleLines(lines, true);
+    expect(first.map((l) => l.description)).toEqual(["SEO, monthly", "Setup", "Note"]);
+    expect(first[1]?.data).toEqual({});
+    expect(first[0]?.data).toEqual({ sku: "SEO" });
+  });
+
+  it("leaves marked lines off the invoices that repeat", () => {
+    expect(scheduleLines(lines, false).map((l) => l.description)).toEqual(["SEO, monthly", "Note"]);
   });
 });

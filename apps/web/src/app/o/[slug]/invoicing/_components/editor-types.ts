@@ -34,6 +34,8 @@ export type EditorLine = {
   customFields: Record<string, string>;
   /** Columns that don't apply: they print "N/A" (core `line-na.ts`). */
   na: LineNaColumn[];
+  /** On a repeating invoice: only on its first invoice, left off the later ones. */
+  firstOnly: boolean;
 };
 
 /** The line's figures as its N/A columns set them: quantity 1, price 0, no discount, no tax. */
@@ -248,7 +250,15 @@ export function toDocumentInput(v: EditorValues): DocumentInput {
       taxRateIds: l.taxRateIds,
       accountId: l.accountId || null,
       customFields: l.customFields,
-      data: { sku: l.sku, hsCode: l.hsCode, origin: l.origin, weight: l.weight, na: l.na },
+      data: {
+        sku: l.sku,
+        hsCode: l.hsCode,
+        origin: l.origin,
+        weight: l.weight,
+        na: l.na,
+        // Only means something while the invoice repeats.
+        ...(v.kind === "invoice" && v.repeat.on && l.firstOnly ? { firstOnly: true } : {}),
+      },
     })),
   };
 }

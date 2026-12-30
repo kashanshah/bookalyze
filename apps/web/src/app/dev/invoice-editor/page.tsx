@@ -35,6 +35,7 @@ const line = (patch: Partial<EditorLine> & { key: string }): EditorLine => ({
   weight: "",
   customFields: {},
   na: [],
+  firstOnly: false,
   ...patch,
 });
 

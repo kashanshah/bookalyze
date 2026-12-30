@@ -1797,11 +1797,16 @@ Branch `claude/recurring-subscriptions`. Migration `0124_recurring_subscriptions
   invoice email (even on a schedule that keeps drafts) with **Subscribe and pay**/Pay; paying it
   keeps the new card. Never framed as "auto-charge": the words are subscription, subscribe, receipt.
 - **Amount in the terms:** each payment is what the schedule bills (`scheduleAmount`: its blueprint's
-  total with tax), not the invoice being paid. When that invoice comes to something else (a first
-  invoice with a one-off setup fee, or a schedule whose price changed since), the terms say "charge
-  US$565.00 today, then US$452.00 every month". Set this up by starting the subscription on the
-  first invoice, then pointing the schedule at an invoice with only the monthly lines
-  (`saveRecurringAction` with `sourceDocumentId`).
+  repeating lines, with tax), not the invoice being paid. When that invoice comes to something else
+  (a first invoice with a setup fee, or a schedule whose price changed since), the terms say "charge
+  US$565.00 today, then US$452.00 every month".
+- **First invoice only (setup fees):** on a repeating invoice, a line's menu offers **Only on the
+  first invoice** (line `data.firstOnly: true`; API `create_invoice` lines `firstOnly`, with
+  `repeat`). The schedule keeps the line in its blueprint; core `scheduleLines` puts it on the
+  schedule's first invoice (no documents linked to it yet) and leaves it off every later run. A
+  subscription started on an invoice counts that one, so the setup fee is charged once. A schedule
+  needs at least one line that repeats. API `create_invoice` also takes `repeat` (the editor's
+  Repeat this invoice), so a draft can carry the whole setup and start it when it's issued.
 - **Cancel policy** (`cancel_policy`): `anytime` (a Cancel subscription button on every invoice page
   of the schedule, `cancelSubscriptionFromLink`, rate limited, emails the company) or `end_of_term`
   (needs an end: a count or a date; the page and the terms say it can't be cancelled before then and

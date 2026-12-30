@@ -64,6 +64,7 @@ export function newLine(type: LineType = "item"): EditorLine {
     weight: "",
     customFields: {},
     na: [],
+    firstOnly: false,
   };
 }
 
@@ -123,6 +124,8 @@ export function EditorLines({
     setValues((v) => ({ ...v, lines: v.lines.filter((l) => l.key !== key) }));
   const showPrices = values.kind !== "delivery_note";
   const exportFields = values.kind === "commercial_invoice";
+  // A repeating invoice: lines can be marked for its first invoice only (a setup fee, say).
+  const repeating = values.kind === "invoice" && values.repeat.on;
 
   return (
     <section className="@container grid grid-cols-[minmax(0,1fr)] gap-3" aria-label="Lines">
@@ -161,6 +164,7 @@ export function EditorLines({
               errors={errors}
               showPrices={showPrices}
               exportFields={exportFields}
+              repeating={repeating}
               lineFieldDefs={lineFieldDefs}
               onChange={(patch) => update(line.key, patch)}
               onMove={(by) => move(index, by)}
@@ -227,6 +231,7 @@ function LineRow({
   errors,
   showPrices,
   exportFields,
+  repeating,
   lineFieldDefs,
   onChange,
   onMove,
@@ -246,6 +251,8 @@ function LineRow({
   errors: Record<string, string>;
   showPrices: boolean;
   exportFields: boolean;
+  /** The invoice repeats: offer "Only on the first invoice". */
+  repeating: boolean;
   lineFieldDefs: CustomFieldDef[];
   onChange: (patch: Partial<EditorLine>) => void;
   onMove: (by: -1 | 1) => void;
@@ -260,6 +267,8 @@ function LineRow({
   const unpricedOnly = line.type === "heading" || line.type === "text" || line.type === "subtotal";
   // N/A columns: for lines that sell something (not discount lines).
   const naAllowed = priced && line.type !== "discount";
+  const firstOnlyAllowed = repeating && priced;
+  const firstOnly = firstOnlyAllowed && line.firstOnly;
   const isNa = (column: LineNaColumn) => naAllowed && line.na.includes(column);
   // Turning a column N/A also clears what was typed in it (a half-typed "N/" included).
   const cleared: Record<LineNaColumn, Partial<EditorLine>> = {
@@ -375,6 +384,18 @@ function LineRow({
             ))}
           </>
         ) : null}
+        {firstOnlyAllowed ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onSelect={() => onChange({ firstOnly: !line.firstOnly })}
+              aria-checked={firstOnly}
+              role="menuitemcheckbox"
+            >
+              <Check className={cn(!firstOnly && "invisible")} /> Only on the first invoice
+            </DropdownMenuItem>
+          </>
+        ) : null}
         <DropdownMenuItem onSelect={() => onMove(-1)} disabled={index === 0}>
           <ArrowUp /> Move up
         </DropdownMenuItem>
@@ -430,6 +451,18 @@ function LineRow({
           />
           {err("description") ? (
             <p className="mt-1 text-destructive text-xs">{err("description")}</p>
+          ) : null}
+          {firstOnly ? (
+            <p className="mt-1 flex flex-wrap items-center gap-x-2 text-muted-foreground text-xs">
+              Only on the first invoice: the ones that repeat leave it off.
+              <button
+                type="button"
+                onClick={() => onChange({ firstOnly: false })}
+                className="rounded-sm underline underline-offset-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                Repeat it too
+              </button>
+            </p>
           ) : null}
         </div>
         <div className="row-span-1 @3xl:hidden">{menu}</div>
