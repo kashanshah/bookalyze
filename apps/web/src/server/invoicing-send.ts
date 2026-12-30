@@ -35,6 +35,7 @@ import {
   claimLateFee,
   claimRecurringRun,
   completeLateFee,
+  computeDocumentTotals,
   customerCurrencies,
   customerParties,
   type DocumentDetail,
@@ -865,6 +866,39 @@ function invoiceFromBlueprint(
     terms: b.terms ?? "net_30",
     lines: b.lines ?? [],
   });
+}
+
+/**
+ * What each invoice of a schedule comes to (its total, with tax), in its currency: the amount a
+ * subscriber agrees to pay each time. It can differ from the invoice they subscribe on, which may
+ * carry a one-off charge such as a setup fee. Null when the blueprint can't be read.
+ */
+export async function scheduleAmount(
+  ctx: InvoicingContext,
+  profile: Pick<RecurringProfileRow, "blueprint" | "contactId" | "startsOn">,
+): Promise<{ total: string; currency: string } | null> {
+  const parsed = invoiceFromBlueprint(profile, profile.startsOn, ctx.profile.baseCurrency);
+  if (!parsed.success) return null;
+  const v = parsed.data;
+  try {
+    const totals = await inOrg(ctx, (tx) =>
+      computeDocumentTotals(
+        tx,
+        {
+          currency: v.currency,
+          taxMode: v.taxMode,
+          discount: v.discount,
+          shipping: v.shipping,
+          shippingTaxRateIds: v.shippingTaxRateIds,
+          lines: v.lines,
+        },
+        { allowArchived: true },
+      ),
+    );
+    return { total: totals.total, currency: v.currency };
+  } catch {
+    return null;
+  }
 }
 
 export type RecurringRow = RecurringProfileRow & {
