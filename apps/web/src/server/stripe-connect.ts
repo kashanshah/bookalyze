@@ -77,7 +77,7 @@ import {
   type InvoicingResult,
   showsBadge,
 } from "./invoicing";
-import { emailBrandOf, hostedUrl, sellerName } from "./invoicing-send";
+import { emailBrandOf, hostedUrl, scheduleAmount, sellerName } from "./invoicing-send";
 import {
   rememberSubscriptionCard,
   subscribesOnPayment,
@@ -480,7 +480,15 @@ export async function startPayNow(
   const profile = await subscriptionProfileOf(ctx, doc.recurringProfileId);
   const subscribe = subscribesOnPayment(profile) ? profile : null;
   const consent = subscribe
-    ? subscriptionConsentText(termsFor(subscribe, doc, sellerName(doc, ctx), amount))
+    ? subscriptionConsentText(
+        termsFor(
+          subscribe,
+          doc,
+          sellerName(doc, ctx),
+          amount,
+          await scheduleAmount(ctx, subscribe),
+        ),
+      )
     : null;
   if (subscribe && !options.agreed) {
     return { ok: false, message: "Tick the box to agree to the subscription first." };

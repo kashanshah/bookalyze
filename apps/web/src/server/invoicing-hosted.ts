@@ -39,6 +39,7 @@ import { sendEmail } from "./email";
 import { env } from "./env";
 import { type InvoicingContext, showsBadge } from "./invoicing";
 import { renderBrandOf, renderDocument } from "./invoicing-render";
+import { scheduleAmount } from "./invoicing-send";
 import { type HostedSubscription, hostedSubscriptionOf } from "./invoicing-subscriptions";
 import { logError } from "./log";
 import { loadSystemOrgContext, orgAdminEmails } from "./org";
@@ -226,6 +227,7 @@ export const loadHostedDocument = cache(async (token: string): Promise<HostedVie
           doc,
           companyName,
           info.payable && isOpen(status) ? (early?.pay ?? payNowCharge(doc)) : undefined,
+          await scheduleAmount(ctx, profile),
         )
       : null;
 

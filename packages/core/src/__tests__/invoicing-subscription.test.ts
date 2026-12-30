@@ -35,6 +35,14 @@ describe("subscription wording", () => {
     expect(subscriptionCancelText(base)).toMatch(/^You can cancel any time\./);
   });
 
+  it("charges a first invoice's own total today, then the schedule's amount", () => {
+    const setup: SubscriptionTerms = { ...base, amount: "US$452.00", today: "US$565.00" };
+    expect(subscriptionConsentText(setup)).toBe(
+      "I agree that Maple & Co. will charge US$565.00 to this card today, then US$452.00 every month until I cancel. I can cancel any time from any of my invoices. Each payment comes with a receipt.",
+    );
+    expect(subscriptionSummary(setup)).toBe("US$452.00 every month, until you cancel");
+  });
+
   it("states a fixed term that can't be cancelled, with its end", () => {
     const term: SubscriptionTerms = {
       ...base,

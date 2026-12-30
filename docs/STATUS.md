@@ -1796,6 +1796,12 @@ Branch `claude/recurring-subscriptions`. Migration `0124_recurring_subscriptions
   the customer) adds `subscription_charge_failed`, emails the company Stripe's reason and sends the
   invoice email (even on a schedule that keeps drafts) with **Subscribe and pay**/Pay; paying it
   keeps the new card. Never framed as "auto-charge": the words are subscription, subscribe, receipt.
+- **Amount in the terms:** each payment is what the schedule bills (`scheduleAmount`: its blueprint's
+  total with tax), not the invoice being paid. When that invoice comes to something else (a first
+  invoice with a one-off setup fee, or a schedule whose price changed since), the terms say "charge
+  US$565.00 today, then US$452.00 every month". Set this up by starting the subscription on the
+  first invoice, then pointing the schedule at an invoice with only the monthly lines
+  (`saveRecurringAction` with `sourceDocumentId`).
 - **Cancel policy** (`cancel_policy`): `anytime` (a Cancel subscription button on every invoice page
   of the schedule, `cancelSubscriptionFromLink`, rate limited, emails the company) or `end_of_term`
   (needs an end: a count or a date; the page and the terms say it can't be cancelled before then and

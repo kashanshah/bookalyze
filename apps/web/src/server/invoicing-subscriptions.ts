@@ -63,21 +63,29 @@ export async function subscriptionProfileOf(
   return profile?.collection === "subscription" ? profile : null;
 }
 
-/** The terms in words, for a document of the schedule (its total is what each payment is). */
+/**
+ * The terms in words, for a document of the schedule. Each payment is what the schedule bills
+ * (`each`, its invoices' total); this document's own total is what's charged today when it
+ * differs, as on a first invoice that also carries a setup fee.
+ */
 export function termsFor(
   profile: RecurringProfileRow,
   doc: { total: string | number; currency: string },
   companyName: string,
   /** What paying now charges, when it isn't the total. */
   today?: string,
+  /** What each of the schedule's invoices comes to, from `scheduleAmount`. */
+  each?: { total: string; currency: string } | null,
 ): SubscriptionTerms {
   const end = subscriptionEnd(scheduleOf(profile), profile.nextOn);
-  const amount = formatMoneyText(String(doc.total), doc.currency);
-  const now = today ? formatMoneyText(today, doc.currency) : null;
+  const own = formatMoneyText(String(doc.total), doc.currency);
+  const amount =
+    each && each.currency === doc.currency ? formatMoneyText(each.total, each.currency) : own;
+  const now = today ? formatMoneyText(today, doc.currency) : own;
   return {
     company: companyName,
     amount,
-    ...(now && now !== amount ? { today: now } : {}),
+    ...(now !== amount ? { today: now } : {}),
     frequency: profile.frequency as RecurringFrequency,
     every: profile.every,
     policy: profile.cancelPolicy as CancelPolicy,
@@ -126,8 +134,9 @@ export function hostedSubscriptionOf(
   doc: { total: string | number; currency: string },
   companyName: string,
   today?: string,
+  each?: { total: string; currency: string } | null,
 ): HostedSubscription {
-  const terms = termsFor(profile, doc, companyName, today);
+  const terms = termsFor(profile, doc, companyName, today, each);
   const status: HostedSubscription["status"] =
     profile.subscriptionStatus === "cancelled"
       ? "cancelled"
