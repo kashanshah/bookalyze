@@ -18,7 +18,7 @@ import { lineNaColumns } from "../line-na";
 import { payNowTurnedOff } from "../pay-now";
 import { applyPaymentsToSchedule, type MilestoneState, readSchedule } from "../schedules";
 import type { DocumentStatus } from "../status";
-import { readSubscriptionPeriod, subscriptionPer } from "../subscription";
+import { isFirstInvoiceOnly, readSubscriptionPeriod, subscriptionPer } from "../subscription";
 import { isPaymentTerms, PAYMENT_TERMS_LABELS } from "../terms";
 import {
   computeTotals,
@@ -308,6 +308,11 @@ export type RenderModel = {
     total: string;
     /** A subscription's period ("year", "2 months"); "" otherwise. */
     per: string;
+    /**
+     * A subscription's first invoice that carries a one-off charge (a setup fee): what each later
+     * invoice comes to, with its period ("CA$45.20 / month"). The total then has no period.
+     */
+    afterwards: string;
     totalLabel: LabelPair;
     paid: string;
     balance: string;
@@ -582,6 +587,27 @@ export function buildRenderModel(input: RenderInput): RenderModel {
   const paidUnits = !isZeroAmount(totals.paid);
   const period = document.kind === "invoice" ? readSubscriptionPeriod(document.data) : null;
   const per = period ? subscriptionPer(period.frequency, period.every) : "";
+  // A first invoice with "first invoice only" lines: today's total isn't the price per period.
+  const repeating =
+    per && input.lines.some((l) => isFirstInvoiceOnly(l.data))
+      ? computeTotals({
+          currency,
+          taxMode: document.taxMode,
+          lines: input.lines
+            .filter((l) => !isFirstInvoiceOnly(l.data))
+            .map((l) => ({
+              type: l.type,
+              quantity: l.quantity,
+              unitPrice: l.unitPrice,
+              discount: l.discount,
+              taxes: l.taxes,
+            })),
+          discount: document.discount,
+          shipping: document.shipping
+            ? { amount: document.shipping, taxes: document.shippingTaxes ?? [] }
+            : null,
+        })
+      : null;
   const totalLabel =
     document.kind === "credit_note"
       ? pair("totalCredit")
@@ -769,9 +795,11 @@ export function buildRenderModel(input: RenderInput): RenderModel {
       shipping: money(totals.shipping),
       taxes,
       taxTotal: money(totals.taxTotal),
-      // A subscription's price is per period: "CA$50.00 / year".
-      total: `${money(totals.total)}${per ? ` / ${per}` : ""}`,
+      // A subscription's price is per period: "CA$50.00 / year". A first invoice with a setup
+      // fee shows its own total, then what each later invoice comes to.
+      total: `${money(totals.total)}${per && !repeating ? ` / ${per}` : ""}`,
       per,
+      afterwards: repeating ? `${money(repeating.total)} / ${per}` : "",
       totalLabel,
       paid: money(totals.paid, true),
       balance: money(totals.balance),

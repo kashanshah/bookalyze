@@ -200,6 +200,49 @@ describe("a subscription invoice's price", () => {
     expect(sub.totals.total).toBe(`${plain.totals.total} / year`);
   });
 
+  it("on a first invoice with a setup fee, shows its total, then the price per period", async () => {
+    const { buildRenderModel, builtinDesign, renderDocumentHtml, sampleRenderInput } = await import(
+      "../invoicing/templates"
+    );
+    const input = sampleRenderInput({ kind: "invoice", currency: "USD", countryCode: "CA" });
+    const tax = { id: "hst", name: "HST", rate: "13" };
+    input.document = {
+      ...input.document,
+      currency: "USD",
+      taxMode: "exclusive",
+      discount: null,
+      shipping: null,
+      data: { repeat: { collection: "subscription", frequency: "month", every: 1 } },
+    };
+    input.lines = [
+      {
+        type: "service",
+        description: "SEO",
+        quantity: "1",
+        unit: null,
+        unitPrice: "400",
+        discount: null,
+        taxes: [tax],
+      },
+      {
+        type: "service",
+        description: "Setup",
+        quantity: "1",
+        unit: null,
+        unitPrice: "100",
+        discount: null,
+        taxes: [tax],
+        data: { firstOnly: true },
+      },
+    ];
+    const model = buildRenderModel(input);
+    expect(model.totals.total).toBe("USD 565.00");
+    expect(model.totals.afterwards).toBe("USD 452.00 / month");
+    const html = renderDocumentHtml(model, { engine: "design", design: builtinDesign("classic") });
+    expect(html).toContain("USD 452.00 / month");
+    expect(html).not.toContain("USD 565.00 / month");
+  });
+
   it("reads a draft's subscription choice too", async () => {
     const { readSubscriptionPeriod, subscriptionPer } = await import("../invoicing/subscription");
     expect(

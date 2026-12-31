@@ -126,12 +126,19 @@ export function HostedDocumentView({
             >
               {view.amount}
               {view.subscription?.per &&
+              !view.subscription.nextAmount &&
               (view.subscription.status === "pending" || view.subscription.status === "active") ? (
                 <span className="ms-1 font-normal text-lg text-muted-foreground tracking-normal">
                   / {view.subscription.per}
                 </span>
               ) : null}
             </p>
+            {view.subscription?.nextAmount &&
+            (view.subscription.status === "pending" || view.subscription.status === "active") ? (
+              <p className="tabular text-muted-foreground text-sm">
+                Then {view.subscription.nextAmount} / {view.subscription.per}
+              </p>
+            ) : null}
             {view.paid ? (
               <p className="text-muted-foreground text-sm">
                 {view.paid} paid of {view.total}

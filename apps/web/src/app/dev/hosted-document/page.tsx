@@ -173,6 +173,7 @@ export default async function HostedDocumentPreview({
       status,
       cadence: "Every month",
       per: "month",
+      nextAmount: null,
       summary: subscriptionSummary(terms),
       card: status === "active" ? "Visa ending 4242" : null,
       nextOn: status === "cancelled" ? null : "1 Dec 2026",
