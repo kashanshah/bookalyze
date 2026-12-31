@@ -5786,6 +5786,12 @@ screenshots work well).
   `app/o/[slug]` whose exported function takes `slug` first. `dev`/`build` regenerate it,
   `typecheck` fails when it's stale (`pnpm -C apps/web gen:actions` to refresh). A new action
   that only reads belongs in `READ_ONLY` in `ops/app-actions.ts`, or read-only keys can't call it.
+  Action names must be unique across the app: the API finds an action by name alone, so the
+  generator refuses a second one with the same name. Two clashes were renamed for this:
+  Company → Documents' delete is `deleteEntityDocumentAction` (invoicing keeps
+  `deleteDocumentAction`) and Settlements' deposit match is `matchSettlementDepositAction`
+  (invoicing keeps `matchDepositAction`). Before, `call_app_action` on the invoicing name ran the
+  other one and reported success without deleting the draft.
 - **Code that reads the session works under API keys too.** `getSession()` returns the key's
   person inside `runAsApiKey`, with a synthetic session id `api-key:<id>`. Don't treat
   `session.session.id` as a Better Auth row there, and keep anything that must stay browser-only

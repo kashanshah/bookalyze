@@ -663,7 +663,7 @@ function revalidateBooks(slug: string) {
 }
 
 /** Matches a posted settlement's payout to a bank deposit (moving the deposit to clearing). */
-export async function matchDepositAction(
+export async function matchSettlementDepositAction(
   slug: string,
   input: z.input<typeof matchSchema>,
 ): Promise<SettlementResult> {

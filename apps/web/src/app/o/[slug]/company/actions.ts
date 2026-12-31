@@ -315,7 +315,7 @@ export async function updateDocumentAction(
 }
 
 /** Deletes a document and its file. */
-export async function deleteDocumentAction(
+export async function deleteEntityDocumentAction(
   slug: string,
   documentId: string,
 ): Promise<EntityResult> {

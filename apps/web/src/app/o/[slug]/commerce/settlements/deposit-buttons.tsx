@@ -17,8 +17,8 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import {
   dismissDepositAction,
-  matchDepositAction,
   matchFoundDepositsAction,
+  matchSettlementDepositAction,
   restoreDismissedDepositsAction,
   unmatchDepositAction,
 } from "./actions";
@@ -46,7 +46,7 @@ export function DepositChoice({
     start(async () => {
       const result =
         kind === "match"
-          ? await matchDepositAction(slug, { settlementId, entryId })
+          ? await matchSettlementDepositAction(slug, { settlementId, entryId })
           : await dismissDepositAction(slug, { settlementId, entryId });
       if (!result.ok) return void toast.error(result.message);
       if (kind === "match") {
