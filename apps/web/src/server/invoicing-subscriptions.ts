@@ -114,6 +114,8 @@ export type HostedSubscription = {
   cadence: string;
   /** What the price is per: "month", "2 weeks". */
   per: string;
+  /** When this invoice isn't the price per period (a first one with a setup fee): "US$452.00". */
+  nextAmount: string | null;
   /** "CA$49.00 every month, until you cancel". */
   summary: string;
   card: string | null;
@@ -149,6 +151,7 @@ export function hostedSubscriptionOf(
     status,
     cadence: recurringLabel(profile.frequency as RecurringFrequency, profile.every),
     per: subscriptionPer(profile.frequency as RecurringFrequency, profile.every),
+    nextAmount: terms.today ? terms.amount : null,
     summary: subscriptionSummary(terms),
     card: status === "active" ? profile.cardLabel : null,
     nextOn:

@@ -607,6 +607,9 @@ function totalsHtml(model: RenderModel, block: TotalsBlock, bilingual: boolean):
     }
   }
   rows.push(row(bi(t.totalLabel, bilingual), t.total, "total"));
+  if (t.afterwards) {
+    rows.push(row(bi({ en: "Then", ar: "ثم" }, bilingual), t.afterwards, "small"));
+  }
   if (model.taxInclusive && t.hasTax) {
     for (const tax of t.taxes) {
       rows.push(

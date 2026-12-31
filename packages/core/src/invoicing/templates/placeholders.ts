@@ -792,6 +792,14 @@ export const TEMPLATE_PLACEHOLDERS: readonly PlaceholderDoc[] = [
     group: "Totals",
   },
   {
+    path: "totals.afterwards",
+    description:
+      'A subscription\'s first invoice with a setup fee: what each later invoice comes to ("AED 2,100.00 / month"); empty otherwise.',
+    example: "",
+    type: "value",
+    group: "Totals",
+  },
+  {
     path: "totals.per",
     description: 'A subscription\'s period ("month", "2 weeks"); empty on other documents.',
     example: "month",
@@ -1017,6 +1025,7 @@ export const STARTER_HTML_TEMPLATE = {
   {{#if totals.hasShipping}}<div class="row"><span>{{labels.shipping}}</span><span>{{totals.shipping}}</span></div>{{/if}}
   {{#totals.taxes}}<div class="row"><span>{{label}}</span><span>{{amount}}</span></div>{{/totals.taxes}}
   <div class="row total"><span>{{totals.totalLabel}}</span><span>{{totals.total}}</span></div>
+  {{#if totals.afterwards}}<div class="row"><span>Then</span><span>{{totals.afterwards}}</span></div>{{/if}}
   {{#if totals.hasPayments}}<div class="row"><span>{{labels.balanceDue}}</span><span>{{totals.balance}}</span></div>{{/if}}
 </section>
 {{/if}}
