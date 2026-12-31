@@ -258,8 +258,13 @@ const isoAddDays = (day: string, days: number) => {
 
 /**
  * The next days to ask Noon for, given how far in the company is (`through`) and today's date
- * in its time zone: a calendar month at a time from a year back up to yesterday; once caught up,
- * the last three weeks again when they were last read over six hours ago. Null: nothing to do.
+ * in its time zone: a calendar month at a time from a year back; once the days left are all in
+ * the last three weeks, those three weeks in one go, and again when they were last read over six
+ * hours ago. Null: nothing to do.
+ *
+ * New days are never asked for on their own: Noon adds rows days late, so they come back empty,
+ * and when Noon is slow to make a report the nightly run only has time for one. Asking for the
+ * new day first would then use up every night, and the three weeks would never be read.
  */
 export function nextNoonWindow(
   state: { through: string | null; refreshedAt: string | null },
@@ -270,13 +275,15 @@ export function nextNoonWindow(
   const [y, m] = today.split("-").map(Number) as [number, number];
   const start = new Date(Date.UTC(y, m - 1 - NOON_HISTORY_MONTHS, 1)).toISOString().slice(0, 10);
   const next = state.through && state.through >= start ? isoAddDays(state.through, 1) : start;
+  const recent = refreshFrom(today);
   if (next <= yesterday) {
+    if (next >= recent) return { from: recent, to: yesterday, refresh: true };
     const month = monthRange(next);
     return { from: next, to: month.to < yesterday ? month.to : yesterday, refresh: false };
   }
   const refreshed = state.refreshedAt ? Date.parse(state.refreshedAt) : 0;
   if (now - refreshed < NOON_REFRESH_EVERY_MS) return null;
-  return { from: refreshFrom(today), to: yesterday, refresh: true };
+  return { from: recent, to: yesterday, refresh: true };
 }
 
 /** The first day of the "last three weeks" read again once caught up (never before a year back). */

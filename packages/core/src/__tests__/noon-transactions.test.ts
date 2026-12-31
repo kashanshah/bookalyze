@@ -135,8 +135,8 @@ describe("nextNoonWindow", () => {
   });
 
   it("stops at yesterday, then reads the last three weeks again every six hours", () => {
-    expect(nextNoonWindow({ through: "2026-09-30", refreshedAt: null }, "2026-10-09", now)).toEqual(
-      { from: "2026-10-01", to: "2026-10-08", refresh: false },
+    expect(nextNoonWindow({ through: "2026-09-10", refreshedAt: null }, "2026-10-09", now)).toEqual(
+      { from: "2026-09-11", to: "2026-09-30", refresh: false },
     );
     expect(nextNoonWindow({ through: "2026-10-08", refreshedAt: null }, "2026-10-09", now)).toEqual(
       { from: "2026-09-18", to: "2026-10-08", refresh: true },
@@ -161,25 +161,38 @@ describe("coversNoonRefresh", () => {
     expect(coversNoonRefresh({ from: "2026-09-01", to: "2026-09-30" }, "2026-10-09")).toBe(false);
   });
 
-  it("lets the nightly run read the last three weeks again after catching up on a day", () => {
-    // The nightly job: catch up on yesterday, then (the same run or the next) the refresh.
-    let state = { through: "2026-12-07", refreshedAt: "2026-12-08T00:01:00Z" as string | null };
-    const today = "2026-12-09";
+  it("asks for new days together with the last three weeks, even just refreshed", () => {
     const now = Date.parse("2026-12-09T00:01:00Z");
-    const catchUp = nextNoonWindow(state, today, now);
-    expect(catchUp).toEqual({ from: "2026-12-08", to: "2026-12-08", refresh: false });
-    if (!catchUp) throw new Error("no window");
-    state = {
-      through: catchUp.to,
-      refreshedAt: coversNoonRefresh(catchUp, today)
-        ? new Date(now).toISOString()
-        : state.refreshedAt,
-    };
-    expect(state.refreshedAt).toBe("2026-12-08T00:01:00Z");
-    expect(nextNoonWindow(state, today, now)).toEqual({
-      from: "2026-11-18",
-      to: "2026-12-08",
-      refresh: true,
-    });
+    for (const through of ["2026-11-17", "2026-12-05", "2026-12-07"]) {
+      const window = nextNoonWindow(
+        { through, refreshedAt: "2026-12-08T23:00:00Z" },
+        "2026-12-09",
+        now,
+      );
+      expect(window).toEqual({ from: "2026-11-18", to: "2026-12-08", refresh: true });
+      expect(window && coversNoonRefresh(window, "2026-12-09")).toBe(true);
+    }
+  });
+
+  it("reads the last three weeks every night when each report is only ready the next night", () => {
+    // Noon too slow: a run takes in the report the last one asked for, then asks for one more.
+    let through = "2026-12-23";
+    let refreshedAt: string | null = "2026-12-24T00:02:00Z";
+    let pending: { from: string; to: string } | null = null;
+    const read: { from: string; to: string }[] = [];
+    for (const today of ["2026-12-25", "2026-12-26", "2026-12-29", "2026-12-30"]) {
+      const now = Date.parse(`${today}T00:02:00Z`);
+      if (pending) {
+        read.push({ from: pending.from, to: pending.to });
+        through = pending.to;
+        if (coversNoonRefresh(pending, today)) refreshedAt = new Date(now).toISOString();
+      }
+      pending = nextNoonWindow({ through, refreshedAt }, today, now);
+    }
+    expect(read).toEqual([
+      { from: "2026-12-04", to: "2026-12-24" },
+      { from: "2026-12-05", to: "2026-12-25" },
+      { from: "2026-12-08", to: "2026-12-28" },
+    ]);
   });
 });
