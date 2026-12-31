@@ -1139,12 +1139,12 @@ export const ACTION_CATALOG: CatalogAction[] = [
     fn: m15.unpostSettlementAction as unknown as ActionFn,
   },
   {
-    name: "matchDepositAction",
+    name: "matchSettlementDepositAction",
     area: "commerce/settlements",
     module: "commerce",
     params: ["input: z.input<typeof matchSchema>"],
     doc: "Matches a posted settlement's payout to a bank deposit (moving the deposit to clearing).",
-    fn: m15.matchDepositAction as unknown as ActionFn,
+    fn: m15.matchSettlementDepositAction as unknown as ActionFn,
   },
   {
     name: "unmatchDepositAction",
@@ -1363,12 +1363,12 @@ export const ACTION_CATALOG: CatalogAction[] = [
     fn: m19.updateDocumentAction as unknown as ActionFn,
   },
   {
-    name: "deleteDocumentAction",
+    name: "deleteEntityDocumentAction",
     area: "company",
     module: "entity",
     params: ["documentId: string"],
     doc: "Deletes a document and its file.",
-    fn: m19.deleteDocumentAction as unknown as ActionFn,
+    fn: m19.deleteEntityDocumentAction as unknown as ActionFn,
   },
   {
     name: "saveComplianceItemAction",

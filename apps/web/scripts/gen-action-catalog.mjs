@@ -81,6 +81,8 @@ function splitParams(text) {
 }
 
 const entries = [];
+/** Each action's name, with the file it came from. */
+const seen = new Map();
 const imports = [];
 for (const file of walk(appDir)
   .filter((f) => /\.tsx?$/.test(f))
@@ -108,6 +110,16 @@ for (const file of walk(appDir)
   const importPath = `@/app/o/[slug]/${rel.replace(/\.tsx?$/, "")}`;
   imports.push(`import * as ${alias} from "${importPath}";`);
   for (const f of found) {
+    // The API and MCP server find an action by its name alone, so two with one name would make
+    // calls to the second run the first.
+    const other = seen.get(f.name);
+    if (other) {
+      console.error(
+        `Two server actions are named ${f.name} (${other} and ${rel}). Rename one: the API calls actions by name.`,
+      );
+      process.exit(1);
+    }
+    seen.set(f.name, rel);
     entries.push(
       `  {\n    name: ${JSON.stringify(f.name)},\n    area: ${JSON.stringify(rel.replace(/\/?[^/]*$/, "") || area)},\n    module: ${JSON.stringify(module)},\n    params: ${JSON.stringify(f.params)},\n    doc: ${JSON.stringify(f.doc)},\n    fn: ${alias}.${f.name} as unknown as ActionFn,\n  },`,
     );

@@ -21,7 +21,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { ATTACHMENT_ACCEPT, formatBytes } from "@/lib/attachments";
 import { formatDate } from "@/lib/dates";
 import { uploadAttachment } from "@/lib/upload";
-import { createDocumentAction, deleteDocumentAction, updateDocumentAction } from "../actions";
+import { createDocumentAction, deleteEntityDocumentAction, updateDocumentAction } from "../actions";
 
 export type VaultDocument = {
   id: string;
@@ -219,7 +219,7 @@ function DocumentForm({
     start(async () => {
       if (!document) return;
       if (!confirmDelete) return setConfirmDelete(true);
-      const result = await deleteDocumentAction(slug, document.id);
+      const result = await deleteEntityDocumentAction(slug, document.id);
       if (!result.ok) return void toast.error(result.message);
       toast.success("Document deleted");
       onDone();
