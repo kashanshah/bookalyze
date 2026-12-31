@@ -4260,7 +4260,7 @@ Nothing is reachable from outside yet: the endpoints come in PR 2.
 - **Daily job** (`/api/cron/fx-rates` → step `noon`, `server/noon-daily.ts` `runNoonDaily`, 60 s,
   up to 25 s per company): for each company with the payouts feature, brings in new rows from
   Noon's API where it's connected and the key has the transaction view (the same sync as the
-  button: new days, the last 21 days again at most every 6 hours). Where **Post Noon
+  button: new days together with the last 21). Where **Post Noon
   automatically** is on (How Noon posts; `noon_settings.auto_post`, migration
   `0052_noon_auto_post`), it then posts every finished month (and reposts months Noon changed),
   each in its own transaction, and matches each payout with exactly one deposit of the same
@@ -4351,8 +4351,10 @@ Nothing is reachable from outside yet: the endpoints come in PR 2.
   the company sells there. Rows in another currency are counted and left out.
 - **Bring in from Noon** (Commerce → Noon transactions, admins, when the key has the payouts
   report; `server/noon-transactions.ts`): a year back from the first of the month, one calendar
-  month per export, up to yesterday (core `nextNoonWindow`). Once caught up, the last 21 days are
-  read again at most every 6 hours (Noon's late fees and updates). The export Noon is still making
+  month per export, up to yesterday (core `nextNoonWindow`). Once the days left are all in the last
+  21, those 21 days are asked for in one export, and read again at most every 6 hours (Noon's late
+  rows, fees and updates). New days are never asked for alone: when Noon is slow a nightly run only
+  fits one export, so a new day first kept the 21 days from ever being read (25–30 Dec 2026). The export Noon is still making
   is kept on the connection (`settings.transactions`: `through`, `pending`, `refreshedAt`), so the
   next call (or a closed tab) carries on with it. About 25 s per call; the page calls again while
   there's more (up to 60 calls per click). Logged: `noon.transactions_export_created`,
