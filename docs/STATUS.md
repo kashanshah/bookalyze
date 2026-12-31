@@ -119,7 +119,8 @@ Real company details are entered in the app and never committed.
     empties, renames or changes a column's type fails the check until a person allows it (Run
     workflow → Allow migrations) or runs it, then re-runs the check. The rules are in db
     `migration-safety.ts` (`migrationConcerns`; function bodies, comments and strings ignored;
-    tested against every migration so far, which flags only 0059). One secret,
+    tested against every migration so far, which flags only 0059 and 0128; a new flagged one is
+    added to that test once checked). One secret,
     `DATABASE_URL_MIGRATOR` (owner, direct), in GitHub only.
 - **Database:**
   - Drizzle and PostgreSQL with row-level security on every tenant table, set by `withOrg()`.

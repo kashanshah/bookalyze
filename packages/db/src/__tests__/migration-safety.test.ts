@@ -46,14 +46,21 @@ COMMENT ON TABLE "a" IS 'Never DROP TABLE this';`),
     ).toEqual([]);
   });
 
-  it("flags only the type change among every migration so far", () => {
+  // Every flagged migration needs a person to run it. Check a new one, then add it here.
+  it("flags only the known migrations among every one so far", () => {
     const flagged = journal.entries
       .filter(
         (entry) =>
           migrationConcerns(readFileSync(new URL(`${entry.tag}.sql`, folder), "utf8")).length,
       )
       .map((entry) => entry.tag);
-    expect(flagged).toEqual(["0059_po_unit_cost_scale"]);
+    expect(flagged).toEqual([
+      // Changes a column's type.
+      "0059_po_unit_cost_scale",
+      // Drops platform_companies() and makes it again at once: Postgres can't add columns to
+      // what a function returns any other way. No data is touched.
+      "0128_usage_people_vs_automatic",
+    ]);
   });
 });
 
