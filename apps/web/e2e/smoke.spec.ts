@@ -562,6 +562,8 @@ test("ai assistants: connect Claude from settings, sign in with Bookalyze, refre
     page.waitForRequest((r) => r.url().startsWith(redirectUri)),
     page.getByRole("button", { name: "Allow access" }).click(),
   ]);
+  // Let the redirect finish: still under way, it would interrupt the next page.goto().
+  await expect(page.getByText("back in Claude")).toBeVisible();
   const returned = new URL(back.url()).searchParams;
   expect(returned.get("state")).toBe("e2e-state");
   expect(returned.get("iss")).toBe(meta.issuer);
