@@ -5,6 +5,7 @@ import { alibabaReceiptPdf } from "./alibaba-receipt-pdf";
 import {
   choose,
   filterTo,
+  financialYear,
   latestLink,
   openTransaction,
   signIn,
@@ -36,6 +37,13 @@ const googleOnly = {
 };
 
 test.describe.configure({ mode: "serial" });
+
+// The company starts out in a short first year, whatever today is: it began 20 days ago, in a
+// calendar year, or in January (when that could be last year) in a year from April to March.
+const firstYear = {
+  start: torontoDay(-20),
+  endMonth: torontoDay().slice(5, 7) === "01" ? 3 : 12,
+};
 
 /**
  * A row of the plan checklist. Its checkbox is visually hidden inside the row, so people (and
@@ -84,8 +92,12 @@ test("owner signs up, verifies email and sets up a company with the wizard", asy
 
   // Step 3: financial year with a live preview of the short first year.
   await expect(page.getByRole("heading", { name: "Financial year" })).toBeVisible();
+  if (firstYear.endMonth === 3) await page.getByText("April to March").click();
+  await page.locator("#firstFiscalYearStart").fill(firstYear.start);
   await expect(
-    page.getByText("Your current financial year is FY2026 (a short first year)"),
+    page.getByText(
+      `Your current financial year is ${financialYear(firstYear.endMonth)} (a short first year)`,
+    ),
   ).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
 
@@ -170,17 +182,19 @@ test("features respect dependencies and drive navigation", async ({ page }) => {
 
 test("financial year follows settings, including a short first year", async ({ page }) => {
   await signIn(page, owner.email, owner.password);
-  await expect(page.getByText("FY2026", { exact: true })).toBeVisible();
+  await expect(page.getByText(financialYear(firstYear.endMonth), { exact: true })).toBeVisible();
   await expect(page.getByText("Short first year")).toBeVisible();
 
   await page.getByRole("link", { name: "Company settings", exact: true }).click();
   await page.getByText("July to June").click();
+  // From here on the first year starts when the company was registered.
+  await page.locator("#firstFiscalYearStart").fill("2026-06-23");
   await expect(page.getByText("You have unsaved changes")).toBeVisible();
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Company settings saved")).toBeVisible();
 
   await page.getByRole("link", { name: "Home", exact: true }).click();
-  await expect(page.getByText("FY2026-27")).toBeVisible();
+  await expect(page.getByText(financialYear(6))).toBeVisible();
 });
 
 test("bookkeeping: chart of accounts, journal entries, reversal and reports", async ({ page }) => {
@@ -2842,7 +2856,7 @@ test("ebay: bring in eBay orders, each on its own site, and open one", async ({ 
   await choose(dialog.getByLabel("Product", { exact: true }), "Maple leaf ceramic mug");
   await dialog.getByLabel("How many", { exact: true }).fill("10");
   await dialog.getByLabel("Cost of one (CAD)", { exact: true }).fill("2");
-  await dialog.getByLabel("Counted on", { exact: true }).fill(`${new Date().getFullYear()}-01-01`);
+  await dialog.getByLabel("Counted on", { exact: true }).fill(torontoDay(-180));
   await dialog.getByRole("button", { name: "Add stock" }).click();
   await expect(page.getByText("Opening stock added")).toBeVisible();
   await page.getByRole("link", { name: "Cost of goods sold", exact: true }).click();

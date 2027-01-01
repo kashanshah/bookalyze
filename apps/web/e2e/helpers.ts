@@ -156,6 +156,18 @@ export function torontoDay(offset = 0): string {
 }
 
 /**
+ * The name of the financial year today is in, for a year ending with the last day of `endMonth`
+ * (1–12): "FY2026" for a calendar year, "FY2026-27" for one across two.
+ */
+export function financialYear(endMonth: number): string {
+  const [year = 0, month = 0] = torontoDay().split("-").map(Number);
+  const endYear = month > endMonth ? year + 1 : year;
+  return endMonth === 12
+    ? `FY${endYear}`
+    : `FY${endYear - 1}-${String(endYear % 100).padStart(2, "0")}`;
+}
+
+/**
  * Waits for every toast to close. Sonner keeps toasts open while the pointer is over them, and
  * they stack over the bottom of the page, so the pointer is moved away first.
  */
